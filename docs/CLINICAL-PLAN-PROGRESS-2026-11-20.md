@@ -24,3 +24,17 @@ Still required: browser acceptance of the complete clinical journey with control
 - Final TypeScript check passed. Latest production-code build passed before the one-line case Copilot removal; that removal was then typechecked and browser-verified. Prior full suite: 1401 passed; the new journey adds one further regression.
 
 Next acceptance remains the same six-point clinical plan, starting with a controlled browser full journey and independent external-module runtime checks. The engineering checks above are not clinician validation or permission to run paid model tests.
+
+## Browser acceptance · clinical journey · 20 November
+
+Performed on Preview 3207 using the existing explicitly synthetic Transfer acceptance case; no real patient information or model generation was submitted.
+
+- Switched from the learning option to the clinical version for acceptance.
+- Reopened both existing materials (laboratory text and VCF).
+- Entered a clearly synthetic unsent clarification, saved the case and reloaded: the editor retained it. Restored the prior empty clarification afterward.
+- Opened the saved native protocol in its RU iframe. Its source and rendered text were restored, but browser automation could not activate controls inside that iframe. Editing/saving in that native module remains unverified in this run; no application defect is inferred from an automation failure.
+- Followed the existing compact-editor link. The free original-analysis presentation restored the prior clinical output and explicitly warned that case facts had changed since analysis.
+- Saved the original-analysis document without a model call; reopened the original case. Both old and new protocol records remained present, alongside both original materials. The new document retained its stale-source warning.
+- New saved document: 74ced13a-472f-437e-9b05-abbd589ab2d4; source case: bf4f696b-cc83-4f2f-aa21-0d1eb3b66012 (synthetic).
+
+This establishes the local browser draft/save/reopen/document-return path. New model-answer generation remains covered by the real-function offline journey and mocked OpenRouter transport, not a new paid browser model run. Native iframe edits, downloads/printing, and the independent diagnostic modules are separate remaining acceptance items.
