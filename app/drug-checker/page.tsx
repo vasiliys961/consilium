@@ -6,10 +6,10 @@ import {DrugInteractionChecker} from '@/app/components/drug-interaction-checker'
 import {LanguageSwitcher} from '@/app/components/language-switcher';
 import {useWorkspaceLanguage} from '@/app/components/workspace-language';
 import {reviewBeforeSending} from '@/lib/privacy-client';
-import type {MedicationContext} from '@/lib/drug-interaction-rules';
+import {medicationReviewFacts,type MedicationReviewDetails} from '@/lib/medication-review-facts';
 import type {QuickMedicationReport} from '@/lib/medication-review';
 
-type Details={stopped:string;alternatives:string;context:MedicationContext};
+type Details=MedicationReviewDetails;
 type Result={report:QuickMedicationReport;model:string;estimatedUsd:number|null;evidence:'not_source_verified';inputTokens:number;outputTokens:number};
 
 export default function StandaloneDrugChecker(){
@@ -27,9 +27,7 @@ export default function StandaloneDrugChecker(){
     current:active,proposed:next,stopped:details.stopped,
     alternatives:details.alternatives.split(/[\n;|]/).map(x=>x.trim()).filter(Boolean),
     clinicalContext:context,
-    egfr:details.context.egfr??null,potassium:details.context.potassium??null,
-    decompensatedCirrhosis:details.context.decompensatedCirrhosis===true,
-    severeHepaticImpairment:details.context.severeHepaticImpairment===true,
+    ...medicationReviewFacts(details),
    });
    const reviewed=await reviewBeforeSending({task:'management',locale:language,sourceLocale:language,retain:false,externalSearch:false,text});
    request.signal.throwIfAborted();
