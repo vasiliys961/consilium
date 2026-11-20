@@ -42,3 +42,9 @@ This establishes the local browser draft/save/reopen/document-return path. New m
 ## Browser acceptance · model controls · 20 November
 
 In the clinical case UI, confirmed the standard/automatic depth is the default and the council checkbox is off. Selected the manual advanced option, observed the changed selected value, then restored automatic depth. Independently enabled the council checkbox and restored it to off. No analysis action was executed. Server-side route/repeat regression group passed 20 tests, including default Sonnet, automatic high-risk Opus, manual Opus and explicit council gating. The browser confirms controls; actual model identity is established by mocked gateway requests, not a paid inference.
+
+## Home Copilot acceptance · 20 November
+
+Found and fixed local case lookup ambiguity: a numeric case query previously matched substrings of UUIDs and other case numbers. Numeric commands now match the complete case number; full case IDs take precedence over incidental free-text mentions. Deleted records remain excluded and ambiguous name/title matches stay explicit choices. Two new regression tests plus the existing execution suite passed (10 tests); TypeScript passed.
+
+Browser: `открой случай SYNTHETIC` offered the two actual synthetic matches, and selecting Copilot W5 opened that exact case with no Copilot block inside it. An unknown synthetic query stayed on the landing page and asked for clarification. `открой случай 1` opened the actual numbered case 1. Returned to the landing page. No case facts, documents or physician decisions were changed; no model-generation action was submitted. Provider-driven dialogue and task execution remain covered offline, not by new paid browser calls.
