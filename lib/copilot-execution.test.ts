@@ -77,3 +77,23 @@ test('changing training to clinical never reuses a Haiku teaching answer as a ne
   assert.equal((await readVaultCaseById(value.id))?.analyses.length,2);
  }finally{await clean(value.id);}
 });
+
+test('an older matching question never silently supplies a protocol from a newer unrelated answer',async()=>{
+ const value=fixture();const question='Review renal medication risks';const signature=caseSignature(value);
+ const result=conduct({text:'Synthetic local fixture'});result.clinicalDraft='generated';
+ value.analyses=[
+  {id:'unrelated-latest',at:value.created,context:value.context,question:'Discuss a different clinical issue',inputSignature:signature,result:{...result,draft:{...result.draft,summary:'UNRELATED_LATEST_ANSWER'}}},
+  {id:'matching-older',at:value.created,context:value.context,question,inputSignature:signature,result:{...result,draft:{...result.draft,summary:'OLDER_MATCHING_ANSWER'}}},
+ ];
+ await persistCase(value);const calls:string[]=[];
+ try{
+  await executeCopilotTask({caseId:value.id,signature,question,steps:['clinical','protocol'],locale:'en',signal:new AbortController().signal},{fetch:transport(calls,async(url,body)=>{
+   if(url==='/api/protocol'){assert.doesNotMatch(body.source,/UNRELATED_LATEST_ANSWER/);assert.notEqual(body.sourceAnalysisId,'unrelated-latest');}
+  })});
+  const saved=(await readVaultCaseById(value.id))!;
+  assert.equal(calls.filter(url=>url==='/api/v1/cases').length,1);
+  assert.equal(saved.analyses.length,3);assert.equal(saved.analyses[0].question,question);
+  assert.equal(saved.protocols?.[0].sourceAnalysisId,saved.analyses[0].id);
+  assert.deepEqual(saved.events,value.events);assert.deepEqual(saved.files,value.files);
+ }finally{await clean(value.id);}
+});

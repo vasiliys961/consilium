@@ -48,7 +48,7 @@ export async function executeCopilotTask(input:{analysisMode?:'clinical'|'traini
    medicationText=['Local medication rules; reported current regimen only.',...result.alerts.map(alert=>`${alert.first} + ${alert.second}: ${alert.risk} Source: ${alert.url}`),...result.organAlerts.map(alert=>`${alert.drug}: ${alert.risk} Source: ${alert.url}`),...extracted.issues,...result.missing,
     result.coverage.unrecognized.length?'Not covered by local rules: '+result.coverage.unrecognized.join(', '):''].filter(Boolean).join('\n');
    detail=medicationText;
-  }else if(tool==='clinical'&&value.analyses.some(item=>item.question===input.question&&item.inputSignature===input.signature&&item.result.clinicalDraft==='generated'&&(item.result.clinicalRoute?.mode??'clinical')===analysisMode)){
+  }else if(tool==='clinical'&&value.analyses.slice(0,1).some(item=>item.question===input.question&&item.inputSignature===input.signature&&item.result.clinicalDraft==='generated'&&(item.result.clinicalRoute?.mode??'clinical')===analysisMode)){
    detail='Использован сохранённый разбор';
   }else if(tool==='clinical'){
    const source=caseAnalysisInput(value),question=withoutCaseIdentity(input.question,value);

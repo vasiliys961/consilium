@@ -1,0 +1,18 @@
+# Clinical workstation acceptance · 20 November 2026
+
+The owner's six priorities remain the active plan. Learning mode is frozen; no new paid LLM/STT requests are authorized. All application LLM routing remains OpenRouter-only. Work is based on the preserved 6294681 workstation, not the old cosiliim snapshot.
+
+## This increment
+
+1. Materials → analysis → clarification → document → saved case: offline storage/API-contract tests pass, including concurrent returns and durable drafts. Found and fixed a Copilot defect: an older matching answer could suppress a fresh clinical run while document generation used the latest unrelated answer. Reuse now requires the latest answer to match. Regression verifies the document's analysis ID and preservation of materials and physician decisions.
+2. Standard Sonnet / advanced Opus / explicit council: prior routing tests remain green. No new model comparison or paid inference. Council settings reset when switching cases; refreshing the same case retains the doctor's choice.
+3. Copilot: per owner instruction, removed from the open clinical case to reduce clutter. Retained on the workspace landing page. Existing case-bound execution helpers remain available to the home assistant.
+4. Module continuity: offline tests cover exact case/file identities, stale radiology sources, unavailable ECG results, genetics ownership and concurrent protocol returns. These tests do not establish live Radiology/ECG clinical readiness. Browser/module inference acceptance remains open.
+5. Source and medication integrity: adopted the narrow #112 retrieval guard (refuse malformed/overflow instruction selections before network access). Adopted #99 text-export provenance: original council perspectives, explicit unavailable votes and prior physician revisions survive export. Neither change invents prescribing recommendations.
+6. PR review: #96 continuity is already in the preserved base; #103/#109 must not overwrite its richer #97 guideline draft/report and encrypted portability contracts. #99 and #112 narrow changes adapted here. The previously adapted medication stack #104/#106/#107/#108/#110/#111/#114/#115 and source/provenance work #117/#118 stay under regression. #100/#116 fixture/scoring tooling is not a clinical model validation. #105 AssemblyAI activation remains deferred; #101/Nemotron are excluded; #113/#119 are the same learning-mode idea and are frozen.
+
+## Verification and limits
+
+Before the last UI-only removal: all 1401 offline tests passed and the production build passed. Targeted Copilot/provenance/medication checks passed (24 tests). No real provider calls, paid speech recognition, patient uploads, remote PR merges or standalone Desktop application edits were performed.
+
+Still required: browser acceptance of the complete clinical journey with controlled responses; actual external module runtime return paths; clinician assessment of recommendations and medicine coverage. Do not describe these as completed merely because offline tests pass. Broader PR review is incremental, not blanket approval of every PR through 120.
