@@ -48,3 +48,29 @@ In the clinical case UI, confirmed the standard/automatic depth is the default a
 Found and fixed local case lookup ambiguity: a numeric case query previously matched substrings of UUIDs and other case numbers. Numeric commands now match the complete case number; full case IDs take precedence over incidental free-text mentions. Deleted records remain excluded and ambiguous name/title matches stay explicit choices. Two new regression tests plus the existing execution suite passed (10 tests); TypeScript passed.
 
 Browser: `открой случай SYNTHETIC` offered the two actual synthetic matches, and selecting Copilot W5 opened that exact case with no Copilot block inside it. An unknown synthetic query stayed on the landing page and asked for clarification. `открой случай 1` opened the actual numbered case 1. Returned to the landing page. No case facts, documents or physician decisions were changed; no model-generation action was submitted. Provider-driven dialogue and task execution remain covered offline, not by new paid browser calls.
+
+## Modules, safety and remaining PR review · 20 November
+
+### Module boundaries
+
+- Module persistence/return group: 26 offline tests passed. Real new radiology/ECG inference was not run.
+- Genetics browser: existing synthetic case A restored its own VCF, clinical-context draft and unsent question; selecting B showed B's separate question without A's VCF. Returning to A restored A's exact draft/file. No consultation was sent.
+- Radiology browser: viewer loaded in the selected synthetic case. A read-only GET to its local readiness endpoint returned OpenRouter provider, enabled=true, workstationConnected=true and configurationStatus=ready. This confirms configuration/readiness, not image interpretation or successful diagnosis. Initial cold readiness checks were temporarily unavailable while the module compiled.
+- ECG browser: opened the ECG station with the same case ID and its context/materials. No signal or image inference was submitted.
+- Found/fixed an actual station cross-case risk: changing recipient previously retained the old files/result. Case switches now save the outgoing draft and fully reload the selected case. Browser A→B→A confirmed B did not receive A's VCF, kept its own laboratory file, and A restored its VCF. Unsaved results require a discard warning. Read-only closed cases can exit without attempting a forbidden write when their materials/context are unchanged.
+
+### Medication/source boundaries
+
+- Fixed lost physician safety fields on both review routes. A shared typed serializer preserves allergy status/allergen names, pregnancy status, age, QTc, bleeding and the existing renal/electrolyte/liver context. Unset numeric facts remain null; unknown statuses do not become absent. The serialized note explicitly distinguishes false confirmation flags from documented negative findings.
+- Corrected the in-case button label to `Проверить препараты`; it does not promise a full council while submitting a standard management review.
+- Targeted source/medication group: 72 tests passed. Added PR98's distinct 30 fictional local-rule cases plus summary (31 passing checks).
+- Browser local checker: current/proposed drug roles produced the existing warning with a source link; a confirmed matching allergen produced a caution; eGFR=-1 stayed unconfirmed and disabled the paid review button. All temporary fields were cleared afterward. No model call was made.
+- Primary-source sample checked on DailyMed: [ELIQUIS, sections 5.2/7.3](https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=7be1f4c1-bb2f-4ded-ae9a-515d2a22f93e) and [ALDACTONE, sections 5.1/7.1](https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0fed2822-3a03-4b64-9857-c682fcd462bc). Their pages and cited sections are accessible and describe the corresponding risk categories. This sample is not verification of every label, guideline, formulation or clinical recommendation.
+
+### PR disposition and final engineering checks
+
+See [PR-REVIEW-96-120-2026-11-20.md](PR-REVIEW-96-120-2026-11-20.md) for the per-PR retain/adapt/defer/reject decisions. No remote PRs were merged. No experimental Haiku-first clinical router, free-inference workflows or new STT activation were introduced.
+
+Final full suite: 1437 tests passed, 0 failed/skipped. Production build passed for the current runtime changes; TypeScript passed. Working changes are committed on the isolated chatgpt development branch and installed in the existing Preview. Main/3107, Desktop originals and secret values were not changed.
+
+Remaining acceptance requires new model/browser inference or independent human review: native iframe edit/save (automation could display the text but could not activate iframe controls), actual radiology/ECG outputs returning from newly analyzed examinations, and clinician assessment of diagnosis/recommendations/source applicability. Downloads/printing remain separately unverified in this increment. No paid calls are authorized by these engineering checks; learning-mode development stays frozen.
