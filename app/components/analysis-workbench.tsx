@@ -465,10 +465,6 @@ function money(usd: number) {
   return usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2);
 }
 
-function wantsOpinions(text: string) {
-  return /consilium|several opinions|несколько мнений|консилиум|несколько врачей/i.test(text);
-}
-
 function base64Of(bytes: Uint8Array) {
   let binary = "";
   for (let index = 0; index < bytes.length; index += 0x8000) {

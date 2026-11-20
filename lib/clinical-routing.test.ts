@@ -56,3 +56,20 @@ for(const analysisMode of ['training','clinical'] as const){
   assert.ok(calls.length>0);assert.ok(calls.every(model=>model===(analysisMode==='training'?MODELS.haiku:MODELS.opus)));assert.equal(result.clinicalDraft,'unavailable');
  });
 }
+
+for (const text of ['Ранее консилиум обсуждал этот случай.', 'Several opinions are recorded in the referral.', 'Прошу консилиум', 'Please run a consilium']) {
+ test(`case text cannot override an explicit disabled council: ${text}`,async()=>{
+  const calls:string[]=[];
+  const result=await analyzeCase({text,consilium:false,externalSearch:false},{env,fetch:async(_url,init)=>{calls.push(JSON.parse(String(init?.body)).model);return reply();}});
+  assert.deepEqual(calls,[MODELS.sonnet]);assert.deepEqual(result.voices,[]);
+ });
+}
+
+test('an explicitly enabled clinical council produces its five perspectives',async()=>{
+ const calls:string[]=[];
+ const result=await analyzeCase({text:'Routine synthetic case review',consilium:true,externalSearch:false},{env,fetch:async(_url,init)=>{
+  calls.push(JSON.parse(String(init?.body)).model);
+  return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify({summary:'Synthetic unsigned draft',statements:[],report:{problem:'Synthetic'},text:'Synthetic perspective',source:null})}}],usage:{prompt_tokens:10,completion_tokens:20}});
+ }});
+ assert.equal(calls[0],MODELS.sonnet);assert.ok(calls.length>=6);assert.equal(result.voices.length,5);assert.ok(calls.some(model=>model!==MODELS.sonnet));
+});
