@@ -57,3 +57,21 @@ test('fingerprints store option metadata, not clinical text or source contents',
  assert.match(key,/c{64}/); // stable source hash marker
  assert.doesNotMatch(key,/patient|orthopnea|Clinical patient secret/i);
 });
+
+test('switching from standard clinical analysis to explicit Opus requires a distinct run',()=>{
+ const {clinical,analysis}=previousRun();
+ const standard={...settings,kind:'analysis' as const,consilium:false,analysisMode:'clinical' as const,clinicalModel:'auto' as const};
+ const saved={...analysis,requestOptionsKey:runOptionsKey(standard)};
+ const signature=caseSignature(clinical);
+ assert.equal(duplicateCompletedRun(saved,signature,runOptionsKey(standard)),true);
+ assert.equal(duplicateCompletedRun(saved,signature,runOptionsKey({...standard,clinicalModel:'opus'})),false);
+ assert.equal(duplicateCompletedRun(saved,signature,runOptionsKey({...standard,consilium:true})),false);
+});
+
+test('a changed council specialty or explicit fallback choice cannot reuse the prior run',()=>{
+ const {clinical,analysis}=previousRun();
+ const council={...settings,councilSpecialty:'auto',councilFallback:false};
+ const saved={...analysis,requestOptionsKey:runOptionsKey(council)};
+ assert.equal(duplicateCompletedRun(saved,caseSignature(clinical),runOptionsKey({...council,councilSpecialty:'cardiology'})),false);
+ assert.equal(duplicateCompletedRun(saved,caseSignature(clinical),runOptionsKey({...council,councilFallback:true})),false);
+});
