@@ -99,6 +99,13 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     useEffect(()=>{setTraining(/(?:^|;\s*)consilium-training=1(?:;|$)/.test(document.cookie));},[]);
     const [councilSpecialty,setCouncilSpecialty]=useState<CouncilSpecialty>('auto');
     const [councilFallback,setCouncilFallback]=useState(false);
+    // Consent and specialty belong to the current case, not the next patient.
+    // Refreshing or saving the same case must preserve the doctor's selection.
+    useEffect(()=>{
+        setConsilium(false);
+        setCouncilSpecialty('auto');
+        setCouncilFallback(false);
+    },[current?.id]);
     const councilContext=[caseQuestion,current?.question,current?.context,
       ...(current?.events.slice(-5).map(item=>item.text)??[])].filter(Boolean).join('\n').slice(0,9000);
     const councilModalities=[
