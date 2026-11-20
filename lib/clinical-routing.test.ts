@@ -73,3 +73,20 @@ test('an explicitly enabled clinical council produces its five perspectives',asy
  }});
  assert.equal(calls[0],MODELS.sonnet);assert.ok(calls.length>=6);assert.equal(result.voices.length,5);assert.ok(calls.some(model=>model!==MODELS.sonnet));
 });
+
+test('failed clinical council keeps the draft but never fabricates successful opinions or uses Polza',async()=>{
+ const urls:string[]=[];
+ const result=await analyzeCase({text:'Routine synthetic case review',consilium:true,externalSearch:false},{env:{...env,POLZA_API_KEY:'unused-offline-sentinel'},fetch:async(url,init)=>{
+  urls.push(String(url));assert.match(String(url),/^https:\/\/openrouter.ai\//);
+  const body=JSON.parse(String(init?.body));
+  const isDraft=body.model===MODELS.sonnet&&urls.length===1;
+  return isDraft?reply():Response.json({error:{message:'Synthetic provider outage'}},{status:503});
+ }});
+ assert.equal(result.clinicalDraft,'generated');
+ assert.equal(result.voices.length,5);
+ assert.ok(result.voices.every(voice=>voice.status==='not_assessed'));
+ // Four failed opinions must not trigger a fifth paid synthesis of absent votes.
+ assert.equal(urls.length,5); // one clinical draft plus four council attempts
+ assert.ok(result.voices.every(voice=>voice.text===''&&voice.model===null));
+ assert.equal(JSON.stringify(result).includes('unused-offline-sentinel'),false);
+});
