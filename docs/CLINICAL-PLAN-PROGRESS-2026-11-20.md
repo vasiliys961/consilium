@@ -16,3 +16,11 @@ The owner's six priorities remain the active plan. Learning mode is frozen; no n
 Before the last UI-only removal: all 1401 offline tests passed and the production build passed. Targeted Copilot/provenance/medication checks passed (24 tests). No real provider calls, paid speech recognition, patient uploads, remote PR merges or standalone Desktop application edits were performed.
 
 Still required: browser acceptance of the complete clinical journey with controlled responses; actual external module runtime return paths; clinician assessment of recommendations and medicine coverage. Do not describe these as completed merely because offline tests pass. Broader PR review is incremental, not blanket approval of every PR through 120.
+
+## Additional completed acceptance
+
+- Added a single real-function offline clinical journey (provider transport mocked): persisted material → Sonnet analysis → durable unsent clarification → staged question → second analysis → formatting-only protocol → same-case save → reopen/export. It verifies preserved materials, both answers, one question event, retained physician editor text, exact sourceAnalysisId and an untouched second case.
+- Browser acceptance on two existing synthetic cases: the open case has no Copilot block; the landing page retains it. Enabling council in case A, returning to the list and opening case B resets the checkbox and backup allowance. No analysis buttons were pressed and no new cases or provider calls were created.
+- Final TypeScript check passed. Latest production-code build passed before the one-line case Copilot removal; that removal was then typechecked and browser-verified. Prior full suite: 1401 passed; the new journey adds one further regression.
+
+Next acceptance remains the same six-point clinical plan, starting with a controlled browser full journey and independent external-module runtime checks. The engineering checks above are not clinician validation or permission to run paid model tests.
