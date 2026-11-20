@@ -1,3 +1,4 @@
+import {withModelMode} from "@/lib/model-mode";
 import {converseWithPhysician,parsePhysicianAgentRequest} from '@/lib/physician-agent';
 import {terminalEvent,writeTerminalEvent} from '@/lib/telemetry';
 
@@ -11,7 +12,7 @@ export const maxDuration=30;
  */
 let active=0;
 const recent:number[]=[];
-export async function POST(request:Request){
+async function handlePost(request:Request){
  const url=new URL(request.url),host=request.headers.get('host'),origin=request.headers.get('origin');
  const allowed=['127.0.0.1','localhost','[::1]'].map(name=>`${name}:${url.port}`);
  if(!host||!allowed.includes(host)||origin!==`http://${host}`||!['127.0.0.1','localhost','[::1]'].includes(url.hostname))
@@ -36,3 +37,5 @@ export async function POST(request:Request){
   return Response.json({error:'agent_failed'},{status:502,headers:{'Cache-Control':'no-store'}});
  }finally{active--}
 }
+
+export const POST=withModelMode(handlePost);

@@ -1,8 +1,9 @@
+import {withModelMode} from "@/lib/model-mode";
 import {validCaseInput} from '@/lib/input-validation';
 import {verifyPrivacy} from '@/lib/privacy-ticket';
 import {answerLibrary} from '@/lib/library-answer';
 export const dynamic='force-dynamic';
-export async function POST(request:Request){
+async function handlePost(request:Request){
  const url=new URL(request.url),host=request.headers.get('host');
  if(!host||!['127.0.0.1','localhost','[::1]'].some(name=>host===`${name}:${url.port}`)||request.headers.get('origin')!==`http://${host}`)return Response.json({error:'origin'},{status:403});
  const raw=await request.text();if(raw.length>12000000)return Response.json({error:'size'},{status:413});
@@ -14,3 +15,5 @@ export async function POST(request:Request){
  try{return Response.json(await answerLibrary(body,{OPENROUTER_API_KEY:process.env.OPENROUTER_API_KEY}));}
  catch{return Response.json({error:'answer_failed'},{status:502});}
 }
+
+export const POST=withModelMode(handlePost);

@@ -82,46 +82,33 @@ test('a failed final synthesis preserves the completed visual interpretation and
  }});
  assert.equal(result.clinicalDraft,'unavailable');assert.match(result.draft.summary,/Provisional visual ECG/);assert.match(result.draft.summary,/Итоговый ответ не получен/);assert.equal(result.visualReadings?.length,1);
 });
-test('a truncated clinical draft goes straight to Sonnet even when a second provider is configured', async () => {
+test('a truncated standard Sonnet draft remains unavailable without an unrequested model switch', async () => {
  const models: string[] = [];
- const result = await analyzeCase({ task: 'management', text: 'Synthetic case question', locale: 'en', externalSearch: false }, {
-  env: { ...env, OPENROUTER_API_KEY: 'test-only' },
-  fetch: async (_input, init) => {
-   const body = JSON.parse(String(init?.body));
-   models.push(body.model);
-   if (models.length === 1) return response({ summary: 'Incomplete primary answer.' }, 'length');
-   assert.match(body.messages[0].content, /compact complete draft/);
-   assert.match(body.messages[1].content, /Synthetic case question/);
-   return response({ summary: 'Complete alternate answer.', statements: [], report: { problem: 'Test case' } });
-  },
- });
- assert.deepEqual(models, ['anthropic/claude-opus-5.5', 'anthropic/claude-sonnet-5.5']);
- assert.equal(result.clinicalDraft, 'generated');
- assert.equal(result.draft.summary, 'Complete alternate answer.');
- assert.equal(result.cost.calls?.[0]?.status, 'truncated');
+ const result = await analyzeCase({task:'management',text:'Synthetic case question',locale:'en',externalSearch:false},{env,fetch:async(_input,init)=>{
+  models.push(JSON.parse(String(init?.body)).model);
+  return response({summary:'Incomplete primary answer.'},'length');
+ }});
+ assert.deepEqual(models,['anthropic/claude-sonnet-5.5']);
+ assert.equal(result.clinicalDraft,'unavailable');
+ assert.equal(result.cost.calls?.[0]?.status,'truncated');
 });
 
-test('both synthesis models use a JSON schema and rejected completed replies are diagnosed without logging content', async () => {
- const events: Array<{ event: string; [key: string]: unknown }> = [];
- const result = await analyzeCase({ task: 'management', text: 'Synthetic case question', locale: 'en', externalSearch: false }, {
-  env, onEvent: event => events.push(event), fetch: async (_input, init) => {
-   const body = JSON.parse(String(init?.body));
-   assert.equal(body.response_format.type, 'json_schema');
-   assert.equal(body.response_format.json_schema.strict, true);
-   assert.deepEqual(body.response_format.json_schema.schema.required, ['studyReports', 'summary', 'statements', 'report']);
+for (const clinicalModel of ['auto','opus'] as const) {
+ test(`${clinicalModel} synthesis validates its schema and diagnoses invalid replies without logging content`, async () => {
+  const events: Array<{event:string;[key:string]:unknown}> = [];
+  const result = await analyzeCase({task:'management',text:'Synthetic case question',clinicalModel,locale:'en',externalSearch:false},{env,onEvent:event=>events.push(event),fetch:async(_input,init)=>{
+   const body=JSON.parse(String(init?.body));
+   assert.equal(body.response_format.type,'json_schema');
+   assert.equal(body.response_format.json_schema.strict,true);
+   assert.deepEqual(body.response_format.json_schema.schema.required,['studyReports','summary','statements','report']);
    assert.ok(body.response_format.json_schema.schema.properties.report.required.includes('medicationSafety'));
-   if (body.model.includes('opus')) {
-    return Response.json({ choices: [{ finish_reason: 'stop', message: { content: 'Private text outside the schema.' } }] });
-   }
-   assert.equal(body.reasoning.effort, 'low');
-   return response({ summary: 'Accepted alternate draft.', statements: [], report: { problem: 'Synthetic case' } });
-  },
+   return Response.json({choices:[{finish_reason:'stop',message:{content:'Private text outside the schema.'}}]});
+  }});
+  assert.equal(result.clinicalDraft,'unavailable');
+  assert.ok(events.some(event=>event.event==='model.rejected'&&event.reason==='invalid_response'));
+  assert.ok(!JSON.stringify(events).includes('Private text outside the schema.'));
  });
- assert.equal(result.clinicalDraft, 'generated');
- assert.equal(result.draft.summary, 'Accepted alternate draft.');
- assert.ok(events.some(event => event.event === 'model.rejected' && event.reason === 'invalid_response'));
- assert.ok(!JSON.stringify(events).includes('Private text outside the schema.'));
-});
+}
 
 test('the synthesis deadline reserves time for Sonnet when Opus stalls', async () => {
  const models: string[] = [];

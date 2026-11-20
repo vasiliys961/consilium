@@ -1268,5 +1268,12 @@
   "Перенести случай · зашифрованный файл": "Transferir caso · arquivo criptografado",
   "Модели Doctor Opus и их задачи": "Modelos do Doctor Opus e suas funções",
   "После этого разбора данные случая изменились. Учтите новые сведения перед решением; прежний ответ не пересчитывался.": "Os dados do caso mudaram após esta análise. Revise as novas informações antes de decidir; a resposta anterior não foi atualizada.",
-  "Не удалось сохранить черновик. Останьтесь на странице и сохраните материалы.": "Não foi possível salvar o rascunho. Permaneça nesta página e salve os materiais."
+  "Не удалось сохранить черновик. Останьтесь на странице и сохраните материалы.": "Não foi possível salvar o rascunho. Permaneça nesta página e salve os materiais.",
+  "Подтверждённое активное патологическое кровотечение": "Sangramento patológico ativo confirmado",
+  "Включить учебный режим": "Ativar modo de treinamento",
+  "Учебный режим → Клинический режим": "Treinamento → Modo clínico",
+  "Глубина клинического разбора": "Profundidade da análise clínica",
+  "Стандартный · углублённый при сложном случае": "Padrão · aprofundado em casos complexos",
+  "Углублённый · по моему выбору": "Aprofundado · escolha manual",
+  "Учебный режим · Haiku 5.5. Те же сценарии станции; мнения консилиума — перспективы одной модели. Результат требует проверки врачом.": "Treinamento · Haiku 5.5. Os mesmos fluxos; as opiniões do conselho são perspectivas de um único modelo. O resultado exige revisão médica."
 }

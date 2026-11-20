@@ -1,3 +1,6 @@
+import {trainingRequest} from "./model-mode.ts";
+import {clinicalRoute} from "./clinical-routing.ts";
+import {auditGeneratedClinicalClaims} from "./clinical-integrity.ts";
 import {withSpreadsheets,withVcf,withDocuments} from './extract-files.ts';
 import {decodeDataUrl} from "../packages/intake/raster.ts";
 import {samplePlane} from "../packages/skin/plane.ts";
@@ -110,12 +113,14 @@ function geneticsLine(entry: { source: string; genetics: { acmg: { label: string
 }
 
 export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies = {}): Promise<CaseResult> {
+  const training=body.analysisMode==='training'||trainingRequest();
   const redactText=deps.reviewed?(value:string)=>({text:value,removed:0}):automaticRedactText;
   const redactDocument=deps.reviewed?(_name:string,value:string|null)=>({text:value,removed:0}):automaticRedactDocument;
   const env = {
     POLZA_API_KEY: process.env.POLZA_API_KEY,
     OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
     ...deps.env,
+    CONCILIUM_TRAINING_MODE:training?'1':undefined,
   };
   const startedAt=Date.now();
   const runId=deps.runId??crypto.randomUUID();
@@ -127,6 +132,7 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
   const fetchImpl = async (input: Parameters<typeof fetch>[0],init?:RequestInit,stage?:CostCallStage):Promise<Response> => {
     const started=Date.now();const isModel=String(input).includes("/chat/completions");
     const request=isModel?JSON.parse(String(init?.body??"{}")):{};
+    if(training&&isModel&&request.model!==MODELS.haiku)throw Error('Training mode blocks non-Haiku calls');
     const provider=String(input).includes("polza.ai")?"polza":"openrouter";
     if(isModel){emit("model.started",{model:request.model,provider,stage:stage??"unclassified"});if(deps.streaming)deps.onPreview?.("");}
     let response:Response;
@@ -369,6 +375,7 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
   const hasOtherEvidence = copiedLabs.length > 0 || copiedProse.length > 0 || ledger.some(entry => entry.genetics && entry.status === "read") || specialist.readings.some(reading => reading.status === "done");
   const blockedInterpretation = plan.task === "interpret" && prepared.some(file => file.image) && !visualReadable.length && !hasOtherEvidence;
   const failedFiles = ledger.filter(entry => entry.status !== "read").map(entry => `${entry.source}: ${entry.reason}`).join("\n");
+  const route=clinicalRoute([note,observation].join("\n"),body.clinicalModel,training);
   if (blockedInterpretation) {
     draft = {status: "unsigned", summary: ledger.filter(entry => entry.status !== "read").map(entry => `${entry.source}: ${entry.reason}`).join("\n"), statements: []};
   } else if (plan.needsInput || (!note && !observation)) {
@@ -377,7 +384,7 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
     emit('stage.started',{stage:'synthesis'});
     const budgetMs = Math.max(1, Math.min(145000, (body.deadlineMs ?? 300000) - (Date.now() - startedAt) - 5000));
     const written = await writeLightDraft(env, {
-      primaryModel:visualReadable.length||tracing?.status==='read'||specialist.readings.some(r=>r.status==='done')?([...new Set([...(frame?.primaryUsage??[]),...specialist.primaryUsage].map(u=>u.model))].length===1?[...(frame?.primaryUsage??[]),...specialist.primaryUsage][0].model:MODELS.pro):undefined,
+      primaryModel:training?MODELS.haiku:visualReadable.length||tracing?.status==='read'||specialist.readings.some(r=>r.status==='done')?([...new Set([...(frame?.primaryUsage??[]),...specialist.primaryUsage].map(u=>u.model))].length===1?[...(frame?.primaryUsage??[]),...specialist.primaryUsage][0].model:MODELS.pro):route.model,
       locale: result.locale,
       task: plan.task,
       budgetMs,
@@ -397,7 +404,8 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
     if (written) {
       if ((plan.task === 'management' || plan.task === 'clinical') && written.report) {
         const currentMedications = reportedMedications(cleanedNote.text);
-        const clinicalSafety=extractMedicationSafetyContext(cleanedNote.text);
+        const clinicalSafety=extractMedicationSafetyContext(cleanedNote.text.split(/\n\n(?:CACHED PRIOR IMAGE|PRIOR DISCUSSION|Профильный модуль )/)[0]);
+        if(clinicalSafety.hints.length)written.report.localContextHints=clinicalSafety.hints;
         for (const option of written.report.management) {
           const checked = checkMedicationRegimen({
             current: currentMedications,
@@ -528,7 +536,7 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
   const checkedDraft=guardGeneratedClinicalText(draft,note);
   if(checkedDraft.changed){draft=checkedDraft.value;validationWarnings.push("В черновике утверждалась одышка в покое, хотя в исходных данных она не документирована. Формулировка заменена на неопределённую.");}
 
-  if ((body.consilium === true || /консилиум|several opinions|second opinions/i.test(note)) && note && !blockedInterpretation && clinicalDraft === "generated") {
+  if (body.consilium === true && note && !blockedInterpretation && clinicalDraft === "generated") {
     emit('stage.started',{stage:'consilium'});
     const limit = AbortSignal.timeout(Math.max(1, Math.min(95000, (body.deadlineMs ?? 300000) - (Date.now() - startedAt) - 4000)));
     const councilFetch: typeof fetch = (url, init) => {
@@ -566,6 +574,8 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
     });
   }
 
+  validationWarnings.push(...auditGeneratedClinicalClaims(note,draft,{ecgRead:ledger.some(row=>row.modality==='ecg'&&row.status==='read'),imagingRead:ledger.some(row=>row.modality==='radiology'&&row.status==='read')}).map(item=>item.warning));
+  if(training)draft={...draft,summary:(result.locale==='ru'?'[Учебный режим · Haiku — требуется проверка врачом]\n':'[Training mode · Haiku — physician review required]\n')+draft.summary};
   const id = body.caseId?.trim() || crypto.randomUUID();
   const equipmentName = body.equipment?.name ?? null;
   const attached = equipmentName
@@ -583,6 +593,7 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
   return {
     ...result,
     clinicalDraft,
+    clinicalRoute:{...route,model:steps.find(step=>step.id==='draft'&&step.status==='done')?.model??route.model},
     ...(medicationReview ? {medicationReview} : {}),
     validationWarnings,
     task: plan.task,

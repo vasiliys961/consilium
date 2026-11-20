@@ -133,7 +133,7 @@ export async function converseWithPhysician(
  const tools=ALLOWED_TOOLS.join(', ');
  let failure:ModelFailure|null=null;
  const result=await complete(env,{
-  model:copilotModel(options.model),fallbackModel:options.reserve===false?undefined:COPILOT_RESERVE,fallbackOnlyIfUnavailable:true,pinModel:true,maxTokens:COPILOT_MAX_OUTPUT_TOKENS,timeoutMs:20000,
+  model:copilotModel(options.model),fallbackModel:options.reserve===true?COPILOT_RESERVE:undefined,fallbackOnlyIfUnavailable:true,pinModel:true,maxTokens:COPILOT_MAX_OUTPUT_TOKENS,timeoutMs:20000,
   omitTemperature:true,reasoningEffort:'none',includeUsage:true,provider:COPILOT_PROVIDER,maxRequests:2,maxInputBytes:COPILOT_MAX_INPUT_BYTES,allowSchemaFallback:false,
   retryInvalidResponse:false,signal,
   onFailure:reason=>{failure=reason;},

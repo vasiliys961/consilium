@@ -5,6 +5,7 @@
 import type { Analysis, AnalysisKind } from './casebook.ts';
 
 export interface RunOptions {
+ analysisMode?:'clinical'|'training';clinicalModel?:'auto'|'opus';
   task: string;
   kind: AnalysisKind;
   consilium: boolean;
@@ -21,7 +22,7 @@ export interface RunOptions {
 /** Compact key; source hashes, not full patient texts or binary data. */
 export function runOptionsKey(options: RunOptions): string {
   return JSON.stringify([
-    options.task,options.kind,options.consilium,options.councilSpecialty??'auto',options.councilFallback===true,options.secondOpinion,
+    options.analysisMode??'clinical',options.clinicalModel??'auto',options.task,options.kind,options.consilium,options.councilSpecialty??'auto',options.councilFallback===true,options.secondOpinion,
     options.rereadImages,options.externalSearch,options.answerLocale,options.sourceLocale,
     options.retrievedSources.map(item=>[item.name,item.sha256??'']),
   ]);

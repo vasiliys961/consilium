@@ -1,3 +1,4 @@
+import {withModelMode} from "@/lib/model-mode";
 import { consultSpecialist, readSpecialistRequest, readSpecialistVoiceRequest } from '@/lib/specialist-chat';
 import { operationStream } from '@/lib/stream-operation';
 import { hearClip } from '@/packages/translator/hear';
@@ -6,7 +7,7 @@ import{geminiRequestEnv}from'@/lib/gemini-pricing';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const url = new URL(request.url);
   const host = request.headers.get('host');
   const origin = request.headers.get('origin');
@@ -40,3 +41,5 @@ export async function POST(request: Request) {
     consultSpecialist(parsed.input, env, fetchImpl, quietFetch, stage => report('consult.stage', { stage })),
   parsed.input.draft ? 'specialist-review' : 'specialist-chat');
 }
+
+export const POST=withModelMode(handlePost);

@@ -16,9 +16,9 @@ test('coordinator requests enforce price, token, reasoning and provider limits a
  assert.equal(result.billedUsd,.00023);assert.equal(result.model,COPILOT_PRIMARY);
  assert.ok(copilotMaximumCharge(COPILOT_MAX_INPUT_BYTES)<=COPILOT_TASK_LIMIT_USD);
 });
-test('only explicit unavailability with no usage permits one reserve call',async()=>{
+test('only an explicitly enabled reserve and unavailable primary permit one reserve call',async()=>{
  const models:string[]=[];
- const result=await converseWithPhysician(input,env,async(_url,init)=>{models.push(JSON.parse(String(init?.body)).model);return models.length===1?Response.json({error:{message:'No endpoints found for this model'}},{status:404}):answer();});
+ const result=await converseWithPhysician(input,env,async(_url,init)=>{models.push(JSON.parse(String(init?.body)).model);return models.length===1?Response.json({error:{message:'No endpoints found for this model'}},{status:404}):answer();},undefined,{reserve:true});
  assert.deepEqual(models,[COPILOT_PRIMARY,COPILOT_RESERVE]);assert.equal(result.model,COPILOT_RESERVE);
 });
 test('uncertain, paid, invalid and payment failures never trigger another model or schema retry',async()=>{

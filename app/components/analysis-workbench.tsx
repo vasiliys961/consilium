@@ -916,7 +916,7 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
     if(dicom.length&&(!savedCase||caseAnalysisInput(savedCase).pendingModules.length)){setRadiologyOpen(true);setBridgeNotice('DICOM передан в Opus Radiology. Запустите анализ исследования и верните результат в случай.');return;}
     setAnalyzing(true);setProgress([]);setPreview("");
     setCaseError(false);setCaseErrorMessage("");
-    const askOpinions = consilium || wantsOpinions(note);
+    const askOpinions = consilium;
     if (askOpinions) setConsilium(true);
     const audience: "patient"|"screen" = forPatient ? "patient" : "screen";
     const fileAudio = selected?.voice?.audio ?? files.find((item) => item.voice?.audio)?.voice?.audio ?? null;

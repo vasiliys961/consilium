@@ -18,6 +18,14 @@ import zhCN from "./workspace-locales/zh-CN.json" with {type:"json"};
 export const WORKSPACE_LANGUAGES=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'es',name:'Español'},{code:'fr',name:'Français'},{code:'ar',name:'العربية'},{code:'hi',name:'हिन्दी'},{code:'pt-BR',name:'Português'},{code:'id',name:'Bahasa Indonesia'},{code:'tr',name:'Türkçe'},{code:'zh-CN',name:'简体中文'}] as const;
 export type WorkspaceLanguage=(typeof WORKSPACE_LANGUAGES)[number]['code'];
 export const english:Record<string,string>={
+  'Подтверждённое активное патологическое кровотечение':'Confirmed active pathological bleeding',
+  'Включить учебный режим':'Switch to training mode',
+  'Учебный режим → Клинический режим':'Training mode → Clinical mode',
+  'Глубина клинического разбора':'Clinical review depth',
+  'Стандартный · углублённый при сложном случае':'Standard · advanced for complex cases',
+  'Углублённый · по моему выбору':'Advanced · my choice',
+  'Учебный режим · Haiku 5.5. Те же сценарии станции; мнения консилиума — перспективы одной модели. Результат требует проверки врачом.':'Training mode · Haiku 5.5. The same workstation workflows; council opinions are perspectives from one model. Results require physician review.',
+
   'Фрагмент полного текста': 'Excerpt from full text',
   'Фрагмент источника': 'Source excerpt',
   'Аннотация': 'Abstract',

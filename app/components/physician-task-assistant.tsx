@@ -1,4 +1,6 @@
 'use client';
+import {isTourRequest,storeTour,tourHref} from '@/lib/guided-tour';
+import {guidedTourCopy} from '@/lib/guided-tour-copy';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
@@ -44,8 +46,8 @@ const safeError=(code:string)=>{
 };
 
 /** Existing navigation plus a bounded controller of existing clinical APIs. Copilot never diagnoses. */
-export function PhysicianTaskAssistant({caseId,caseClosed=false,hasClinicalResult=false,onClinical,beforeExecute,onCaseSaved,onOpenCase}:{
- caseId?:string;caseClosed?:boolean;hasClinicalResult?:boolean;onOpenCase?:(id:string)=>Promise<void>;onClinical?:(task:string)=>void;beforeExecute?:()=>Promise<void>;onCaseSaved?:(id:string)=>Promise<void>;
+export function PhysicianTaskAssistant({analysisMode='clinical',caseId,caseClosed=false,hasClinicalResult=false,onClinical,beforeExecute,onCaseSaved,onOpenCase}:{
+ analysisMode?:'clinical'|'training';caseId?:string;caseClosed?:boolean;hasClinicalResult?:boolean;onOpenCase?:(id:string)=>Promise<void>;onClinical?:(task:string)=>void;beforeExecute?:()=>Promise<void>;onCaseSaved?:(id:string)=>Promise<void>;
 }){
  const {language}=useWorkspaceLanguage();
   const ct=(value:string)=>copilotText(language,value);
@@ -175,9 +177,16 @@ export function PhysicianTaskAssistant({caseId,caseClosed=false,hasClinicalResul
   catch{setVoiceListening(false);voiceRef.current=null;setVoiceError('Микрофон недоступен.')}
  }
 
+ async function startTour(){
+  if(agentBusy||executionBusy)return;
+  setAgentError('');
+  try{await beforeExecute?.();storeTour({version:1,step:0,...(caseId?{caseId}:{})});setText('');router.push(tourHref(0,caseId));}
+  catch{setAgentError(guidedTourCopy(language).error);}
+ }
  async function askAi(){
   const utterance=text.trim();
   if(!utterance||agentBusy||executionBusy)return;
+  if(isTourRequest(utterance)){await startTour();return;}
   setExecutionFinished(false);setExecutionSteps([]);plannedContext.current=null;
   setCaseMatches([]);
   const patient=localCaseCommand(utterance);
@@ -269,7 +278,7 @@ export function PhysicianTaskAssistant({caseId,caseClosed=false,hasClinicalResul
    if(plannedContext.current&&(plannedContext.current.caseId!==caseId||plannedContext.current.signature!==caseSignature(current)))throw Error('Данные случая изменились. Обновите план.');
    const steps=copilotExecutablePlan(displayedPlan,current.analyses[0]?.result.clinicalDraft==='generated'&&current.analyses[0]?.inputSignature===caseSignature(current));
    if(!steps)throw Error('Этот маршрут продолжите в профильном модуле.');
-   await executeCopilotTask({caseId,signature:caseSignature(current),question:request,steps,locale:language,signal:controller.signal,
+   await executeCopilotTask({analysisMode,caseId,signature:caseSignature(current),question:request,steps,locale:language,signal:controller.signal,
     onStep:receipt=>setExecutionSteps(previous=>[...previous.filter(value=>value.tool!==receipt.tool),receipt]),onPendingResult:setPendingResult});
    if(controller.signal.aborted)return;
    await onCaseSaved?.(caseId);setExecutionFinished(true);
@@ -310,6 +319,7 @@ export function PhysicianTaskAssistant({caseId,caseClosed=false,hasClinicalResul
   {agentReply?.usedModel&&<details style={{marginTop:8,fontSize:12,color:'#52665b'}}><summary>{ct('Сведения о модели и расходах')}</summary>
    <p>{ct('Модель')}: {agentReply.model??'—'} · {ct(agentReply.billedUsd===undefined?'Расчётная стоимость':'По квитанции OpenRouter')}: {agentReply.billedUsd!==undefined?'$'+agentReply.billedUsd.toFixed(6):agentReply.estimatedUsd===null?ct('нет данных'):'$'+agentReply.estimatedUsd.toFixed(5)}.</p>
   </details>}
+  <button type="button" disabled={agentBusy||executionBusy} onClick={()=>void startTour()}>{guidedTourCopy(language).start}</button>
   <div aria-label={ct('Примеры задач и возможности')} style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:8,marginTop:14}}>
    <button type="button" aria-expanded={capabilitiesOpen} disabled={executionBusy||agentBusy} onClick={toggleCapabilities} style={{border:'1px solid #6c9981',background:'#e8f4ed',padding:'8px 12px',borderRadius:8,fontWeight:600}}>{ct('Показать возможности')}</button>
    <details><summary>{ct('Примеры задач')}</summary>

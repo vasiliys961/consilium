@@ -25,12 +25,13 @@ export async function prepareCopilotDisclosure(body:ConductInput,fetchImpl:typeo
  return {...result.body,privacy:{consent:true,token:result.token}};
 }
 /** Small controller over existing APIs. It cannot create orders, sign, delete, or choose another patient. */
-export async function executeCopilotTask(input:{caseId:string;signature:string;question:string;steps:readonly PhysicianTool[];locale:Locale;signal:AbortSignal;onStep?:(receipt:CopilotStepReceipt)=>void;onPendingResult?:(result:CopilotPendingResult|null)=>void},deps:{fetch?:typeof fetch;readCase?:(id:string)=>Promise<ClinicalCase|null>;saveAnalysis?:typeof persistCopilotAnalysis;saveProtocol?:typeof persistNativeProtocol}={}):Promise<{caseId:string;completed:CopilotStepReceipt[]}>{
+export async function executeCopilotTask(input:{analysisMode?:'clinical'|'training';caseId:string;signature:string;question:string;steps:readonly PhysicianTool[];locale:Locale;signal:AbortSignal;onStep?:(receipt:CopilotStepReceipt)=>void;onPendingResult?:(result:CopilotPendingResult|null)=>void},deps:{fetch?:typeof fetch;readCase?:(id:string)=>Promise<ClinicalCase|null>;saveAnalysis?:typeof persistCopilotAnalysis;saveProtocol?:typeof persistNativeProtocol}={}):Promise<{caseId:string;completed:CopilotStepReceipt[]}>{
  const fetchImpl=deps.fetch??fetch,read=deps.readCase??readVaultCaseById;
  let value=await read(input.caseId);
  if(!value||value.deletedAt||value.status==='closed'||caseSignature(value)!==input.signature)throw Error('Сначала сохраните актуальные данные случая.');
  if(!input.steps.length||input.steps.length>4||input.steps.some(tool=>!AUTOMATED.has(tool)))throw Error('Этот маршрут продолжите в профильном модуле.');
  if(value.files.some(file=>file.image||file.audio||file.frames?.length||file.binary&&!file.text))throw Error('Сначала проверьте изображения и записи в профильном модуле.');
+ const analysisMode=input.analysisMode??'clinical';
  const runId=crypto.randomUUID(),completed:CopilotStepReceipt[]=[];
  let medicationText='';
  const fresh=async()=>{input.signal.throwIfAborted();const current=await read(input.caseId);if(!current||current.deletedAt||current.status!=='active'||caseSignature(current)!==input.signature)throw Error('Данные случая изменились. Задача остановлена.');return current;};
@@ -47,13 +48,13 @@ export async function executeCopilotTask(input:{caseId:string;signature:string;q
    medicationText=['Local medication rules; reported current regimen only.',...result.alerts.map(alert=>`${alert.first} + ${alert.second}: ${alert.risk} Source: ${alert.url}`),...result.organAlerts.map(alert=>`${alert.drug}: ${alert.risk} Source: ${alert.url}`),...extracted.issues,...result.missing,
     result.coverage.unrecognized.length?'Not covered by local rules: '+result.coverage.unrecognized.join(', '):''].filter(Boolean).join('\n');
    detail=medicationText;
-  }else if(tool==='clinical'&&value.analyses.some(item=>item.question===input.question&&item.inputSignature===input.signature&&item.result.clinicalDraft==='generated')){
+  }else if(tool==='clinical'&&value.analyses.some(item=>item.question===input.question&&item.inputSignature===input.signature&&item.result.clinicalDraft==='generated'&&(item.result.clinicalRoute?.mode??'clinical')===analysisMode)){
    detail='Использован сохранённый разбор';
   }else if(tool==='clinical'){
    const source=caseAnalysisInput(value),question=withoutCaseIdentity(input.question,value);
    const text=withoutCaseIdentity(source.text+'\n\nPhysician task: '+question+'\n\n'+medicationText,value);
    if(new TextEncoder().encode(text+JSON.stringify(source.files)).byteLength>24000)throw Error('Для этой задачи выберите меньше материалов.');
-   const body=await prepareCopilotDisclosure({caseId:value.id,text,files:source.files.map((file,index)=>({...file,name:`material-${index+1}.txt`,text:file.text?withoutCaseIdentity(file.text,value!):undefined})),locale:input.locale,externalSearch:false,consilium:false,task:'clinical',retain:false},fetchImpl,input.signal);
+   const body=await prepareCopilotDisclosure({analysisMode,caseId:value.id,text,files:source.files.map((file,index)=>({...file,name:`material-${index+1}.txt`,text:file.text?withoutCaseIdentity(file.text,value!):undefined})),locale:input.locale,externalSearch:false,consilium:false,task:'clinical',retain:false},fetchImpl,input.signal);
    const result=await requestStreamedJson<CaseResult>('/api/v1/cases',body,{fetch:fetchImpl,signal:input.signal});
    if(!isCaseResultEnvelope(result)||result.clinicalDraft!=='generated')throw Error('Клинический разбор не завершён.');
    const entry:Analysis={id:runId,at:new Date().toISOString(),kind:'analysis',question:input.question,context:source.text,inputSignature:input.signature,materialsKey:source.materialsKey,visualEvidence:source.visualEvidence(result.visualReadings),result};
@@ -61,11 +62,11 @@ export async function executeCopilotTask(input:{caseId:string;signature:string;q
    input.signal.throwIfAborted();
    value=await (deps.saveAnalysis??persistCopilotAnalysis)(value.id,input.signature,entry);
    input.onPendingResult?.(null);detail='Клинический разбор сохранён';
-  }else if(tool==='protocol'&&value.protocols?.some(document=>document.locale===input.locale&&document.generationMode==='from-analysis'&&document.sourceAnalysisId===value!.analyses[0]?.id&&value!.analyses[0]?.inputSignature===input.signature)){
+  }else if(tool==='protocol'&&value.protocols?.some(document=>document.locale===input.locale&&(document.analysisMode??'clinical')===analysisMode&&document.generationMode==='from-analysis'&&document.sourceAnalysisId===value!.analyses[0]?.id&&value!.analyses[0]?.inputSignature===input.signature)){
    detail='Использован сохранённый протокол';
   }else if(tool==='protocol'){
    const analysis=value.analyses[0];
-   if(!analysis||analysis.result.clinicalDraft!=='generated'||analysis.inputSignature!==input.signature)throw Error('Сначала нужен завершённый клинический разбор.');
+   if(!analysis||analysis.result.clinicalDraft!=='generated'||(analysis.result.clinicalRoute?.mode??'clinical')!==analysisMode||analysis.inputSignature!==input.signature)throw Error('Сначала нужен завершённый клинический разбор.');
    const source=withoutCaseIdentity(protocolSource(value),value);
    if(source.length>24000)throw Error('Для протокола выберите последнее заключение.');
    const reviewed=await prepareCopilotDisclosure({text:source,locale:input.locale,externalSearch:false,retain:false},fetchImpl,input.signal);

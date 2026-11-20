@@ -65,3 +65,15 @@ test('closed cases are rejected before any external request',async()=>{
  const value=fixture();value.status='closed';await persistCase(value);let calls=0;
  try{await assert.rejects(()=>executeCopilotTask({caseId:value.id,signature:caseSignature(value),question:'Synthetic',steps:['clinical'],locale:'en',signal:new AbortController().signal},{fetch:async()=>{calls++;throw Error();}}));assert.equal(calls,0);}finally{await clean(value.id);}
 });
+
+test('changing training to clinical never reuses a Haiku teaching answer as a new clinical run',async()=>{
+ const value=fixture(),question='Synthetic mode transition';
+ const result={...conduct({text:'Synthetic teaching'}),clinicalDraft:'generated' as const,clinicalRoute:{mode:'training' as const,model:'anthropic/claude-haiku-5.5',reason:'Teaching'}};
+ value.analyses=[{id:'teaching',at:value.created,question,context:'Historical teaching input',inputSignature:caseSignature(value),result}];
+ await persistCase(value);const calls:string[]=[];
+ try{
+  await executeCopilotTask({analysisMode:'clinical',caseId:value.id,signature:caseSignature(value),question,steps:['clinical'],locale:'en',signal:new AbortController().signal},{fetch:transport(calls)});
+  assert.ok(calls.includes('/api/v1/cases'));
+  assert.equal((await readVaultCaseById(value.id))?.analyses.length,2);
+ }finally{await clean(value.id);}
+});

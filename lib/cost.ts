@@ -1,4 +1,5 @@
 export const MODELS = {
+  haiku: "anthropic/claude-haiku-5.5",
   pro: "google/gemini-4-argon",
   flash: "google/gemini-3.8-flash",
   hydrogen: "google/gemini-4-hydrogen",

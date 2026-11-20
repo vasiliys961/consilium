@@ -1,3 +1,4 @@
+import {withModelMode} from "@/lib/model-mode";
 import {verifyPrivacy} from '@/lib/privacy-ticket';
 import {geminiRequestEnv}from'@/lib/gemini-pricing';
 import {terminalEvent,writeTerminalEvent} from "@/lib/telemetry";
@@ -44,7 +45,7 @@ function attachedCase(body: ConductInput, env: Record<string, string | undefined
   });
 }
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const runId=crypto.randomUUID();
   const reject=(reason:string,status:number)=>{writeTerminalEvent(terminalEvent(runId,"request.rejected",{reason,httpStatus:status}));return NextResponse.json({error:reason},{status});};
   const release = caseQueue.tryEnter();
@@ -92,3 +93,5 @@ export async function POST(request: Request) {
     if(!handedOff){if (timer) clearTimeout(timer);void finished.finally(release);}
   }
 }
+
+export const POST=withModelMode(handlePost);

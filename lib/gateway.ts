@@ -1,3 +1,4 @@
+import {trainingModelContext} from "./model-mode-context.ts";
 import { MODELS } from "./cost.ts";
 import {geminiModel}from'./gemini-policy.ts';
 import { hasCyrillic, needsSearchTranslation, searchPhrases, type SearchTopics, type TranslationUsage } from "./literature.ts";
@@ -62,7 +63,7 @@ export async function complete(
   const endpoints = [
     env.OPENROUTER_API_KEY ? { url: OPENROUTER_URL, key: env.OPENROUTER_API_KEY } : null,
   ].filter((endpoint) => endpoint !== null);
-  const models = [request.model, request.fallbackModel].filter((model): model is string => Boolean(model)).map(model=>model===MODELS.pro&&!request.pinModel?geminiModel(env):model);
+  const models = [...new Set(((env.CONCILIUM_TRAINING_MODE==='1'||trainingModelContext())?[MODELS.haiku]:[request.model,request.fallbackModel]).filter((model):model is string=>Boolean(model)).map(model=>model===MODELS.pro&&!request.pinModel?geminiModel(env):model))];
 
   if(request.maxInputBytes!==undefined&&new TextEncoder().encode(JSON.stringify(request.messages)+JSON.stringify(request.jsonSchema??{})).byteLength>request.maxInputBytes){request.onFailure?.('invalid_response');return null;}
   let fallbackAllowed=false,requestsSent=0;

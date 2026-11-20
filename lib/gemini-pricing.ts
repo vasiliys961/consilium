@@ -1,3 +1,4 @@
+import {trainingModelContext} from "./model-mode-context.ts";
 import{createHash}from'node:crypto';
 import{GEMINI_ARGON,GEMINI_FLASH,GEMINI_BASELINES,resolveGeminiPolicy,type GeminiPrice,type GeminiRate}from'./gemini-policy.ts';
 type Env=Record<string,string|undefined>;
@@ -43,6 +44,7 @@ export async function geminiPolicy(env:Env,cookie:string|null,options:{now?:numb
 }
 export async function geminiRequestEnv(request:Request){
  const env={POLZA_API_KEY:process.env.POLZA_API_KEY,OPENROUTER_API_KEY:process.env.OPENROUTER_API_KEY};
+ if(trainingModelContext())return {response:null,env:{...env,CONCILIUM_TRAINING_MODE:'1'}};
  const policy=await geminiPolicy(env,request.headers.get('cookie'));
  if(policy.needsChoice)return {response:Response.json({error:'gemini_choice_required',policy},{status:428}),env:null};
  return {response:null,env:{...env,GEMINI_MODEL:policy.selected==='flash'?GEMINI_FLASH:GEMINI_ARGON}};
