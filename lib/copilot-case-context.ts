@@ -9,7 +9,12 @@ export function localCaseCommand(text:string):string|null{
 export function matchingLocalCases(query:string,cases:readonly ClinicalCase[]):ClinicalCase[]{
  const needle=query.toLocaleLowerCase().replace(/[.,!?]+$/,'').trim();
  if(!needle)return [];
- return cases.filter(value=>!value.deletedAt&&[value.id,value.number?.toString(),value.title,value.privatePatient?.name,value.privatePatient?.identifiers].some(part=>part?.toLocaleLowerCase().includes(needle)));
+ const available=cases.filter(value=>!value.deletedAt);
+ // A case number is an identifier, never a substring of another case UUID.
+ if(/^\d+$/.test(needle))return available.filter(value=>value.number!==undefined&&String(value.number)===needle);
+ const exactId=available.filter(value=>value.id.toLocaleLowerCase()===needle);
+ if(exactId.length)return exactId;
+ return available.filter(value=>[value.id,value.title,value.privatePatient?.name,value.privatePatient?.identifiers].some(part=>part?.toLocaleLowerCase().includes(needle)));
 }
 export function withoutCaseIdentity(text:string,value:ClinicalCase):string{
  let clean=text;
