@@ -38,3 +38,7 @@ Performed on Preview 3207 using the existing explicitly synthetic Transfer accep
 - New saved document: 74ced13a-472f-437e-9b05-abbd589ab2d4; source case: bf4f696b-cc83-4f2f-aa21-0d1eb3b66012 (synthetic).
 
 This establishes the local browser draft/save/reopen/document-return path. New model-answer generation remains covered by the real-function offline journey and mocked OpenRouter transport, not a new paid browser model run. Native iframe edits, downloads/printing, and the independent diagnostic modules are separate remaining acceptance items.
+
+## Browser acceptance · model controls · 20 November
+
+In the clinical case UI, confirmed the standard/automatic depth is the default and the council checkbox is off. Selected the manual advanced option, observed the changed selected value, then restored automatic depth. Independently enabled the council checkbox and restored it to off. No analysis action was executed. Server-side route/repeat regression group passed 20 tests, including default Sonnet, automatic high-risk Opus, manual Opus and explicit council gating. The browser confirms controls; actual model identity is established by mocked gateway requests, not a paid inference.
