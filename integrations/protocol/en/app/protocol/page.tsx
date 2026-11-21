@@ -15,6 +15,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Document, Paragraph, TextRun, HeadingLevel, AlignmentType, Packer } from 'docx'
 import { saveAs } from 'file-saver'
+import {exportThroughConcilium} from '@/lib/concilium-export'
 import { DEFAULT_TEMPLATES, ProtocolTemplate } from '@/lib/protocol-templates'
 import { UNIVERSAL_SPECIALIST_TEMPLATES } from '@/lib/prompts'
 import { MODELS } from '@/lib/openrouter'
@@ -696,8 +697,11 @@ export default function ProtocolPage() {
     }
   }
 
+  const handlePrintNote = () => {if(exportableNote)exportThroughConcilium('print',exportableNote,locale)}
+
   const handleExportToDocx = async () => {
     if (!exportableNote) return
+    if(exportThroughConcilium('docx',exportableNote,locale))return
     try {
       const lines = exportableNote.split('\n')
       const paragraphs: any[] = []
@@ -1092,7 +1096,7 @@ export default function ProtocolPage() {
             {isDiagnosticProtocol && protocol && (
               <div className="flex gap-2">
                 <button onClick={() => { navigator.clipboard.writeText(protocol); alert(t.copied); }} className="px-3 py-1 bg-gray-500 hover:bg-gray-600 text-white rounded text-sm">📋</button>
-                <button onClick={handleExportToDocx} className="px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded text-sm">{ui("📄 DOCX")}</button>
+                <button onClick={handlePrintNote} className="px-3 py-1 bg-gray-500 hover:bg-gray-600 text-white rounded text-sm">{ui("Print / PDF")}</button><button onClick={handleExportToDocx} className="px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded text-sm">{ui("📄 DOCX")}</button>
               </div>
             )}
           </div>
@@ -1174,7 +1178,7 @@ export default function ProtocolPage() {
                 </div>
                 <div className="flex gap-2">
                   <button onClick={() => { navigator.clipboard.writeText(finalNote); alert(t.copied); }} className="px-3 py-1 bg-gray-500 hover:bg-gray-600 text-white rounded text-sm">📋</button>
-                  <button onClick={handleExportToDocx} className="px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded text-sm">{ui("📄 DOCX")}</button>
+                  <button onClick={handlePrintNote} className="px-3 py-1 bg-gray-500 hover:bg-gray-600 text-white rounded text-sm">{ui("Print / PDF")}</button><button onClick={handleExportToDocx} className="px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded text-sm">{ui("📄 DOCX")}</button>
                 </div>
               </div>
               <div className="prose prose-sm max-w-none border border-indigo-100 rounded-lg p-6 bg-indigo-50/30 overflow-y-auto max-h-[520px]">

@@ -1,4 +1,5 @@
 'use client';
+import {nativeProtocolExportCopy} from '@/lib/native-protocol-export-copy';
 import {downloadDocx} from '@/lib/download-docx';
 import {NativeProtocolPrint} from '@/app/components/native-protocol-print';
 import {requestedProtocol} from '@/lib/c11-module-overview';
@@ -49,7 +50,7 @@ export default function OriginalProtocolModule(){
  useEffect(()=>{const receive=(event:MessageEvent)=>{
   if(event.origin!==origin||event.source!==frame.current?.contentWindow||event.data?.session!==session)return;
   const exportRequest=protocolExportMessage(event.data,session,documentLanguage);
-  if(exportRequest){if(exportRequest.format==='print')setPrintText(exportRequest.text);else void downloadDocx(documentLanguage==='ru'?'Протокол осмотра':'Clinical note',exportRequest.text,documentLanguage).catch(()=>setNotice(t('Не удалось скачать документ. Текст сохранён в редакторе.')));return;}
+  if(exportRequest){if(exportRequest.format==='print')setPrintText(exportRequest.text);else void downloadDocx(nativeProtocolExportCopy(documentLanguage).title,exportRequest.text,documentLanguage).catch(()=>setNotice(t('Не удалось скачать документ. Текст сохранён в редакторе.')));return;}
   if(event.data.type==='concilium.protocol.ready'){setLinked(true);if(edition==='en')frame.current?.contentWindow?.postMessage({type:'concilium.protocol.locale',session,locale:documentLanguage},origin);return;}
   if(event.data.type==='concilium.protocol.locale.active')return;
   if(event.data.type==='concilium.protocol.state'){setBusy(event.data.busy===true);return;}

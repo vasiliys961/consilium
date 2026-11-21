@@ -16,3 +16,18 @@ test('foreign sessions, languages and unsupported export payloads never authoriz
  for(const value of [{...message,session:'87654321-1234-1234-1234-123456789abc'},{...message,locale:'en'},{...message,format:'html'},{...message,text:''},{...message,text:'A'.repeat(100001)},{...message,text:'Ошибка: synthetic provider failure'},{...message,type:'other'},null])assert.equal(protocolExportMessage(value,session,'ru'),null);
  assert.equal(protocolExportMessage(message,'bad-session','ru'),null);
 });
+
+test('all supported export locales preserve Unicode, language and Arabic direction without silently relabeling another language',async()=>{
+ const {LOCALES}=await import('./locale.ts');const {nativeProtocolExportCopy}=await import('./native-protocol-export-copy.ts');
+ for(const {code} of LOCALES){
+  const text=`EXPORT_QA_${code} · العربية · हिन्दी · 中文 · русский · <not signed> & 12.5 mg`;
+  const request=protocolExportMessage({...message,locale:code,text},session,code);assert.ok(request,code);
+  assert.equal(protocolExportMessage({...message,locale:code,text},session,code==='en'?'ru':'en'),null);
+  const copy=nativeProtocolExportCopy(code);assert.ok(copy.title&&copy.print&&copy.back);
+  const entries=catalogZip(createProtocolDocx({title:copy.title,text,locale:code}),'full');
+  const xml=new TextDecoder().decode((await entries.find(entry=>entry.name==='word/document.xml')!.open())!);
+  assert.match(xml,new RegExp(`EXPORT_QA_${code}`));assert.ok(xml.includes(`w:val="${code}"`));
+  assert.ok(xml.includes('العربية')&&xml.includes('हिन्दी')&&xml.includes('中文'));assert.ok(xml.includes('&lt;not signed&gt; &amp;'));
+  assert.equal(xml.includes('<w:bidi/>'),code==='ar');
+ }
+});
