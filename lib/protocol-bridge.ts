@@ -38,3 +38,11 @@ export function protocolForEdition(documents:readonly ProtocolDocument[]|undefin
 }
 
 export function shouldSwitchProtocolLanguage(next:string,currentLanguage:string,edition:ProtocolEdition,documentLanguage:string):boolean{return next!==currentLanguage||(next==='ru'?'ru':'en')!==edition||next!==documentLanguage;}
+
+/** Current editor text only; no URL, HTML or external destination is accepted. */
+export function protocolExportMessage(input:unknown,session:string,locale:string):{format:'docx'|'print';text:string}|null{
+ if(!input||typeof input!=='object'||!UUID.test(session))return null;
+ const value=input as Record<string,unknown>;
+ if(value.type!=='concilium.protocol.export'||value.session!==session||value.locale!==locale||!['docx','print'].includes(String(value.format))||typeof value.text!=='string'||!value.text.trim()||value.text.length>100000||/^(Ошибка|Error):/i.test(value.text.trim()))return null;
+ return {format:value.format as 'docx'|'print',text:value.text};
+}
