@@ -24,10 +24,10 @@ function DrugLabelCard({label,children}:{label:DrugLabel;children?:React.ReactNo
   </article>;
 }
 
-export function DrugLabelPicker({selected=[],onChange,disabled=false}:{selected?:DrugLabelSelection[];onChange?:(value:DrugLabelSelection[])=>void;disabled?:boolean}) {
+export function DrugLabelPicker({selected=[],onChange,disabled=false,initialQuery=''}:{initialQuery?:string;selected?:DrugLabelSelection[];onChange?:(value:DrugLabelSelection[])=>void;disabled?:boolean}) {
   const {language,t}=useWorkspaceLanguage();
   const copy=medicationCopy(language);
-  const [query,setQuery]=useState('');
+  const [query,setQuery]=useState(initialQuery);
   const [resolvedName,setResolvedName]=useState('');
   const [labels,setLabels]=useState<DrugLabel[]|null>(null);
   const [loading,setLoading]=useState(false);

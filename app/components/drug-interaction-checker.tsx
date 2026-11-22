@@ -28,10 +28,12 @@ function OrganSafetyAlerts({alerts}:{alerts:OrganSafetyAlert[]}){
  </article>)}</>;
 }
 
-export function DrugInteractionChecker({caseNarrative='',sourceContext=caseNarrative,current,onCurrentChange,disabled=false,initialProposed='',proposed:controlledProposed,onReview,onProposedChange,onDetailsChange,reviewLabel}:{current?:string;onCurrentChange?:(text:string)=>void;disabled?:boolean;initialProposed?:string;proposed?:string;onReview?:(current:string,proposed:string,details:{stopped:string;alternatives:string;context:MedicationContext;allergyStatus:AllergyStatus;allergenNames:string;pregnancyStatus:PregnancyStatus})=>void;onProposedChange?:(text:string)=>void;onDetailsChange?:()=>void;reviewLabel?:string;caseNarrative?:string;sourceContext?:string}){
+export function DrugInteractionChecker({caseMode=false,hasCaseMaterials=false,stopped:controlledStopped,onStoppedChange,caseNarrative='',sourceContext=caseNarrative,current,onCurrentChange,disabled=false,initialProposed='',proposed:controlledProposed,onReview,onProposedChange,onDetailsChange,reviewLabel}:{caseMode?:boolean;hasCaseMaterials?:boolean;stopped?:string;onStoppedChange?:(text:string)=>void;current?:string;onCurrentChange?:(text:string)=>void;disabled?:boolean;initialProposed?:string;proposed?:string;onReview?:(current:string,proposed:string,details:{stopped:string;alternatives:string;context:MedicationContext;allergyStatus:AllergyStatus;allergenNames:string;pregnancyStatus:PregnancyStatus})=>void;onProposedChange?:(text:string)=>void;onDetailsChange?:()=>void;reviewLabel?:string;caseNarrative?:string;sourceContext?:string}){
   const {t,language}=useWorkspaceLanguage();
   const [standalone,setStandalone]=useState(''),[localProposed,setProposed]=useState(initialProposed);
-  const [stopped,setStopped]=useState(''),[alternatives,setAlternatives]=useState('');
+  const [localStopped,setLocalStopped]=useState(''),[alternatives,setAlternatives]=useState('');
+  const stopped=controlledStopped??localStopped;
+  const setStopped=(text:string)=>{setLocalStopped(text);onStoppedChange?.(text);};
   const extracted=extractMedicationSafetyContext(sourceContext);
   const [numericEdits,setNumericEdits]=useState<{source:string;values:Partial<Record<'egfr'|'potassium'|'ageYears'|'qtcMs',string>>}>({source:'',values:{}});
   const numeric=(key:'egfr'|'potassium'|'ageYears'|'qtcMs')=>(numericEdits.source===sourceContext?numericEdits.values[key]:undefined)??(extracted.context[key]==null?'':String(extracted.context[key]));
@@ -52,10 +54,10 @@ export function DrugInteractionChecker({caseNarrative='',sourceContext=caseNarra
   const factors=reviewPatientSafetyFactors({current:active,proposed,alternatives,stopped,allergyStatus,allergenNames:allergyStatus==='confirmed'?allergenNames:'',pregnancyStatus});
   const doseReview=reviewOrderDocumentation(proposed,alternatives);
   const alerts=result.alerts,coverage=result.coverage;
-  return <section aria-label={t('Локальная проверка сочетаний')}>
-    <h3>{t('Бесплатная локальная проверка сочетаний')}</h3>
+  return <section aria-label={t(caseMode?'Проверить назначения':'Локальная проверка сочетаний')}>
+    {!caseMode&&<h3>{t('Бесплатная локальная проверка сочетаний')}</h3>}
     {extracted.issues.length>0&&<div role="status">{extracted.issues.map((issue,index)=><p key={index}>{t(issue)}</p>)}{extracted.hints.map((hint,index)=><p key={'hint-'+index}>{t(medicationContextHintAdvice(hint))}</p>)}</div>}
-    <p>{t('Добавлять препараты можно на любом этапе. Введите действующие вещества по одному на строку, через запятую или плюс. Эта локальная проверка использует только поля ниже; она не извлекает препараты из свободного клинического текста.')}</p>
+    {!caseMode&&<p>{t('Добавлять препараты можно на любом этапе. Введите действующие вещества по одному на строку, через запятую или плюс. Эта локальная проверка использует только поля ниже; она не извлекает препараты из свободного клинического текста.')}</p>}
     <label>{t('Текущие препараты')}<textarea disabled={disabled} rows={3} maxLength={2000} value={active} onChange={event=>(onCurrentChange??setStandalone)(event.target.value)}/></label>
     <label>{t('Проверить предполагаемое назначение')}<textarea disabled={disabled} rows={2} maxLength={1000} value={proposed} onChange={event=>{setProposed(event.target.value);onProposedChange?.(event.target.value);}}/></label>
     <details><summary>{t('Отменяемые препараты, альтернативы и данные пациента')}</summary>
@@ -88,7 +90,7 @@ export function DrugInteractionChecker({caseNarrative='',sourceContext=caseNarra
       })}</ul></details>}
     {doseReview.unexaminedAlternatives>0&&<p role="status">{language==='ru'?'Часть альтернатив не проверена: ':'Some alternatives were not checked: '}{doseReview.unexaminedAlternatives}</p>}
     {factors.doseVerificationRequired&&<p>{language==='ru'?'Доза, путь, кратность и противопоказания по беременности/аллергиям не прошли полную проверку.':'Dose, route, frequency, and pregnancy/allergy contraindications have not been fully verified.'}</p>}
-    {onReview&&<button type="button" disabled={disabled||manual.issues.length>0||factors.issues.length>0||!(active.trim()||proposed.trim())} onClick={()=>onReview(active,proposed,{stopped,alternatives,context,allergyStatus,allergenNames,pregnancyStatus})}>{t(reviewLabel??'Проверить весь список одной недорогой моделью (платный запрос)')}</button>}<p>{t('Охват локального списка:')} {coverage.ruleCount} {t('правила. Это не полная база лекарственных взаимодействий.')}</p>{!!(active.trim()||proposed.trim()||alternatives.trim())&&<div aria-live="polite"><p>{t('Распознано в локальном списке:')} {coverage.recognized.join('; ')||t('нет')}</p>{coverage.unrecognized.length>0&&<p>{t('Не охвачены локальными правилами:')} {coverage.unrecognized.join('; ')}</p>}<OrganSafetyAlerts alerts={result.organAlerts}/>
+    {onReview&&<button type="button" disabled={disabled||manual.issues.length>0||factors.issues.length>0||!(active.trim()||proposed.trim()||(caseMode&&(caseNarrative.trim()||hasCaseMaterials)))} onClick={()=>onReview(active,proposed,{stopped,alternatives,context,allergyStatus,allergenNames,pregnancyStatus})}>{t(reviewLabel??'Проверить весь список одной недорогой моделью (платный запрос)')}</button>}{caseMode&&<><OrganSafetyAlerts alerts={result.organAlerts}/><DrugInteractionAlerts alerts={alerts}/></>}<details open={caseMode?undefined:true}><summary>{t('Локальная проверка сочетаний')}</summary><p>{t('Охват локального списка:')} {coverage.ruleCount} {t('правила. Это не полная база лекарственных взаимодействий.')}</p>{!!(active.trim()||proposed.trim()||alternatives.trim())&&<div aria-live="polite"><p>{t('Распознано в локальном списке:')} {coverage.recognized.join('; ')||t('нет')}</p>{coverage.unrecognized.length>0&&<p>{t('Не охвачены локальными правилами:')} {coverage.unrecognized.join('; ')}</p>}<OrganSafetyAlerts alerts={result.organAlerts}/>
       {alerts.length?<DrugInteractionAlerts alerts={alerts}/>:<p>{t('В доступных правилах совпадений нет. Это не подтверждает совместимость; для остальных сочетаний нужен отдельный разбор и проверка источников.')}</p>}
       {result.missing.length>0&&<p>{t('Для решения требуется уточнить:')} {result.missing.join('; ')}</p>}
       {result.stopped.length>0&&<p>{t('Исключены из действующей схемы:')} {result.stopped.join('; ')}</p>}
@@ -98,6 +100,6 @@ export function DrugInteractionChecker({caseNarrative='',sourceContext=caseNarra
        {item.missing.length>0&&<p>{t('Для решения требуется уточнить:')} {item.missing.join('; ')}</p>}
        {item.unrecognized.length>0&&<p>{t('Не охвачены локальными правилами:')} {item.unrecognized.join('; ')}</p>}
       </article>)}</details>}
-     </div>}
+     </div>}</details>
   </section>;
 }
