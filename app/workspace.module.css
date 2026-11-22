@@ -81,3 +81,6 @@
 @media(max-width:1150px){.caseGrid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:850px){.content{padding-inline:18px}.caseGrid>.panel{padding:20px}}
 @media(max-width:540px){.content{padding-inline:12px}.caseGrid>.panel{padding:16px}}
+
+/* Action hierarchy: controls remain distinct from descriptive copy. */
+.shell button:not(:disabled),.shell summary{font-weight:650}.shell button:not(.sidebar button):not(:disabled){border-color:#719680;color:#204b38}.shell summary{color:#204b38;cursor:pointer;text-decoration:underline;text-decoration-color:#8dac98;text-underline-offset:4px}.shell button:not(:disabled):hover{box-shadow:0 0 0 1px #719680}.shell a:focus-visible,.shell summary:focus-visible{outline:3px solid #36795d;outline-offset:4px}.shell .primary{color:#fff!important}.shell .muted{color:#52685c}

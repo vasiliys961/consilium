@@ -16,7 +16,7 @@ export function ProductGuide({onStart}:{onStart:()=>void}){
  const {t}=useWorkspaceLanguage();
  return <details className={styles.productGuide} aria-label={t('Возможности приложения')}>
   <summary>{t('Как работать с Doctor Opus')}</summary>
-  <p>{t('Copilot принимает задачу, предлагает последовательность и обращается к готовым инструментам. Клинический разбор выполняют профильные модели; результаты сохраняются в случае.')}</p>
+  <p>{t('Copilot на главной странице помогает выбрать инструмент и пройти текстовую экскурсию. Внутри открытого случая Copilot не показывается. Клинические запросы запускает врач.')}</p>
   <button type="button" onClick={onStart}>{t('＋ Новый случай')}</button>
   <ReferenceInstructions/>
  </details>;
