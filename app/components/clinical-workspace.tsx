@@ -50,6 +50,8 @@ import type { CaseResult, CaseFile } from '@/lib/conductor';
 import styles from '@/app/workspace.module.css';
 const EMPTY_EVENT_DRAFTS = {note:'',decision:''};
 const modules = [
+ ['Поиск источников и коллекция ссылок','PubMed · Europe PMC · arXiv · DOAJ','Поиск публикаций, сохранение ссылок и добавление источников в случай без модельного запроса.','/link-collection'],
+ ['Медицинские калькуляторы','Формулы и клинические шкалы','Локальный расчёт с единицами, источником и сохранением результата в случай.','/calculators'],
  ['Личная библиотека','Книги и руководства','Хранение книг в браузере, смысловой поиск и предложения страниц к врачебному вопросу.','/library'],
  ['ЭКГ','Цифровые записи и изображения','Разбор цифровой ЭКГ и фотографий с сохранением заключения в случае.','/ecg'],
  ['Opus Radiology','DICOM, КТ, МРТ и рентгенография','Подключён исходный локальный модуль с просмотром серий, MPR и доступными детекторами. Описание можно сохранить в случае.','/radiology'],
@@ -260,6 +262,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
      * Save pending case edits, then open its already-supported ambient=1 entry.
      * Never start microphone, STT, protocol LLM, or a new child service here.
      */
+    async function navigateWithCase(href:string){if(busy||uploading||saving)return;try{await flushDraft();router.push(href);}catch{setNotice('Не удалось сохранить изменения. Останьтесь в случае и повторите сохранение.');}}
     async function openExistingAmbientFromCase(){
         if(!current || current.status!=='active' || busy || uploading || saving)return;
         try{
@@ -472,6 +475,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     <CaseNavigation index={tabIndex} navRef={caseNav} fileCount={current.files.length} busy={busy} onNavigate={goToTab}/>
     {noticeBox}
     <div className={styles.caseGrid}><section id="case-section-content" className={styles.panel}>{tab!=='analysis'&&<CaseTabHint text={CASE_SECTIONS[tabIndex].hint}/>}
+    <details><summary>{t('Источники и расчёты')}</summary><div className={styles.actions}><Link href={moduleHref('link-collection',current.id)} onClick={event=>{event.preventDefault();void navigateWithCase(moduleHref('link-collection',current.id));}}>{t('Поиск источников и коллекция ссылок')} ↗</Link><Link href={moduleHref('calculators',current.id)} onClick={event=>{event.preventDefault();void navigateWithCase(moduleHref('calculators',current.id));}}>{t('Медицинские калькуляторы')} ↗</Link></div></details>
     <div hidden={tab!=='context'&&tab!=='analysis'}><CaseMedicationPanel key={current.id} value={current} disabled={busy||current.status==='closed'} onCurrentChange={currentMedications=>update({currentMedications})} onLabelsChange={drugLabels=>update({drugLabels})} onReview={canAnalyze?reviewMedications:undefined}/></div>
     {tab === 'context' && <><h2>{t("Клинический контекст")}</h2><p className={styles.muted}>{t("Используйте код случая вместо ФИО и других идентификаторов пациента.")}</p><label>{t("Название случая")}<input disabled={busy} value={current.title} placeholder={t("Например: повторный приём · случай 024")} onChange={e => update({ title: e.target.value })}/></label><label>{t("Жалобы, анамнез и данные осмотра")}<textarea rows={8} disabled={busy} value={current.context} placeholder={t("Возраст, симптомы и сроки, анамнез, препараты и дозы, аллергии, жизненные показатели…")} onChange={e => update({ context: e.target.value })}/></label><label>{t("На какой вопрос нужно ответить?")}<textarea rows={3} disabled={busy} value={current.question} placeholder={t("Дифференциальный диагноз, дополнительное обследование, варианты лечения и мониторинг…")} onChange={e => update({ question: e.target.value })}/></label></>}
     <div hidden={tab!=='materials'}><CaseMaterialIntake key={current.id} caseId={current.id} disabled={busy||uploading||current.status==='closed'} onFiles={files=>addFiles(files)}/></div>

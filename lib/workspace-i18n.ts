@@ -1,3 +1,4 @@
+import {clinicalToolsRows,clinicalToolsEnglish} from './clinical-tools-i18n.ts';
 import {stationUpdateRows,stationUpdateEnglish} from './station-update-i18n.ts';
 import {moduleReturnRows} from './module-return-i18n.ts';
 import {bookTransferRows} from './book-transfer-i18n.ts';
@@ -124,7 +125,7 @@ Object.assign(english,{
  'После этого разбора данные случая изменились. Учтите новые сведения перед решением; прежний ответ не пересчитывался.':'Case data changed after this analysis. Review the new information before deciding; the earlier answer has not been updated.',
 });
 
-Object.assign(english,stationUpdateEnglish);
+Object.assign(english,stationUpdateEnglish,clinicalToolsEnglish);
 // Long reference help has an explicit English fallback until its local copy is reviewed.
-for(const catalog of Object.values(workspaceCatalogs))Object.assign(catalog,stationUpdateEnglish);
-for(const row of [...stationUpdateRows,...coordinatorRows,...consultWorkflowRows,...medicationUiRows,...bookTransferRows,...moduleReturnRows]){english[row[0]]=row[1];for(const [locale,catalog] of Object.entries(workspaceCatalogs)){const index=coordinatorLocales.indexOf(locale as typeof coordinatorLocales[number]);if(index>=0)(catalog as Record<string,string>)[row[0]]=row[index+1];}}
+for(const catalog of Object.values(workspaceCatalogs)){const entries=catalog as Record<string,string>;for(const [key,value] of Object.entries({...stationUpdateEnglish,...clinicalToolsEnglish}))if(!(key in entries))entries[key]=value;}
+for(const row of [...clinicalToolsRows,...stationUpdateRows,...coordinatorRows,...consultWorkflowRows,...medicationUiRows,...bookTransferRows,...moduleReturnRows]){english[row[0]]=row[1];for(const [locale,catalog] of Object.entries(workspaceCatalogs)){const index=coordinatorLocales.indexOf(locale as typeof coordinatorLocales[number]);if(index>=0)(catalog as Record<string,string>)[row[0]]=row[index+1];}}

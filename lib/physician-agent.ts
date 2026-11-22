@@ -10,7 +10,7 @@ import {suggestClinicalDestination} from './copilot-clinical-routing.ts';
 /** C13: server-side LLM conversation; approved text only, no case documents or tools. */
 export const AGENT_MODEL=COPILOT_PRIMARY;
 export const AGENT_TEXT_LIMIT=16000;
-const ALLOWED_TOOLS:readonly PhysicianTool[]=['clinical','specialist','radiology','ecg','ultrasound','genetics','medications','guidelines','protocol','ambient','documents'];
+const ALLOWED_TOOLS:readonly PhysicianTool[]=['clinical','specialist','radiology','ecg','ultrasound','genetics','medications','guidelines','protocol','ambient','documents','calculators','references'];
 const EMPTY_MESSAGE='Опишите задачу врача и уточните, какой инструмент необходимо открыть.';
 
 type AgentJson={reply:string;question:string|null;tools:PhysicianTool[];translatedReply?:string|null;translatedQuestion?:string|null};
@@ -153,7 +153,7 @@ export async function converseWithPhysician(
     'If a question is essential, write question in English and translatedQuestion in '+languageName(locale)+'. For English, translated fields must be null.',
     'Be concise, helpful, non-patronizing, one clarifying question only if needed.',
     'Propose clinical workflow steps using ONLY these exact module IDs: '+tools+'.',
-    'Tool glossary in every language: documents = existing laboratory results / анализы / التحاليل; medications = drug safety / назначения / الأدوية; clinical = specialist clinical reasoning; protocol = draft clinical report / черновик протокола / مسودة تقرير. CASE_CONTEXT tells you which data already exist; never ask for them again. If medication review and a report are requested, and clinical analysis is not completed, include clinical before protocol.',
+    'Tool glossary in every language: documents = existing laboratory results / анализы / التحاليل; medications = drug safety / назначения / الأدوية; clinical = specialist clinical reasoning; protocol = draft clinical report / черновик протокола / مسودة تقرير; calculators = local medical equations and scores; references = public database search and saved links. Calculators and references are navigation only: values and searches require physician input in the module. CASE_CONTEXT tells you which data already exist; never ask for them again. If medication review and a report are requested, and clinical analysis is not completed, include clinical before protocol.',
     'If a doctor asks you to discuss diagnoses, differential, treatment or interpretation yourself, briefly offer the specialist module, which has the appropriate clinical models and evidence workflow. You are a guide, not that specialist.',
     'If a user explicitly asks to open a module, select exactly that module, not a multi-step protocol.',
     'Never claim to have run a module, read a patient file, recorded audio, verified a diagnosis, or saved a clinical case.',
