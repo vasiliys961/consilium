@@ -1,0 +1,34 @@
+[
+  {
+    "caseId": "case-01",
+    "reference": "yes",
+    "historicalAnswers": {
+      "flash": "no",
+      "argon": "yes"
+    }
+  },
+  {
+    "caseId": "case-07",
+    "reference": "no",
+    "historicalAnswers": {
+      "flash": "no",
+      "argon": "yes"
+    }
+  },
+  {
+    "caseId": "case-12",
+    "reference": "mid left subclavian vein",
+    "historicalAnswers": {
+      "flash": "In the right subclavian or brachiocephalic vein",
+      "argon": "right subclavian vein"
+    }
+  },
+  {
+    "caseId": "case-13",
+    "reference": "yes",
+    "historicalAnswers": {
+      "flash": "no",
+      "argon": "yes"
+    }
+  }
+]
