@@ -8,14 +8,6 @@
     }
   },
   {
-    "caseId": "case-07",
-    "reference": "no",
-    "historicalAnswers": {
-      "flash": "no",
-      "argon": "yes"
-    }
-  },
-  {
     "caseId": "case-12",
     "reference": "mid left subclavian vein",
     "historicalAnswers": {
@@ -29,6 +21,13 @@
     "historicalAnswers": {
       "flash": "no",
       "argon": "yes"
+    }
+  },
+  {
+    "caseId": "case-15",
+    "reference": "cardiomegaly with pulmonary edema",
+    "historicalAnswers": {
+      "argon": "Marked cardiomegaly with median sternotomy wires and pulmonary vascular congestion."
     }
   }
 ]

@@ -1,4 +1,4 @@
-name: Vision transfer pilot (4 cases)
+name: Argon incremental value (4 radiographs)
 on:
   workflow_dispatch:
   push:
@@ -24,7 +24,7 @@ jobs:
           python research/vision-transfer-pilot/prepare.py
       - name: Offline validation
         run: python research/vision-transfer-pilot/run.py
-      - name: Run 12 independent requests, budget $1.50
+      - name: Run 8 incremental Opus requests, remaining reservation $1.40
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: python research/vision-transfer-pilot/run.py --execute

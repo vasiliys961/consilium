@@ -15,15 +15,15 @@ import urllib.error
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "results"
 MODEL = "anthropic/claude-opus-5.5"
-CAP = Decimal("1.50")
+CAP = Decimal("1.40") # retain $0.10 for prior failed request with unknown cost
 MAX_OUT = 1800
 INPUT_RESERVE = 8000
-ARMS = ("direct", "flash", "argon")
-IDS = ("case-01", "case-07", "case-12", "case-13")
+ARMS = ("argon_text", "argon_image")
+IDS = ("case-01", "case-12", "case-13", "case-15")
 SYSTEM = (
     "Independent research interpretation of a single public radiology teaching image, "
     "or a historical description of that image. Use only the evidence supplied in this "
-    "request. A description is not direct pixel evidence. Do not invent missing findings "
+    "request. A description is not direct pixel evidence. Correct the supplied description only when justified; distinguish new signs, corrections, and uncertainty. Do not invent missing findings "
     "or clinical history; distinguish observed/reported facts, interpretation, limitations "
     "and uncertainty. Answer the original English control question in English; for yes/no "
     "use exactly yes, no, or uncertain. Explain ambiguity separately. Return only JSON with "
@@ -52,25 +52,25 @@ def validate():
         img = (ROOT / "images" / (c["caseId"] + ".jpg")).read_bytes()
         assert hashlib.sha256(img).hexdigest() == c["sha256"]
         assert img.startswith(b"\xff\xd8")
-        assert set(c["observations"]) == {"flash", "argon"}
+        assert set(c["observations"]) == {"argon"}
         assert all(set(v) == {"description_ru", "limitations_ru"}
                    for v in c["observations"].values())
     return cases
 
 def payload(c, arm):
     content = [{"type": "text", "text": "Control question: " + c["question"]}]
-    if arm == "direct":
+    obs = c["observations"]["argon"]
+    content.append({"type": "text", "text":
+        "Historical Argon description (not ground truth):\n" + obs["description_ru"] +
+        "\nHistorical limitations:\n" + obs["limitations_ru"]})
+    if arm == "argon_image":
         img = (ROOT / "images" / (c["caseId"] + ".jpg")).read_bytes()
         content.append({"type": "image_url", "image_url": {
             "url": "data:image/jpeg;base64," + base64.b64encode(img).decode()}})
-    else:
-        obs = c["observations"][arm]
-        content.append({"type": "text", "text":
-            "Historical description:\n" + obs["description_ru"] +
-            "\nHistorical limitations:\n" + obs["limitations_ru"]})
     return {"model": MODEL, "temperature": 0, "max_tokens": MAX_OUT,
+            "reasoning": {"effort": "low"},
             "response_format": {"type": "json_object"},
-            "provider": {"allow_fallbacks": False, "require_parameters": True,
+            "provider": {"allow_fallbacks": False,
                          "max_price": {"prompt": 4, "completion": 20}},
             "messages": [{"role": "system", "content": SYSTEM},
                          {"role": "user", "content": content}]}
@@ -84,7 +84,7 @@ def dec(value):
 def main():
     cases = validate()
     if "--execute" not in sys.argv:
-        print("Offline validation: 4 exact images, 12 independent requests; zero paid calls")
+        print("Offline validation: 4 exact images, 8 independent requests; zero paid calls")
         return
     OUT.mkdir(exist_ok=True)
     if any(OUT.glob("case-*.json")):
@@ -112,12 +112,12 @@ def main():
                       dec(pricing.get("input_cache_write_1h") or 0))
     output_rate = max(output_rate, dec(pricing.get("internal_reasoning") or 0))
     reserve = INPUT_RESERVE * prompt_rate + MAX_OUT * output_rate
-    if reserve <= 0 or reserve * 12 > CAP:
-        raise SystemExit("Conservative reservation for all 12 exceeds budget: " + str(reserve * 12))
+    if reserve <= 0 or reserve * 8 > CAP:
+        raise SystemExit("Conservative reservation for all 8 exceeds budget: " + str(reserve * 8))
     save(OUT / "preflight.json", {"model": MODEL, "catalog_pricing": pricing,
          "max_output_tokens": MAX_OUT, "assumed_input_token_ceiling": INPUT_RESERVE,
          "budget_usd": str(CAP), "reserved_per_call_usd": str(reserve),
-         "total_reserved_usd": str(reserve * 12),
+         "total_reserved_usd": str(reserve * 8),
          "caveat": "Estimated reservation, not a provider-enforced hard cap."})
     spent = Decimal(0)
     records = []
@@ -158,6 +158,11 @@ def main():
                               duration_seconds=round(time.monotonic() - start, 3))
                 if isinstance(e, urllib.error.HTTPError):
                     record["http_status"] = e.code
+                    try:
+                        err = json.loads(e.read(8192)).get("error", {})
+                        record["api_error_message"] = str(err.get("message", ""))[:1000]
+                    except Exception:
+                        pass
                 save(file, record)
                 raise SystemExit("Stopped after failed/unknown-cost request: " + c["caseId"] + " " + arm)
     # Load reference only AFTER all inference completes. Never put it in a prompt.
