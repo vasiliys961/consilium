@@ -107,11 +107,14 @@ def main():
         if prompt_rate > Decimal(pcap)/1000000 or output_rate > Decimal(ocap)/1000000:
             raise SystemExit("Catalogue exceeds token price caps: " + model)
         for name, value in pricing.items():
-            if name not in {"prompt","completion","internal_reasoning","input_cache_read","input_cache_write","input_cache_write_1h","web_search","audio","input_audio_cache"} and value is not None and dec(value) != 0:
+            if name not in {"prompt","completion","internal_reasoning","input_cache_read","input_cache_write","input_cache_write_1h","web_search","audio","input_audio_cache","image"} and value is not None and dec(value) != 0:
                 raise SystemExit("Unbudgeted fee type: " + name)
         prompt_rate = max(prompt_rate, *(dec(pricing.get(k) or 0) for k in ("input_cache_read","input_cache_write","input_cache_write_1h")))
         output_rate = max(output_rate, dec(pricing.get("internal_reasoning") or 0))
-        reserves[model] = INPUT_RESERVE * prompt_rate + MAX_OUT * output_rate
+        image_rate = dec(pricing.get("image") or 0)
+        if image_rate > Decimal(pcap)/1000000:
+            raise SystemExit("Image price exceeds approved cap: " + model)
+        reserves[model] = INPUT_RESERVE * (prompt_rate + image_rate) + MAX_OUT * output_rate
         rates[model] = pricing
     total_reserve = len(cases) * sum(reserves[MODELS[a]] for a in ARMS)
     if total_reserve <= 0 or total_reserve > CAP:
