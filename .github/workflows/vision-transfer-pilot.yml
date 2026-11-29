@@ -21,7 +21,6 @@ jobs:
           python-version: '3.12'
       - name: Restore and verify public images
         run: |
-          python -m pip install 'huggingface_hub>=0.26,<2' 'pyarrow>=17,<25'
           python research/vision-transfer-pilot/prepare.py
       - name: Offline validation
         run: python research/vision-transfer-pilot/run.py
