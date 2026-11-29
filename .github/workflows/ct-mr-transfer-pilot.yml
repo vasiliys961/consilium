@@ -1,0 +1,35 @@
+name: CT MR transfer pilot (4 single slices)
+on:
+  push:
+    branches: ['chatgpt/ct-mr-transfer-pilot-2026-11-29']
+    paths: ['research/ct-mr-transfer-pilot/START']
+permissions:
+  contents: read
+concurrency:
+  group: ct-mr-transfer-pilot-once
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify four archived images
+        run: python research/ct-mr-transfer-pilot/prepare.py
+      - name: Offline validation
+        run: python research/ct-mr-transfer-pilot/run.py
+      - name: Compare 3 routes (12 calls)
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: python research/ct-mr-transfer-pilot/run.py --execute
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ct-mr-transfer-results
+          path: research/ct-mr-transfer-pilot/results/
+          if-no-files-found: warn
+          retention-days: 7

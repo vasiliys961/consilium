@@ -1,0 +1,26 @@
+[
+  {
+    "caseId": "case-05",
+    "reference": "left",
+    "historicalFlash": "right side",
+    "historicalArgon": "right"
+  },
+  {
+    "caseId": "case-07",
+    "reference": "no",
+    "historicalFlash": "no",
+    "historicalArgon": "yes"
+  },
+  {
+    "caseId": "case-08",
+    "reference": "yes",
+    "historicalFlash": "no",
+    "historicalArgon": "yes"
+  },
+  {
+    "caseId": "case-19",
+    "reference": "right frontal lobe",
+    "historicalFlash": "frontal lobe",
+    "historicalArgon": "frontal lobe"
+  }
+]
