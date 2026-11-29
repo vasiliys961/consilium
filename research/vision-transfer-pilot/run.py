@@ -70,7 +70,8 @@ def payload(c, arm):
             "\nHistorical limitations:\n" + obs["limitations_ru"]})
     return {"model": MODEL, "temperature": 0, "max_tokens": MAX_OUT,
             "response_format": {"type": "json_object"},
-            "provider": {"allow_fallbacks": False, "require_parameters": True},
+            "provider": {"allow_fallbacks": False, "require_parameters": True,
+                         "max_price": {"prompt": 4, "completion": 20}},
             "messages": [{"role": "system", "content": SYSTEM},
                          {"role": "user", "content": content}]}
 
@@ -98,9 +99,10 @@ def main():
     pricing = entry["pricing"]
     prompt_rate = dec(pricing["prompt"])
     output_rate = dec(pricing["completion"])
-    # Require known, zero additional fee types; do not guess billing semantics.
+    # web_search is not used: pinned non-online model, no tools or plugins in payload.
+    # Require known, zero additional fee types for other capabilities.
     for name, value in pricing.items():
-        if name not in {"prompt", "completion", "internal_reasoning", "input_cache_read", "input_cache_write"}:
+        if name not in {"prompt", "completion", "internal_reasoning", "input_cache_read", "input_cache_write", "web_search"}:
             if value is not None and dec(value) != 0:
                 raise SystemExit("Unbudgeted fee type: " + name)
     prompt_rate = max(prompt_rate, dec(pricing.get("input_cache_read") or 0),
