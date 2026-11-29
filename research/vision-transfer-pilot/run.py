@@ -17,7 +17,7 @@ OUT = ROOT / "results"
 MODEL = "anthropic/claude-opus-5.5"
 CAP = Decimal("1.50")
 MAX_OUT = 1800
-INPUT_RESERVE = 20000
+INPUT_RESERVE = 8000
 ARMS = ("direct", "flash", "argon")
 IDS = ("case-01", "case-07", "case-12", "case-13")
 SYSTEM = (
@@ -99,14 +99,17 @@ def main():
     pricing = entry["pricing"]
     prompt_rate = dec(pricing["prompt"])
     output_rate = dec(pricing["completion"])
-    # web_search is not used: pinned non-online model, no tools or plugins in payload.
+    # No search, audio or explicit cache controls are requested. Reserve conservatively for cache writes.
     # Require known, zero additional fee types for other capabilities.
     for name, value in pricing.items():
-        if name not in {"prompt", "completion", "internal_reasoning", "input_cache_read", "input_cache_write", "web_search"}:
+        if name not in {"prompt", "completion", "internal_reasoning", "input_cache_read", "input_cache_write", "input_cache_write_1h", "web_search", "audio", "input_audio_cache"}:
             if value is not None and dec(value) != 0:
                 raise SystemExit("Unbudgeted fee type: " + name)
+    if prompt_rate > Decimal("0.000004") or output_rate > Decimal("0.000020"):
+        raise SystemExit("Catalogue exceeds approved token price caps")
     prompt_rate = max(prompt_rate, dec(pricing.get("input_cache_read") or 0),
-                      dec(pricing.get("input_cache_write") or 0))
+                      dec(pricing.get("input_cache_write") or 0),
+                      dec(pricing.get("input_cache_write_1h") or 0))
     output_rate = max(output_rate, dec(pricing.get("internal_reasoning") or 0))
     reserve = INPUT_RESERVE * prompt_rate + MAX_OUT * output_rate
     if reserve <= 0 or reserve * 12 > CAP:

@@ -1,1 +1,1 @@
-Authorized pilot: prior two runs verified zero inference requests. Ignore unused web_search tariff only; provider token-price caps; same $1.50 reservation.
+Authorized four-case pilot: third run verified no paid calls. Account for 1h cache rates, exclude unused audio and web search, reserve 8000 assumed input tokens per short single-image request, $1.50 estimated cap.
