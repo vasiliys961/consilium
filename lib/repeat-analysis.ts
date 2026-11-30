@@ -5,7 +5,7 @@
 import type { Analysis, AnalysisKind } from './casebook.ts';
 
 export interface RunOptions {
- analysisMode?:'clinical'|'training';clinicalModel?:'auto'|'opus';
+ analysisMode?:'clinical'|'training';clinicalModel?:'auto'|'sonnet'|'opus';
   task: string;
   kind: AnalysisKind;
   consilium: boolean;

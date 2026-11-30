@@ -28,3 +28,13 @@ export function clampZoom(value: number): number {
   if (!Number.isFinite(value)) return 1;
   return Math.max(0.25, Math.min(8, value));
 }
+
+/** Robust display window for a bounded sample in the viewport's intensity units. */
+export function sampledWindowLevel(samples: readonly number[]): WindowLevel | null {
+  const sorted = samples.filter(Number.isFinite).sort((a, b) => a - b);
+  if (sorted.length < 2) return null;
+  const lo = sorted[Math.floor((sorted.length - 1) * 0.02)];
+  const hi = sorted[Math.ceil((sorted.length - 1) * 0.98)];
+  const width = hi - lo;
+  return width >= 1 ? { width, center: (lo + hi) / 2 } : null;
+}

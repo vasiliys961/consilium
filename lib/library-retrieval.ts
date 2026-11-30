@@ -16,10 +16,10 @@ export function mergeBookPageText(chunks:{content:string;id:string;sourceType?:s
  // Reserve room for captions and footnotes instead of truncating them behind prose.
  return [text.slice(0,Math.max(0,max-Math.min(structure.length,2500))),structure.slice(0,2500)].filter(Boolean).join('\n\n');
 }
-export async function retrieveLibraryEvidence(query:string,options:{context?:string;documentId?:string;limit?:number;signal?:AbortSignal;images?:boolean;visualQuery?:(query:string)=>Promise<Float32Array|null>}={}):Promise<LibraryEvidence>{
+export async function retrieveLibraryEvidence(query:string,options:{context?:string;focused?:boolean;documentId?:string;limit?:number;signal?:AbortSignal;images?:boolean;visualQuery?:(query:string)=>Promise<Float32Array|null>}={}):Promise<LibraryEvidence>{
  const signal=options.signal,limit=Math.min(6,Math.max(1,options.limit??5));signal?.throwIfAborted();
- const search=[query,options.context].filter(Boolean).join('\n').slice(0,5000);
- const [textHits,regions,docs]=await Promise.all([searchLibraryLocalWithMeta(search,18,options.documentId),getBookVisualRegions(options.documentId),getAllDocuments()]);
+ const search=[query,options.focused?undefined:options.context].filter(Boolean).join('\n').slice(0,5000);
+ const [textHits,regions,docs]=await Promise.all([searchLibraryLocalWithMeta(search,18,options.documentId,!options.focused),options.focused&&!options.documentId?Promise.resolve([]):getBookVisualRegions(options.documentId),getAllDocuments()]);
  signal?.throwIfAborted();const warnings:string[]=[];
  let visual:ReturnType<typeof rankVisualRegions>=[];
  if(regions.length){try{const vector=await (options.visualQuery??embedBookVisualQuery)([query,...textHits.slice(0,2).map(hit=>hit.content.slice(0,450))].join('\n'));if(vector)visual=rankVisualRegions(regions,vector,12);}catch{warnings.push('Визуальный поиск недоступен; использован текстовый индекс.');}}

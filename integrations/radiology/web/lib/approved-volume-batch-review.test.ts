@@ -47,6 +47,11 @@ test("Four approved PNGs perform exactly one real provider-interface Gemini call
   assert.equal(calls[0].model,"google/gemini-3.8-flash");
   assert.equal(calls[0].role,"vision");
   assert.equal(calls[0].requireParameters,true);
+  assert.equal(calls[0].responseFormat?.json_schema.strict, true);
+  const schema = JSON.stringify(calls[0].responseFormat?.json_schema.schema);
+  assert.doesNotMatch(schema, /"(?:minItems|maxItems|maxLength|enum)"\s*:/u);
+  assert.match(schema, /"structuredReview"/u);
+  assert.match(schema, /"description":\{"type":"string"\}/u);
   assert.equal(result.imagesReviewed,4);
   assert.deepEqual(result.receipt,{inputTokens:830,outputTokens:106});
   assert.equal(result.sourceBindingsLocalOnly,true);

@@ -52,8 +52,8 @@ async function reserveNewCase(saved: ClinicalCase[]) {
   const value=await (navigator.locks ? navigator.locks.request(key, reserve) : reserve());
   return value;
 }
-export async function openNewCase(saved: ClinicalCase[]) {
-  const value=await reserveNewCase(saved);await persistCase(value);return value;
+export async function openNewCase(saved: ClinicalCase[], files: ClinicalCase['files'] = []) {
+  const value=await reserveNewCase(saved);value.files=files;await persistCase(value);return value;
 }
 export function caseTitle(value: ClinicalCase, fallback: string) {
   return value.title.trim() || (value.number ? String(value.number) : fallback);
@@ -92,6 +92,20 @@ export function caseContext(value: ClinicalCase): string {
     ...value.events.filter(event => event.id !== recent?.id).map(event => `${event.at} — ${eventLabel(event.kind)}: ${event.text}`),...radiologyContext(value)].filter(Boolean).join('\n\n');
 }
 
+/** Retrieval terms are local to the open case. Reserve space for each evidence type. */
+export function caseLibraryContext(value: ClinicalCase): string {
+  const notes = value.events.filter(event => event.kind === 'note' || event.kind === 'decision').slice(-4).reverse();
+  const documents = value.files.filter(file => file.text && /\.(pdf|docx|txt|md)$/i.test(file.name)).slice(-3).reverse();
+  const reports = (value.moduleReports ?? []).filter(report => radiologyReportIsCurrent(value, report)).slice(0, 2);
+  return [
+    notes.map(event => event.text.slice(0, 250)).join(' '),
+    reports.map(report => report.text.slice(0, 300)).join(' '),
+    documents.map(file => file.text!.slice(0, 150)+' '+file.text!.slice(-250)).join(' '),
+    value.currentMedications?.slice(0, 250),
+    value.context.slice(0, 650),
+  ].filter(Boolean).join('\n');
+}
+
 export function analysisQuestion(analysis: Analysis): string {
   return analysis.question || analysis.context.match(/^Вопрос врача: ([^\n]+)/)?.[1] || ({management:'Лечебная тактика',council:'Консилиум',summary:'Резюме разбора',question:'Вопрос по случаю',analysis:'Разбор материалов'})[analysis.kind ?? 'analysis'];
 }
@@ -120,13 +134,13 @@ export function caseAnalysisInput(value: ClinicalCase, rereadImages = false) {
     analysis.result.clinicalDraft==='generated'
       ? analysis.result.draft.summary
       : `Prior step INCOMPLETE — no validated clinical synthesis was received. Available provisional module observations and failure context follow; do not treat these as a completed assessment:\n${analysis.result.draft.summary.slice(0,2500) || '(no partial text preserved)'}`,
-    analysis.result.draft.report?clinicalReportText(analysis.result.draft.report):'',
+    analysis===value.analyses.find(item=>item.result.clinicalDraft==='generated')&&analysis.result.draft.report?clinicalReportText(analysis.result.draft.report):'',
     analysis.result.ecgEvidence
       ? hasSourceHash(value, analysis.result.ecgEvidence.sha256)
         ? 'ECGFounder — ранее сохранённое техническое измерение по неизменённому файлу, в текущем проходе не повторено:\n'+ecgEvidenceText(analysis.result.ecgEvidence)
         : `ECGFounder · ${analysis.result.ecgEvidence.source} — исторический результат, не подтверждённый текущим SHA-256. Прежние классы и измерения НЕ относятся к новому файлу; при необходимости выполните повторный анализ. Полные результаты остались в истории случая.`
       : '',
-    ...analysis.result.voices.filter(voice=>voice.status==='done').map(voice=>`${voice.id}: ${voice.text}`),
+    ...analysis.result.voices.filter(voice=>analysis.result.clinicalDraft!=='generated'&&voice.status==='done').map(voice=>`${voice.id}: ${voice.text}`),
     ...(analysis.result.voices.some(voice=>voice.status!=='done')
       ? [`Earlier consilium INCOMPLETE: ${analysis.result.voices.filter(voice=>voice.status!=='done').map(voice=>voice.id).join(', ')} were not assessed. Their silence is not agreement and must not be reconstructed as a clinical opinion.`]
       : []),
@@ -228,6 +242,12 @@ export async function persistStructuredProtocolDraft(caseId:string,key:string,dr
  });
 }
 /** Genetic results and drafts share the case write queue with other modules. */
+export async function createCaseFromGenetics(files:readonly CaseFile[],turn?:GeneticsDiscussionTurn):Promise<ClinicalCase>{
+ const seed=await reserveNewCase(await readCases());
+ const value=mergeGeneticsIntoCase(seed,files,turn);
+ await persistCase(value);
+ return value;
+}
 export async function persistGeneticsResult(caseId:string,files:readonly CaseFile[],turn?:GeneticsDiscussionTurn):Promise<ClinicalCase>{
  return serialCaseWrite(caseId,async()=>{
   const current=await readVaultCaseById(caseId);
@@ -495,7 +515,10 @@ export function exportCase(value: ClinicalCase): string {
 
 export function caseSignature(value:ClinicalCase):string{return JSON.stringify({context:value.context,question:value.question,imageProfile:value.imageProfile,files:value.files.map(f=>[f.name,f.sha256,f.imageProfile,f.masks,f.intakeNote]),library:value.library?.map(f=>[f.name,f.sha256]),currentMedications:value.currentMedications,drugLabels:value.drugLabels?.length?value.drugLabels.map(item=>item.setId):undefined,moduleReports:value.moduleReports?.map(r=>[r.id,r.fileKeys,r.text]),followUp:value.events});}
 
-export function protocolSource(value:ClinicalCase):string{const latest=value.analyses[0];return [caseContext(value),latest?(latest.result.clinicalDraft==='unavailable'
+export function protocolSource(value:ClinicalCase):string{const latest=value.analyses[0];
+ const prior=latest?.result.clinicalDraft==='unavailable'?value.analyses.find(a=>a.result.clinicalDraft==='generated'):undefined;
+ const documents=value.files.filter(f=>f.text && /\.(?:docx|pdf|txt|md)$/i.test(f.name)).map(f=>'Документ случая · '+f.name+'\n'+f.text);
+ return [caseContext(value),...documents,prior?'Предыдущая рабочая оценка (проверить по новым данным):\n'+prior.result.draft.summary:'',latest?(latest.result.clinicalDraft==='unavailable'
   ? 'Клинический ответ не завершён; ниже сохранены только предварительные данные и причина сбоя. Нельзя считать это готовым заключением:\n'
   : latest.inputSignature&&latest.inputSignature!==caseSignature(value)
     ? 'Предыдущий предварительный разбор; после него данные случая изменились. Проверить актуальность врачу:\n'

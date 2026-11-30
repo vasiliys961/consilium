@@ -12,7 +12,7 @@ import {ClinicalReportView} from '@/app/components/clinical-report';
 import {AnalysisProgress} from '@/app/components/analysis-progress';
 import {CitationContent} from '@/app/components/citation-content';
 import {prepareFile} from '@/lib/case-intake';
-import {caseTitle,caseContext,persistGeneticsDraft,persistGeneticsResult,readCases,type ClinicalCase} from '@/lib/casebook';
+import {caseTitle,createCaseFromGenetics,persistGeneticsDraft,persistGeneticsResult,readCases,type ClinicalCase} from '@/lib/casebook';
 import {geneticFilesInCase,geneticFilesKey,geneticsWorkspaceForCase,geneticsInputSignature,type GeneticsWorkspaceDraft,type GeneticsDiscussionTurn} from '@/lib/genetics-case-handoff';
 import type {CaseFile,CaseResult} from '@/lib/conductor';
 import {requestAnalysis,type AnalysisProgressEvent} from '@/lib/analysis-stream';
@@ -93,7 +93,7 @@ export default function GeneticsPage(){
   const asked=question.trim()||t('Клиническое значение вариантов');
   const focused=review?.variants.find(item=>item.id===focus);
   const previous=discussion.filter(turn=>turn.filesKey===filesKey).slice(-3).map(turn=>({question:turn.question,summary:turn.result.draft.summary,studyReports:turn.result.draft.studyReports,report:turn.result.draft.report}));
-  const text=['Clinical genetics consultation for a physician. Interpret the actual test in the clinical context, explain variant-level significance, inheritance, laboratory risk descriptions, possible drug implications and practical next steps. Give a substantive expert discussion, not merely an extraction table or repeated generic warnings.',current?`Linked case context:\n${caseContext(current)}`:'',context?`Physician clinical context:\n${context}`:'',focused?`Physician selected variant (actual extracted data):\n${JSON.stringify(focused)}`:'',previous.length?`Prior discussion, unverified AI hypotheses; no new patient facts:\n${JSON.stringify(previous).slice(-36000)}`:'',`Latest physician question:\n${asked}`].filter(Boolean).join('\n\n');
+  const text=['Clinical genetics consultation for a physician. Interpret the actual test in the clinical context, explain variant-level significance, inheritance, laboratory risk descriptions, possible drug implications and practical next steps. Give a substantive expert discussion, not merely an extraction table or repeated generic warnings.',context?`Physician clinical context:\n${context}`:'',focused?`Physician selected variant (actual extracted data):\n${JSON.stringify(focused)}`:'',previous.length?`Prior discussion, unverified AI hypotheses; no new patient facts:\n${JSON.stringify(previous).slice(-36000)}`:'',`Latest physician question:\n${asked}`].filter(Boolean).join('\n\n');
   try{
    await flushRef.current();
    const result=await requestAnalysis({caseId:current?.id,text,files:preparedFiles(),locale:language,sourceLocale:language,task:/фармакоген|лекарств|назначен|pharmaco|drug|medication|farmacogen|药物|دواء|औषध/i.test(asked)?'management':planCase(asked,files).task==='management'?'management':'clinical',externalSearch:academic,retain:false},{signal:request.signal,onProgress:event=>setProgress(old=>[...old.slice(-20),event]),onPreview:setPreview});
@@ -102,13 +102,13 @@ export default function GeneticsPage(){
   }catch(error){if(!request.signal.aborted)setNotice('Не удалось завершить разбор. Сохраните материалы и повторите запрос.');}
   finally{controller.current=undefined;setBusy(false);setPreview('');}
  }
- async function save(){
-  if(locked||!selected||(!files.length&&!latest))return;setNotice('');setSaving(true);
+ async function save(create=false){
+  if(locked||(!create&&!selected)||(!files.length&&!latest))return;setNotice('');setSaving(true);
   try{
    await flushRef.current();
-   const updated=await persistGeneticsResult(selected,files,discussion.at(-1));
+   const updated=create?await createCaseFromGenetics(files,discussion.at(-1)):await persistGeneticsResult(selected,files,discussion.at(-1));
    setCases(old=>old.map(item=>item.id===updated.id?updated:item));
-   setNotice(latest?'Разбор и материалы сохранены в этом случае, предыдущие решения не изменены.':'Материал добавлен в случай.');
+   router.push('/workspace?case='+encodeURIComponent(updated.id));
   }catch(error){setNotice(error instanceof Error?error.message:'Не удалось сохранить материал в случае.');}
   finally{setSaving(false);}
  }
@@ -119,7 +119,8 @@ export default function GeneticsPage(){
   <p>{t('Загрузите тест, добавьте клинический вопрос и получите оценку значения вариантов. Затем уточняйте выводы в диалоге с генетическим консультантом.')}</p>
   <section className={styles.panel}>
    <label>{t('Сохранение результата')}<select disabled={locked} value={selected} onChange={event=>void changeCase(event.target.value)}><option value="">{t('Работать отдельно')}</option>{cases.map(item=><option key={item.id} value={item.id}>{caseTitle(item,item.id.slice(0,8))}</option>)}</select></label>
-   <p className="module-hint">{t('Работайте отдельно или выберите случай: его данные станут контекстом исследования, а результат можно будет сохранить в его истории.')}</p>
+   <p className="module-hint">{t('Для разбора используются генетические материалы и контекст, указанный ниже.')}</p>
+   {!selected&&<button type="button" disabled={locked||(!files.length&&!latest)} onClick={()=>void save(true)}>{t('Создать случай из генетических материалов')}</button>}
    <h2>{t('1. Генетический тест и заключение лаборатории')}</h2>
    <label>{t('Добавить файлы')}<input type="file" multiple accept=".vcf,.vcf.gz,.txt,.csv,.pdf,.docx,.png,.jpg,.jpeg" disabled={locked||current?.status==='closed'} onChange={event=>{void upload(event.currentTarget.files);event.currentTarget.value='';}}/></label>
    <p className="module-hint">{t('VCF/VCF.GZ, таблицы генотипов, PDF/DOCX и фото лабораторного заключения. Описание лаборатории можно добавить вместе с исходными вариантами.')}</p>
@@ -132,7 +133,6 @@ export default function GeneticsPage(){
    {genotypes&&<details><summary>{t('Все извлечённые генотипы, включая референсные')} · {genotypes.count}</summary><table><thead><tr><th>rsID</th><th>{t('Хромосома')}</th><th>{t('Позиция')}</th><th>{t('Генотип')}</th></tr></thead><tbody>{genotypes.rows.slice(page*20,page*20+20).map((item,index)=><tr key={item.rsid+index}><td>{item.rsid}</td><td>{item.chromosome}</td><td>{item.position}</td><td>{item.genotype||'—'}</td></tr>)}</tbody></table><button disabled={!page} onClick={()=>setPage(value=>value-1)}>{t('Назад')}</button> <button disabled={(page+1)*20>=genotypes.rows.length} onClick={()=>setPage(value=>value+1)}>{t('Далее')}</button></details>}
    <h2>{t('2. Клинический контекст и вопрос')}</h2>
    <label>{t('Жалобы, семейный анамнез и лекарства')}<textarea disabled={locked||current?.status==='closed'} rows={4} value={context} onChange={event=>setContext(event.target.value)} placeholder={t('Возраст, симптомы, семейные случаи заболеваний, цель теста, текущие препараты. Без ФИО и контактов.')}/></label>
-   {current&&<details><summary>{t('Контекст выбранного случая')}</summary><p style={{whiteSpace:'pre-wrap'}}>{caseContext(current)}</p></details>}
    <h3>{t('Темы консультации')}</h3><div className="genetic-actions">{GENETIC_TOPICS.map(topic=><button key={topic.id} disabled={locked||current?.status==='closed'} onClick={()=>setQuestion(t(topic.question))}>{t(topic.title)}</button>)}</div><details><summary>{t('Частые вопросы генетику')}</summary><div className="genetic-actions">{GENETIC_FAQ.map(prompt=><button key={prompt} disabled={locked||current?.status==='closed'} onClick={()=>setQuestion(t(prompt))}>{t(prompt)}</button>)}</div></details>
    <label>{t('Вопрос генетическому консультанту')}<textarea disabled={locked||current?.status==='closed'} rows={3} value={question} onChange={event=>setQuestion(event.target.value)} placeholder={t('Что означает вариант, как он связан с клиникой и что меняет в ведении пациента?')}/></label>
    <label><input type="checkbox" checked={academic} disabled={locked||current?.status==='closed'} onChange={event=>setAcademic(event.target.checked)}/> {t('Разрешить поиск в публичных источниках, если он нужен для задачи')}</label>

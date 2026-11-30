@@ -15,7 +15,7 @@ function files(value:unknown):boolean{
 export function validCaseInput(value:unknown):value is ConductInput {
  if(!record(value)||!optionalString(value.text)||!optionalString(value.caseId)||!files(value.files)||!files(value.referenceFiles))return false;
  if(value.analysisMode!==undefined&&!['clinical','training'].includes(String(value.analysisMode)))return false;
- if(value.clinicalModel!==undefined&&!['auto','opus'].includes(String(value.clinicalModel)))return false;
+ if(value.clinicalModel!==undefined&&!['auto','sonnet','opus'].includes(String(value.clinicalModel)))return false;
  if(value.imageProfile!==undefined&&!validImageProfile(value.imageProfile))return false;
  if(value.sourceLocale!==undefined&&parseLocale(value.sourceLocale)!==value.sourceLocale)return false;
  if(value.drugLabels!==undefined&&!validDrugSelections(value.drugLabels))return false;

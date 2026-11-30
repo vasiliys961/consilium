@@ -16,6 +16,7 @@ export function LocalVault({children}:{children:ReactNode}){
  const [showSettings,setShowSettings]=useState(false),[settingPassword,setSettingPassword]=useState(false);
  const lastActivity=useRef(Date.now()),picker=useRef<HTMLInputElement>(null);
  const pathname=usePathname();
+ const customTypography = !/^\/(?:protocol|ecg|radiology)(?:\/|$)/.test(pathname ?? '');
  const bypass=pathname.startsWith('/phone/send')||pathname==='/privacy/example';
  const available=state==='plain'||state==='open';
 
@@ -148,6 +149,6 @@ export function LocalVault({children}:{children:ReactNode}){
   </main>}
   {state==='loading'&&!publicPage&&!error&&<main className={styles.vault}><p>{t('Проверяем локальное хранилище…')}</p></main>}
   {error&&<p role="alert" className={styles.info}>{t(error)}</p>}
-  {(available||publicPage)&&<div key="application">{children}</div>}
+  {(available||publicPage)&&<div key="application" data-custom-typography={customTypography || undefined}>{children}</div>}
  </CaseStorageAvailable.Provider>;
 }

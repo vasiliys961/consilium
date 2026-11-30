@@ -1,6 +1,6 @@
 import {NextRequest,NextResponse} from "next/server";
 import {timingSafeEqual} from "node:crypto";
-import {callAiGateway} from "../../../../lib/ai-gateway";
+import {AiProviderHttpError,callAiGateway} from "../../../../lib/ai-gateway";
 import {createSyntheticTrialLimiter} from "../../../../lib/synthetic-live-research";
 import {reviewApprovedVolumeGeminiBatch} from "../../../../lib/approved-volume-batch-review";
 import {localResearchEnabled,validateVolumeSession,VOLUME_SESSION_COOKIE} from "../../../../lib/volume-operator-session";
@@ -100,6 +100,7 @@ export async function POST(req:NextRequest){
   const release=(req.headers.get("x-opus-reviewed-volume")==="1"&&!autoPublic?reviewedLimiter:limiter).acquire();
   if(!release)return reply(429,"Another batch active or hourly research limit reached");
   let failure='INPUT_INVALID';
+  const timeout = AbortSignal.timeout(90_000);
   try{
     const result=await reviewApprovedVolumeGeminiBatch(v.packet,async(request,signal)=>{
         failure='PROVIDER_UNAVAILABLE';
@@ -108,12 +109,19 @@ export async function POST(req:NextRequest){
         if((result.choices as Array<{finish_reason?:string}>)?.some(c=>c.finish_reason==='length')){failure='RESPONSE_TRUNCATED';throw Error('Output ceiling');}
         return result;
       },
-      AbortSignal.any([req.signal,AbortSignal.timeout(90_000)]),
+      AbortSignal.any([req.signal,timeout]),
       autoPublic?"auto-ocr-public-study":"clinician-reviewed",v.frameContext);
     return NextResponse.json(result,{headers:HEADERS});
-  }catch{
+  }catch(error){
     // Do not expose model output, uploaded pixels, sensitive errors or headers.
-    const message=failure==='RESPONSE_TRUNCATED'?'Gemini не завершил ответ в допустимом объёме':failure==='RESPONSE_INVALID'?'Ответ Gemini получен, но не прошёл проверку формата, охвата или квитанции':failure==='INPUT_INVALID'?'Проверенные копии или их параметры не прошли проверку':'Провайдер Gemini недоступен или истекло время ожидания';
-    return NextResponse.json({error:failure,message},{status:502,headers:HEADERS});
+    const upstreamStatus = error instanceof AiProviderHttpError ? error.status : undefined;
+    const message = upstreamStatus === 400 ? 'OpenRouter отклонил запрос к Gemini Flash (HTTP 400).'
+      : upstreamStatus !== undefined ? `OpenRouter вернул ошибку HTTP ${upstreamStatus} на этапе Gemini Flash.`
+      : failure === 'RESPONSE_TRUNCATED' ? 'Gemini не завершил ответ в допустимом объёме.'
+      : failure === 'RESPONSE_INVALID' ? 'Ответ Gemini не прошёл проверку формата, охвата или квитанции.'
+      : failure === 'INPUT_INVALID' ? 'Проверенные копии или их параметры не прошли проверку.'
+      : timeout.aborted ? 'Истекло время ожидания ответа Gemini Flash.'
+      : 'Не удалось получить ответ Gemini Flash через OpenRouter.';
+    return NextResponse.json({error:failure,message,...(upstreamStatus !== undefined ? {upstreamStatus} : {})},{status:502,headers:HEADERS});
   }finally{release();}
 }

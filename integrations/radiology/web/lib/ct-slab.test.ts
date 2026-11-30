@@ -14,13 +14,13 @@ function series(n=103,rows=512,columns=512):DicomSeries {
     metadata:{...base,sopInstanceUid:`2.25.4.${i}`,instanceNumber:i+1,imagePositionPatient:[10,20,-80+i*3]}})))[0];
 }
 test("Large native CT remains blocked as full MPR but consecutive 32-frame slab is bounded without copying pixels",()=>{
-  const original=series(),sizes=Array(103).fill(512*512*2+1000);
+  const original=series(350),sizes=Array(350).fill(512*512*2+1000);
   assert.equal(checkMprEligibility(original,sizes).eligible,false);assert.equal(maxCtSlabFrames(original),32);
   const slab=selectCtSlab(original,sizes,20,51);
   assert.equal(checkMprEligibility(slab,sizes.slice(20,52)).eligible,true);
   assert.equal(slab.members.length,32);assert.equal(slab.members[0],original.members[20]);
-  assert.equal(slab.members[31],original.members[51]);assert.equal(original.members.length,103);
-  assert.deepEqual(slab.selection,{startIndex:20,endIndex:51,sourceFrameCount:103});
+  assert.equal(slab.members[31],original.members[51]);assert.equal(original.members.length,350);
+  assert.deepEqual(slab.selection,{startIndex:20,endIndex:51,sourceFrameCount:350});
   assert.deepEqual(slab.members[0].metadata.imagePositionPatient,[10,20,-20]);
   assert.equal(slab.sliceSpacingMm,3);assert.notEqual(slab.key,original.key);
   assert.equal(maxCtSlabFrames(series(103,1024,1024)),8);
@@ -32,7 +32,7 @@ test("Slab refuses invalid ranges, geometry, modality, nested selection and file
   assert.throws(()=>selectCtSlab({...original,modality:"MR"},sizes,0,31),/только для КТ/);
   assert.throws(()=>selectCtSlab({...original,volumeReady:false},sizes,0,31),/геометрией/);
   assert.throws(()=>selectCtSlab(original,sizes.slice(1),0,31),/неполный/);
-  assert.throws(()=>selectCtSlab(original,Array(103).fill(20*1024*1024),0,31),/256 МиБ/);
+  assert.throws(()=>selectCtSlab(original,Array(103).fill(20*1024*1024),0,31),/512 МиБ/);
   assert.throws(()=>selectCtSlab(original,sizes.map((s,i)=>i===2?0:s),0,31),/размеры/);
   assert.equal(maxCtSlabFrames(series(3)),0);
   const slab=selectCtSlab(original,sizes,0,31);assert.equal(maxCtSlabFrames(slab),0);

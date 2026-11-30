@@ -1,6 +1,6 @@
 import { MODELS } from './cost.ts';
 
-export type ClinicalModelChoice = 'auto' | 'opus';
+export type ClinicalModelChoice = 'auto' | 'sonnet' | 'opus';
 export interface ClinicalRoute {
   mode: 'clinical' | 'training';
   model: string;
@@ -10,6 +10,7 @@ export interface ClinicalRoute {
 /** Conservative routing hints, not a diagnostic or emergency assessment. */
 export function clinicalRoute(text: string, choice: ClinicalModelChoice = 'auto', training = false): ClinicalRoute {
   if (training) return {mode: 'training', model: MODELS.haiku, reason: 'Учебный разбор одной Haiku'};
+  if (choice === 'sonnet') return {mode: 'clinical', model: MODELS.sonnet, reason: 'Sonnet выбран врачом'};
   if (choice === 'opus') return {mode: 'clinical', model: MODELS.opus, reason: 'Opus выбран врачом'};
   const context = text.toLowerCase().replace(/(\d),(\d)/g, '$1.$2');
   const signals: Array<[RegExp, string]> = [

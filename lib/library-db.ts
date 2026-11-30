@@ -649,7 +649,7 @@ function computeKeywordScore(
  * Если в библиотеке нет векторизованных документов или модель недоступна,
  * прозрачно работает только по ключевым словам (как раньше).
  */
-export async function searchLibraryLocalWithMeta(query: string, limit: number = 3, documentId?: string): Promise<LibrarySearchHit[]> {
+export async function searchLibraryLocalWithMeta(query: string, limit: number = 3, documentId?: string, allowSubstringFallback = true): Promise<LibrarySearchHit[]> {
   const loaded = await loadAllChunksAndDocs();
   const allChunks = loaded.chunks.filter(chunk=>!documentId||chunk.documentId===documentId);
   const allDocs = loaded.docs.filter(doc=>!documentId||doc.id===documentId);
@@ -740,7 +740,7 @@ export async function searchLibraryLocalWithMeta(query: string, limit: number = 
 
   // Fallback: грубое совпадение по подстроке, но только в "настоящих" чанках
   // с привязкой к странице документа.
-  if (results.length === 0) {
+  if (results.length === 0 && allowSubstringFallback) {
     results = allChunks
       .filter((chunk) => {
         const contentLower = chunk.content.toLowerCase();

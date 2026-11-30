@@ -33,7 +33,7 @@ import { GenomicReviewView } from "@/app/components/genomic-review";
 import {MedicationReviewView} from './drug-label-picker';
 import { ClinicalReportView } from "@/app/components/clinical-report";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { readCases, persistCase, caseAnalysisInput, caseSignature, caseContext, caseTitle, openNewCase, type ClinicalCase } from "@/lib/casebook";
+import { readCases, persistCase, caseTitle, openNewCase, type ClinicalCase } from "@/lib/casebook";
 import type { CaseTask } from "@/lib/case-plan";
 import type { CaseResult } from "@/lib/conductor";
 import type { ActionTag } from "@/lib/draft";
@@ -506,31 +506,51 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
   const [radiologyOpen,setRadiologyOpen]=useState(false);
   const importedCase=useRef('');
   const [bridgeNotice, setBridgeNotice] = useState("");
-  useEffect(()=>{void readCases().then(async values=>{setCasebook(values);const id=new URLSearchParams(location.search).get('case');const value=values.find(c=>c.id===id);if(!value||importedCase.current===id)return;importedCase.current=id!;setLinkedCase(value.id);setNote(value.stationDraft?.note??caseContext(value));setReferenceFiles(value.library??[]);const loaded=(await Promise.all(value.files.map(restoreMaterial))).filter((f):f is File=>f!==null);if(loaded.length){const transfer=new DataTransfer();loaded.forEach(f=>transfer.items.add(f));await addFiles(transfer.files);setFiles(previous=>previous.map(file=>{const source=value.files.find(f=>f.name===file.name);return source?{...file,sha256:source.sha256??file.sha256,processingModule:source.processingModule,imageData:source.image??file.imageData}:file;}));}}).catch(()=>setBridgeNotice('Локальные случаи недоступны.'));},[]);
+  useEffect(()=>{void readCases().then(async values=>{setCasebook(values);const id=new URLSearchParams(location.search).get('case');const value=values.find(c=>c.id===id);if(!value||importedCase.current===id)return;importedCase.current=id!;setLinkedCase(value.id);const selectedKey=new URLSearchParams(location.search).get('material');
+    const materials=selectedKey?value.files.filter(file=>materialKey(file)===selectedKey&&(fixedProfile!=='ecg'||materialRoute(file)!=='radiology')):fixedProfile==='ecg'?value.files.filter(file=>materialRoute(file)==='ecg'):[];
+    if(selectedKey && !materials.length){setBridgeNotice('Выбранный материал больше не доступен в случае.');return;}
+    const loaded=(await Promise.all(materials.map(restoreMaterial))).filter((f):f is File=>f!==null);if(loaded.length){const transfer=new DataTransfer();loaded.forEach(f=>transfer.items.add(f));await addFiles(transfer.files);setFiles(previous=>previous.map(file=>{const source=materials.find(f=>f.name===file.name);return source?{...file,sha256:source.sha256??file.sha256,processingModule:source.processingModule,imageData:source.image??file.imageData}:file;}));}}).catch(()=>setBridgeNotice('Локальные случаи недоступны.'));},[]);
   async function exportMaterials(){return Promise.all(files.map(async file=>{const original=file.original&&(/\.(dcm|dicom|zip)$/i.test(file.name))?await storeOriginal(file.original):null;return {...(original??{}),name:file.name,bytes:file.bytes,sha256:file.sha256,...(file.processingModule?{processingModule:file.processingModule}:{}),...(file.text?{text:file.text}:{}),...(file.imageData?{image:file.imageData}:{}),...(file.binary?{binary:file.binary}:{}),...(file.frames?.length?{frames:file.frames}:{}),imageProfile,...(imageMeasurements[file.id]?.length?{intakeNote:imageMeasurements[file.id].map(item=>`${item.metric}: ${item.value} ${item.unit}; ${item.basis}`).join('\n')}:{})};}));}
-  async function saveStationSnapshot(){if(!linkedCase)return;const materials=await exportMaterials();const fresh=(await readCases()).find(c=>c.id===linkedCase);if(!fresh)return;if(fresh.status==='closed'){if(note===(fresh.stationDraft?.note??caseContext(fresh))&&materials.every(file=>fresh.files.some(old=>materialKey(old)===materialKey(file))))return;throw Error('Верните случай в работу перед добавлением материалов.');}await persistCase({...fresh,updated:new Date().toISOString(),stationDraft:{note,imageProfile},files:[...fresh.files,...materials.filter(f=>!fresh.files.some(old=>materialKey(old)===materialKey(f)))]});window.dispatchEvent(new CustomEvent('concilium-case-updated'));}
-  async function createFromMaterials(){try{const value=await openNewCase(await readCases());await persistCase({...value,context:note,files:await exportMaterials()});setLinkedCase(value.id);setCasebook(await readCases());window.history.replaceState(window.history.state,'',location.pathname+'?case='+value.id);if(result)await saveToCasebook(value.id);setBridgeNotice('Случай создан. Материалы сохранены; можно добавить жалобы, анамнез и вопросы.');}catch(e){setBridgeNotice(e instanceof Error?e.message:'Не удалось создать случай.');}}
+  const [transferring,setTransferring]=useState(false);
+  const transferInFlight=useRef(false);
 
-  async function saveToCasebook(targetId=linkedCase) {
-    if (!result || !targetId) return;
+  async function transferToCase(create=false) {
+    if (transferInFlight.current || (!files.length && !result && !note.trim())) return;
+    transferInFlight.current=true;
+    setTransferring(true);
     try {
-      const fresh = (await readCases()).find(item => item.id === targetId);
-      if (!fresh) throw new Error("Случай не найден");
-      const now = new Date().toISOString();
-      const known = new Set(fresh.files.map(file => file.sha256));
-      const updated = { ...fresh, updated: now,
-        files:[...fresh.files,...(await exportMaterials()).filter(file=>!known.has(file.sha256))],
-      };
-      updated.files = updated.files.map(file => {
-        const local = files.find(item => item.sha256 === file.sha256);
-        const measured = local ? imageMeasurements[local.id] : undefined;
-        return measured?.length ? { ...file, intakeNote: measured.map(item=>`${item.metric}: ${item.value} ${item.unit}; ${item.basis}`).join('\n') } : file;
+      const cases=await readCases();
+      const target=create?await openNewCase(cases):cases.find(item=>item.id===linkedCase);
+      if (!target || target.status==='closed') throw Error('Выберите открытый случай.');
+      const materials=await exportMaterials();
+      const known=new Set(target.files.map(materialKey));
+      const now=new Date().toISOString();
+      await persistCase({
+        ...target,
+        updated:now,
+        context:create?note:target.context,
+        files:[...target.files,...materials.filter(file=>{
+          const key=materialKey(file);
+          if(known.has(key))return false;
+          known.add(key);
+          return true;
+        })],
+        analyses:result?[{
+          id:crypto.randomUUID(),at:now,kind:'analysis',
+          question:fixedProfile==='ecg'?'Заключение ЭКГ':'Результат рабочей станции',
+          context:note,result,
+        },...target.analyses]:target.analyses,
       });
-      const prepared = caseAnalysisInput(updated);
-      await persistCase({ ...updated, analyses: [{ id: crypto.randomUUID(), at: now, context: note, inputSignature:caseSignature(updated),materialsKey:prepared.materialsKey,visualEvidence:prepared.visualEvidence(result.visualReadings),result }, ...fresh.analyses] });
-      setBridgeNotice('Разбор и материалы сохранены в случае. Можно продолжить обсуждение в клиническом случае.');
-    } catch { setBridgeNotice("Не удалось сохранить разбор в случае. Проверьте локальное хранилище."); }
+      window.dispatchEvent(new CustomEvent('concilium-case-updated'));
+      window.location.assign('/workspace?case='+encodeURIComponent(target.id));
+    } catch(error) {
+      setBridgeNotice(error instanceof Error?error.message:'Не удалось передать материалы в случай.');
+    } finally {
+      transferInFlight.current=false;
+      setTransferring(false);
+    }
   }
+
   const [referenceFiles,setReferenceFiles]=useState<import("@/lib/conductor").CaseFile[]>([]);
   const [libraryNotice,setLibraryNotice]=useState("");
   const [task, setTask] = useState<CaseTask | "auto">("auto");
@@ -641,7 +661,6 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
       window.clearInterval(timer);
     };
   }, [phoneToken]);
-  useEffect(()=>{if(!linkedCase||analyzing)return;const timer=setTimeout(()=>{void saveStationSnapshot().catch(()=>setBridgeNotice('Автосохранение материалов не удалось. Сохраните файлы перед переходом.'));},350);return()=>clearTimeout(timer);},[linkedCase,files,note,imageProfile]);
   const selected = files.find((file) => file.id === selectedId) ?? null;
   const ecgTrace = useMemo(() => {
     const name = selected?.name.toLowerCase() ?? "";
@@ -904,12 +923,11 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
     finally { setTranscribing(false); }
   }
 
-  const isRadiologyFile=(file:LocalFile)=>Boolean(casebook.find(c=>c.id===linkedCase)?.moduleReports?.some(r=>r.fileKeys.includes(file.sha256)))||file.processingModule==='radiology'||Boolean(file.series)||(['xray','ct','mri'].includes(imageProfile)&&file.image)||(!file.loop&&materialRoute({name:file.name,binary:file.binary??undefined,text:file.text??undefined})==='radiology');
+  const isRadiologyFile=(file:LocalFile)=>file.processingModule==='radiology'||Boolean(file.series)||(['xray','ct','mri'].includes(imageProfile)&&file.image)||(!file.loop&&materialRoute({name:file.name,binary:file.binary??undefined,text:file.text??undefined})==='radiology');
   async function openCase() {
     if (analyzing || transcribing) return;
     const dicom=files.filter(isRadiologyFile);
-    const savedCase=casebook.find(c=>c.id===linkedCase);
-    if(dicom.length&&(!savedCase||caseAnalysisInput(savedCase).pendingModules.length)){setRadiologyOpen(true);setBridgeNotice('DICOM передан в Opus Radiology. Запустите анализ исследования и верните результат в случай.');return;}
+    if(dicom.length){setRadiologyOpen(true);setBridgeNotice('DICOM передан в Opus Radiology. Запустите анализ исследования и верните результат в случай.');return;}
     setAnalyzing(true);setProgress([]);setPreview("");
     setCaseError(false);setCaseErrorMessage("");
     const askOpinions = consilium;
@@ -927,9 +945,8 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
     const previous = history[0];
     const priorContext = previous?.clinicalDraft === 'generated' ? `\n\nPrevious unsigned discussion. Reconcile with the current question and files, including new or removed material. Do not treat prior hypotheses as verified evidence.\n${previous.draft.summary.slice(0, 2500)}\n${JSON.stringify(previous.draft.studyReports ?? []).slice(0, 7000)}` : '';
     try{body=await requestAnalysis({
-          text: note + priorContext+(savedCase?'\n\n'+caseContext(savedCase):''),imageProfile,
+          text: note + priorContext,imageProfile,
           referenceFiles,
-          drugLabels:casebook.find(item=>item.id===linkedCase)?.drugLabels,
           ...(task !== "auto" ? {task} : {}),
           files: files.filter(file=>!isRadiologyFile(file)).map(({ id, name, sha256, bytes, imageData, text, binary, plane, series, loop, frames, clip: sampled }) => ({
             clientId: id,
@@ -1044,30 +1061,18 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
       <header className="bar">
         <p className="logo">{fixedProfile==='ecg'?t("ЭКГ"):copy.product}</p><button type="button" onClick={()=>setHelpOpen(true)}>ⓘ {t("Инструкция для врача")}</button>
         <span role="status">{analyzing && <span className="analysis-running">{t('Выполняется разбор…')}</span>}</span>
-        <Link href={linkedCase?`/workspace?case=${encodeURIComponent(linkedCase)}`:'/workspace'} onClick={event=>{if(linkedCase){event.preventDefault();void saveStationSnapshot().then(()=>router.push('/workspace?case='+encodeURIComponent(linkedCase))).catch(()=>setBridgeNotice('Сохранение не удалось. Останьтесь в станции.'));}}}>← {t("Клинические случаи")}</Link>
-        <label>{t("Сохранение результата")} <select disabled={analyzing} value={linkedCase} onChange={event => {
-          const id = event.target.value;
-          if(id===linkedCase)return;
-          if(linkedCase){
-            // Never retarget the previous patient's files, history or result.
-            // A fresh page restores only the newly selected case's workspace.
-            if(result&&!window.confirm(language==='ru'?'При смене случая несохранённый разбор будет закрыт. Сначала сохраните или скачайте его. Перейти без сохранения?':'Switching cases will discard the unsaved analysis. Save or download it first. Continue without it?'))return;
-            void saveStationSnapshot().then(()=>window.location.assign(location.pathname+(id?'?case='+encodeURIComponent(id):''))).catch(()=>setBridgeNotice(language==='ru'?'Не удалось сохранить текущий случай. Переход отменён.':'The current case could not be saved. Switching was cancelled.'));
-            return;
-          }
-          setLinkedCase(id);
-          const saved = casebook.find(item => item.id === id);
-          if (saved) {setNote(caseContext(saved));setReferenceFiles(saved.library??[]);}
-          window.history.replaceState(window.history.state,'',location.pathname+(id?'?case='+encodeURIComponent(id):''));
-          setBridgeNotice(t(saved?"Контекст перенесён. Материалы исследования загрузите в станции. Готовый разбор можно сохранить в выбранном случае.":"Работайте отдельно или выберите случай: его данные станут контекстом исследования, а результат можно будет сохранить в его истории."));
-        }}><option value="">{t("Работать отдельно")}</option>{casebook.map(item => <option key={item.id} value={item.id}>{caseTitle(item,item.id.slice(0,8))}</option>)}</select></label>
-        <button disabled={!result || !linkedCase} onClick={() => void saveToCasebook()}>{t("Сохранить разбор в случае")}</button>
-        <button disabled={analyzing} onClick={()=>void createFromMaterials()}>{t('Создать случай из материалов')}</button><CaseConnections/>{bridgeNotice && <p role="status">{bridgeNotice}</p>}
+        <Link href="/workspace">← {t("Клинические случаи")}</Link>
+        <label>{t("Куда передать результат")} <select disabled={analyzing||transferring} value={linkedCase} onChange={event=>setLinkedCase(event.target.value)}>
+          <option value="">{t("Выберите случай")}</option>
+          {casebook.filter(item=>item.status==='active'&&!item.deletedAt).map(item=><option key={item.id} value={item.id}>{caseTitle(item,item.id.slice(0,8))}</option>)}
+        </select></label>
+        <button disabled={analyzing||transferring||!linkedCase||(!result&&!files.length)} onClick={()=>void transferToCase()}>{t("Добавить в случай")}</button>
+        <button disabled={analyzing||transferring||(!result&&!files.length&&!note.trim())} onClick={()=>void transferToCase(true)}>{t('Создать случай из материалов')}</button><CaseConnections/>{bridgeNotice && <p role="status">{bridgeNotice}</p>}
         <LanguageSwitcher disabled={analyzing}/>
       </header>
-      {radiologyOpen&&<section style={{gridColumn:'1 / -1'}}><button onClick={()=>setRadiologyOpen(false)}>{t('Вернуться к станции')}</button><RadiologyModule embedded initialCaseId={linkedCase} incomingFiles={files.filter(isRadiologyFile).flatMap(f=>f.original?[f.original]:[])} onSaved={id=>{setLinkedCase(id);window.history.replaceState(window.history.state,'',location.pathname+'?case='+encodeURIComponent(id));void readCases().then(values=>{setCasebook(values);const c=values.find(c=>c.id===id);if(c)setNote(caseContext(c));});}}/></section>}<section className="studies" aria-labelledby="studies-title">
+      {radiologyOpen&&<section style={{gridColumn:'1 / -1'}}><button onClick={()=>setRadiologyOpen(false)}>{t('Вернуться к станции')}</button><RadiologyModule embedded initialCaseId={linkedCase} incomingFiles={files.filter(isRadiologyFile).flatMap(f=>f.original?[f.original]:[])} onSaved={id=>window.location.assign('/workspace?case='+encodeURIComponent(id))}/></section>}<section className="studies" aria-labelledby="studies-title">
         <h1 id="studies-title">{fixedProfile==='ecg'?t('1. Добавьте ЭКГ'):t("1. Добавьте исследования")}</h1>
-        <p className="quiet">{fixedProfile==='ecg'?t('Фото ЭКГ или цифровая запись. Выписку и анализы можно добавить как контекст.'):copy.bringHint}</p>
+        <p className="quiet">{fixedProfile==='ecg'?t('Фото ЭКГ или цифровая запись. При необходимости укажите краткий вопрос по ЭКГ.'):copy.bringHint}</p>
         <label className="file">
           {copy.addFiles}
           <input

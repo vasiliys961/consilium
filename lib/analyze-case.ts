@@ -58,7 +58,7 @@ export interface AnalysisDependencies {
   onEvent?: (event:RunEvent)=>void;
   runId?: string;
   streaming?:boolean;
-  onPreview?:(text:string)=>void;
+  onPreview?:(text:string,id?:string,stage?:string)=>void;
   signal?: AbortSignal;
   env?: Record<string, string | undefined>;
   fetch?: typeof fetch;
@@ -134,11 +134,12 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
     const request=isModel?JSON.parse(String(init?.body??"{}")):{};
     if(training&&isModel&&request.model!==MODELS.haiku)throw Error('Training mode blocks non-Haiku calls');
     const provider=String(input).includes("polza.ai")?"polza":"openrouter";
-    if(isModel){emit("model.started",{model:request.model,provider,stage:stage??"unclassified"});if(deps.streaming)deps.onPreview?.("");}
+    const previewId=isModel && deps.streaming?crypto.randomUUID():undefined;
+    if(isModel){emit("model.started",{model:request.model,provider,stage:stage??"unclassified"});if(deps.streaming)deps.onPreview?.("",previewId,stage);}
     let response:Response;
     try{response=await transport(input,{...init,...(isModel?{body:JSON.stringify({...request,usage:{include:true},...(deps.streaming?{stream:true,stream_options:{include_usage:true}}:{})})}:{}),signal:deps.signal ? AbortSignal.any([deps.signal,...(init?.signal ? [init.signal] : [])]) : init?.signal});
       if(isModel)modelResponses++;
-      if(isModel&&deps.streaming){let last=0;response=await collectChatStream(response,raw=>{const value=previewText(raw);if(Date.now()-last>100&&value){last=Date.now();deps.onPreview?.(value);}});}}
+      if(isModel&&deps.streaming){let last=0;response=await collectChatStream(response,raw=>{const value=previewText(raw);if(Date.now()-last>100&&value){last=Date.now();deps.onPreview?.(value,previewId,stage);}});}}
     catch(error){
       // A lost connection may occur after the provider has already charged.
       // Keep the attempt with unknown usage instead of reporting a complete $0.
@@ -155,6 +156,10 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
       // gateway can still read. clone() itself can throw, before json().catch().
       let data: any=null;
       try{data=await response.clone().json();}catch{}
+      if(deps.streaming && response.ok){
+        const content=data?.choices?.[0]?.message?.content;
+        if(typeof content==='string' && content)deps.onPreview?.(previewText(content),previewId,stage);
+      }
       const usageAvailable=typeof data?.usage?.prompt_tokens==="number"&&typeof data?.usage?.completion_tokens==="number";
       const inputTokens=Number(data?.usage?.prompt_tokens)||0,outputTokens=Number(data?.usage?.completion_tokens)||0;
       const charged=chargeForCall(String(data?.model??request.model??"unknown"),data?.usage);
@@ -384,7 +389,7 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
     emit('stage.started',{stage:'synthesis'});
     const budgetMs = Math.max(1, Math.min(145000, (body.deadlineMs ?? 300000) - (Date.now() - startedAt) - 5000));
     const written = await writeLightDraft(env, {
-      primaryModel:training?MODELS.haiku:visualReadable.length||tracing?.status==='read'||specialist.readings.some(r=>r.status==='done')?([...new Set([...(frame?.primaryUsage??[]),...specialist.primaryUsage].map(u=>u.model))].length===1?[...(frame?.primaryUsage??[]),...specialist.primaryUsage][0].model:MODELS.pro):route.model,
+      primaryModel:training||body.clinicalModel==='sonnet'||body.clinicalModel==='opus'?route.model:visualReadable.length||tracing?.status==='read'||specialist.readings.some(r=>r.status==='done')?([...new Set([...(frame?.primaryUsage??[]),...specialist.primaryUsage].map(u=>u.model))].length===1?[...(frame?.primaryUsage??[]),...specialist.primaryUsage][0].model:MODELS.pro):route.model,
       locale: result.locale,
       task: plan.task,
       budgetMs,

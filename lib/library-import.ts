@@ -89,8 +89,8 @@ export async function ocrLibraryDocument(id:string,onProgress:(message:string)=>
 }
 
 /** Full-page visual index: resumable, bounded memory, no paid model calls. */
-export async function indexLibraryVisuals(id:string,onProgress:(message:string)=>void,signal:AbortSignal){
- const {getDocumentSourceFile,saveLibraryPageOcr}=await import('./library-db.ts');
+export async function indexLibraryVisuals(id:string,onProgress:(message:string)=>void,signal:AbortSignal,onPageSaved?:(done:number,total:number)=>void){
+ const {getDocumentSourceFile}=await import('./library-db.ts');
  const {embedBookImage,VISUAL_INDEX_VERSION}=await import('./visual-embeddings.ts');
  const {getBookVisualRegions,saveBookVisualPage}=await import('./library-visual-db.ts');
  const {saveBookLayout}=await import('./library-structure.ts');
@@ -107,11 +107,8 @@ export async function indexLibraryVisuals(id:string,onProgress:(message:string)=
    const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
    const context=canvas.getContext('2d');if(!context)throw Error('Canvas unavailable');
    await page.render({canvasContext:context,viewport}).promise;
-   let ocrMissing=false;
-   if(layout.text.replace(/\s/g,'').length<80){
-    const response=await fetch('/api/library/ocr',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({image:canvas.toDataURL('image/jpeg',.9)}),signal});
-    if(response.ok){const result=await response.json();if(result.text?.trim()){layout.text=result.text;await saveLibraryPageOcr(id,number,result.text);}}else ocrMissing=true;
-   }
+   // Image indexing is local. OCR runs separately when requested by the user.
+   const ocrMissing=layout.text.replace(/\s/g,'').length<80;
    await saveBookLayout(id,number,layout);
    const regions=[],thumbs=new Map<string,string>();
    const operators=page.getOperatorList?await page.getOperatorList():null,ops=(await pdfJs()).OPS;
@@ -130,6 +127,8 @@ export async function indexLibraryVisuals(id:string,onProgress:(message:string)=
     crop.width=0;crop.height=0;
    }
    await saveBookVisualPage(id,regions,thumbs,pdf.numPages);canvas.width=0;canvas.height=0;
+   completed.add(number);
+   onPageSaved?.(completed.size,pdf.numPages);
    await new Promise(resolve=>setTimeout(resolve,0));
   }
   await saveBookVisualPage(id,[],new Map(),pdf.numPages,true);

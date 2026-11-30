@@ -33,11 +33,11 @@ test('volume: ordinary findings send Flash JSON and original pixels to Argon wit
  const result=await analyzeVolumeWithArgon({synthesis:study,visualReview:{packets:[packet()],sliceNumbers:[1]}},async req=>{assert.equal(req.model,RADIOLOGY_ARGON);assert.match(JSON.stringify(req.messages),/FLASH_PRIVATE_FINDING/);assert.match(JSON.stringify(req.messages),/image_url/);return reply({summary:report,limitations:[],materialConflicts:[]});});
  assert.equal(result.secondOpinion.status,'not_requested');assert.deepEqual(result.argonSliceNumbers,[1]);
 });
-test('volume: conflict triggers blind Opus; explicit second opinion reuses the saved primary',async()=>{
+test('volume: conflict stays visible; explicit second opinion reads pixels without prior findings',async()=>{
  let calls=0;let primary:ArgonVolumeResult|undefined;const payload={synthesis:study,visualReview:{packets:[packet()],sliceNumbers:[1]}};
  const result=await analyzeVolumeWithArgon(payload,async req=>{calls++;if(req.model===RADIOLOGY_ARGON)return reply({summary:report,limitations:[],materialConflicts:[{issue:'Different site',sliceNumbers:[1],verification:'Check pixels'}]});assert.match(JSON.stringify(req.messages),/image_url/);assert.doesNotMatch(JSON.stringify(req.messages),/ARGON_PRIVATE_FINDING|FLASH_PRIVATE_FINDING/);return reply(blind);},undefined,{onPrimary:value=>{primary=value;}});
- assert.equal(calls,2);assert.equal(result.secondOpinion.status,'completed');
- const second=await analyzeVolumeWithArgon({...payload,secondOpinion:true},async req=>{assert.notEqual(req.model,RADIOLOGY_ARGON);return reply(blind);},undefined,{primary});assert.equal(second.secondOpinion.reason,'physician');
+ assert.equal(calls,1);assert.equal(result.secondOpinion.status,'not_requested');assert.equal(result.materialConflicts.length,1);
+ const second=await analyzeVolumeWithArgon({...payload,secondOpinion:true},async req=>{assert.notEqual(req.model,RADIOLOGY_ARGON);assert.match(JSON.stringify(req.messages),/image_url/);assert.doesNotMatch(JSON.stringify(req.messages),/ARGON_PRIVATE_FINDING|FLASH_PRIVATE_FINDING/);return reply(blind);},undefined,{primary});assert.equal(second.secondOpinion.reason,'physician');
 });
 test('second-reader failure preserves the primary; invalid source slice refuses all calls',async()=>{
  let calls=0;const payload={synthesis:study,visualReview:{packets:[packet()],sliceNumbers:[1]},secondOpinion:true};
