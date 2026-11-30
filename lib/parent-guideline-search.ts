@@ -1,3 +1,4 @@
+import {trainingModelContext} from './model-mode-context.ts';
 /**
  * Independent clinical-guideline lookup adapted from the ORIGINAL
  * doctor-opus/app/api/protocols/search/route.ts workflow.
@@ -50,19 +51,21 @@ export async function searchClinicalGuidelines(
  const query=input.query.replace(/\s+/g,' ').trim();
  const specialty=(input.specialty??'').trim();
  if(query.length<3||query.length>550||specialty.length>100||!isGuidelineMode(input.mode))throw Error('invalid_guideline_request');
- const locale=input.locale,selected=GUIDELINE_MODES[input.mode];
+ const training=env.CONCILIUM_TRAINING_MODE==='1'||trainingModelContext();
+ const effectiveMode=training&&input.mode==='online'?'standard':input.mode;
+ const locale=input.locale,selected=GUIDELINE_MODES[effectiveMode];
  let lastFailure:ModelFailure|null=null;
  const result=await complete(env,{
   model:selected.model,maxTokens:selected.maxTokens,timeoutMs:input.mode==='online'?90000:input.mode==='detailed'?120000:75000,
   retryInvalidResponse:false,
   onFailure:reason=>{lastFailure=reason;},
   ...(input.mode==='standard'?{reasoningEffort:'low' as const}:{}),
-  messages:[{role:'system',content:guidelineSearchPrompt(query,specialty,input.mode,locale)},
+  messages:[{role:'system',content:guidelineSearchPrompt(query,specialty,effectiveMode,locale)},
    {role:'user',content:'Clinical guideline topic: '+query+(specialty?'. Specialty: '+specialty:'')+'. The doctor requests assessment and treatment recommendations. Do not assume any patient-specific findings.'}],
   validate:text=>text.trim().length>40
  },fetchImpl);
  if(!result)throw Error('guideline_'+(lastFailure??'unavailable'));
- if(result.model!==selected.model)throw Error('unexpected_guideline_model');
- return {text:result.text,model:result.model,estimatedUsd:priceUsd(result.model,result.inputTokens,result.outputTokens),
-  inputTokens:result.inputTokens,outputTokens:result.outputTokens,searchMode:input.mode};
+ if(result.model!==(training?MODELS.haiku:selected.model))throw Error('unexpected_guideline_model');
+ return {text:(training?'[Учебный режим · Haiku. Ответ требует проверки врачом; встроенный live-поиск Sonar не выполнялся.]\n':'')+result.text,model:result.model,estimatedUsd:priceUsd(result.model,result.inputTokens,result.outputTokens),
+  inputTokens:result.inputTokens,outputTokens:result.outputTokens,searchMode:effectiveMode};
 }

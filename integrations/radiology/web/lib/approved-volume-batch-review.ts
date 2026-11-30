@@ -41,6 +41,16 @@ export function validateVolumeFrameContext(value:unknown,count:number):value is 
   v.sliceNumbers.every((n,i)=>Number.isSafeInteger(n)&&n>=1&&n<=v.totalFrames&&
    (i===0||n>v.sliceNumbers[i-1]));
 }
+// Keep Gemini's structured-output grammar small. Domain constraints are
+// checked below after decoding, including exact source IDs and coverage.
+function compactFlashSchema(value: unknown, propertyMap = false): unknown {
+  if (Array.isArray(value)) return value.map(child => compactFlashSchema(child));
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key]) => propertyMap || !['minItems', 'maxItems', 'maxLength', 'enum', 'description'].includes(key))
+    .map(([key, child]) => [key, compactFlashSchema(child, !propertyMap && key === 'properties')]));
+}
+
 export async function reviewApprovedVolumeGeminiBatch(
   packet:unknown,call:VolumeGeminiBatchCaller,signal?:AbortSignal,
   mode:"clinician-reviewed"|"auto-ocr-public-study"="clinician-reviewed",
@@ -70,6 +80,9 @@ export async function reviewApprovedVolumeGeminiBatch(
       "Do not invent MRI sequences, contrast phases, millimetres, HU, stages or probabilities from PNG appearance. "+
       "DICOM sequence codes do not prove T1/T2/FLAIR weighting. Declared contrast does not prove phase. "+
       DIAGNOSTIC_READING+'\n'+SOURCE_REVIEW_BOUNDARIES+'\n'+anatomySearch(context?.technical?.region??'UNKNOWN',checked.modality)+'\n'+RADIOLOGY_OBSERVATION_METHOD+'\n'+
+      'Use only supplied frame IDs and give one imageQuality entry per frame. Quality values: diagnostic, limited, non_diagnostic. '+
+      'Visibility values: visible, partial, not_assessed. Recheck reasons: focal, uncertain. '+
+      'Use at most 12 structures, at most 3 important negatives per structure, and at most 8 short limitations. '+
       'Return ONLY schema-compliant JSON with role "observations", source-bound signs and uncertainties.'},
     {role:"user",content:checked.frames.flatMap((f,i)=>[
       {type:"text",text:"Visible CT/MR slice "+(i+1)+" image ID "+f.imageId+
@@ -92,11 +105,14 @@ export async function reviewApprovedVolumeGeminiBatch(
   const response=await call({
     provider:"openrouter",role:"vision",model:PILOT_GEMINI,
     maxTokens:3500,temperature:0,
-    responseFormat:format,requireParameters:true,messages,
+    responseFormat:{...format,json_schema:{...format.json_schema,schema:compactFlashSchema(schema) as Record<string,unknown>}},
+    requireParameters:true,messages,
   },signal);
   const parsed=parseStrictObject(readCompletionText(response));
   const observation=parseRoleResponse(parsed,"observations",ids);
   const raw=parsed as Record<string,unknown>;
+  if (observation.observations.length > 12 || observation.limitations.length > 8)
+    throw Error('Gemini exceeded the review size limits');
   const structured=parseStructuredRadiologyReview(raw.structuredReview,ids);
   const richObservations=observation.observations.map(o=>{
    const source=(raw.observations as Array<Record<string,unknown>>).find(v=>v.id===o.id)!;

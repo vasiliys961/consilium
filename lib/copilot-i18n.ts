@@ -101,7 +101,7 @@ const toolKey:Record<PhysicianTool,string>={
  medications:'Проверка лекарств',guidelines:'Клинические рекомендации',
  clinical:'Клинический разбор',specialist:'Спросить специалиста',
  protocol:'Протокол осмотра',ambient:'Запись беседы в протоколе',
- documents:'Документы и лаборатория',
+ documents:'Документы и лаборатория',calculators:'Медицинские калькуляторы',references:'Поиск источников и коллекция ссылок',
 };
 export function copilotToolTitle(locale:WorkspaceLanguage,tool:PhysicianTool):string{
  return copilotText(locale,toolKey[tool]);

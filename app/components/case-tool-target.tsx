@@ -1,0 +1,10 @@
+'use client';
+import Link from 'next/link';
+import {useEffect,useState} from 'react';
+import {readCases,caseTitle,type ClinicalCase} from '@/lib/casebook';
+import {useWorkspaceLanguage} from './workspace-language';
+export function CaseToolTarget({value,onChange,disabled=false}:{value:string;onChange:(id:string)=>void;disabled?:boolean}){
+ const {t}=useWorkspaceLanguage();const [cases,setCases]=useState<ClinicalCase[]>([]),[error,setError]=useState(false);
+ useEffect(()=>{let active=true;void readCases(true).then(all=>{if(!active)return;const available=all.filter(c=>c.status==='active'&&!c.deletedAt);setCases(available);const id=new URLSearchParams(window.location.search).get('case');if(id&&available.some(c=>c.id===id))onChange(id);}).catch(()=>{if(active)setError(true);});return()=>{active=false;};},[onChange]);
+ return <section style={{border:'1px solid #bbd0c1',padding:14,borderRadius:8,marginBlock:18}}><label>{t('Сохранить результат в случай')}<select disabled={disabled} value={value} onChange={e=>onChange(e.target.value)}><option value="">{t('Выберите активный случай')}</option>{cases.map(c=><option key={c.id} value={c.id}>{caseTitle(c,t('Клинический случай'))}</option>)}</select></label>{value&&<Link href={'/workspace?case='+encodeURIComponent(value)}>{t('Открыть выбранный случай')}</Link>}{error&&<p role="status">{t('Не удалось открыть случаи. Проверьте хранилище.')}</p>}</section>;
+}

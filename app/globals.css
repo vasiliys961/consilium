@@ -281,3 +281,33 @@ input[type="text"] {
 .module-page textarea{display:block;width:100%}.module-hint{color:#53665a;font-size:16px;line-height:1.55}
 .genetic-dialogue{max-width:1000px;margin-inline:auto}.genetic-dialogue article{border-top:1px solid #d7e1da;padding-block:20px}.genetic-dialogue textarea{width:100%;min-height:100px;font:inherit;padding:12px}.genetic-actions{display:flex;gap:10px;flex-wrap:wrap;margin-block:14px}.genetic-actions button{font:inherit;padding:9px 14px;border:1px solid #adc6b7;border-radius:7px;background:#eef5ee;color:#164a35;cursor:pointer}.genetic-dialogue table{width:100%;border-collapse:collapse}.genetic-dialogue th,.genetic-dialogue td{padding:10px;text-align:start;border-bottom:1px solid #dce5de}
 .document-scanner{border:1px solid #b8cbbb;background:#f6f9f1;border-radius:10px;padding:18px;margin-block:22px;color:#294733;line-height:1.65}.document-scanner button,.phone-page button{font:inherit;padding:10px 14px;border:1px solid #9ab59f;border-radius:6px;background:#fff;color:#24533a;margin-block:5px}.document-scanner label{display:block;margin-block:12px}.document-scanner input[type=range],.phone-page textarea{display:block;width:100%;box-sizing:border-box}.phone-page textarea{font:inherit;padding:12px}.document-scanner ol{padding-left:20px}.document-scanner li{margin-block:12px}.document-scanner li img{vertical-align:middle}.phone-page .file{display:block;border-radius:8px}
+
+/* Action text should read as an actionable control, above explanatory copy. */
+.module-page button,.document-scanner button,.phone-page button{font:inherit;font-weight:650;min-height:42px;border:1px solid #719680;border-radius:6px;padding:9px 13px;color:#204b38;background:#fff;cursor:pointer}
+.module-page button:disabled,.document-scanner button:disabled{opacity:.55;cursor:default}
+.module-page summary{font-weight:650;color:#204b38;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+.module-page button:focus-visible,.module-page a:focus-visible,.module-page summary:focus-visible{outline:3px solid #36795d;outline-offset:3px}
+
+.clinical-tools{max-width:1150px;margin:auto;padding:28px;font-size:18px;line-height:1.65;color:#223b36}.clinical-tools input,.clinical-tools select{font:inherit;box-sizing:border-box;padding:9px;border:1px solid #93b29f;border-radius:6px;max-width:100%;background:#fff;color:#223b36}.clinical-tools label{display:grid;gap:5px;font-weight:600}.clinical-tools-grid{display:grid;grid-template-columns:250px minmax(0,1fr);gap:26px}.clinical-tools-grid nav{display:grid;gap:7px;margin-block:15px}.clinical-tools-grid nav button{text-align:start}.clinical-tools button[aria-pressed=true]{background:#245a45;color:white}.calculator-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.calculator-result{background:#eef5ee;border:1px solid #a6c3b0;border-radius:9px;padding:18px}.calculator-result>strong{font-size:28px}.tool-actions{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-block:14px}.reference-card{padding:18px;border:1px solid #c2d5c8;border-radius:9px;margin-block:14px;background:#fcfdfb;overflow-wrap:anywhere}.reference-card h3{margin:0;font-size:20px}.reference-card p{margin:7px 0;color:#52675b}.tool-actions a{color:#205b42;font-weight:650}.clinical-tools details{margin-block:18px}.clinical-tools select{width:100%}@media(max-width:760px){.clinical-tools{padding:18px}.clinical-tools-grid{grid-template-columns:1fr}.clinical-tools-grid nav{grid-template-columns:repeat(2,minmax(0,1fr))}.calculator-fields{grid-template-columns:1fr}.tool-actions{align-items:stretch}.tool-actions>label{width:100%}}
+.calculator-nav{max-height:72vh;overflow:auto;padding-inline-end:8px}.clinical-tools-grid .calculator-nav section{display:grid;gap:6px}.calculator-nav h3{margin:12px 0 4px;color:#1f513a;font-size:17px;font-weight:700}#calculator-active{scroll-margin-top:12px}@media(max-width:760px){.calculator-nav{max-height:42vh}.clinical-tools-grid .calculator-nav{display:block}.clinical-tools-grid .calculator-nav section{grid-template-columns:repeat(2,minmax(0,1fr))}.calculator-nav h3{grid-column:1/-1}}
+
+/* Shared typography for the workspace and standalone tools. */
+:root {
+  --reading-size: clamp(1rem, .96rem + .23vw, 1.125rem);
+  --instruction-ink: #405d63;
+  --action-ink: #115d53;
+}
+:where([data-custom-typography] main) {
+  font-size: var(--reading-size);
+  line-height: 1.6;
+}
+:where([data-custom-typography]) :where(main, .module-page) :where(h1, h2, h3) {
+  line-height: 1.2;
+  text-wrap: balance;
+}
+:where([data-custom-typography]) :where(main, .module-page) :where(h1) { font-size: clamp(2rem, 1.55rem + 1.8vw, 3rem); font-weight: 750; }
+:where([data-custom-typography]) :where(main, .module-page) :where(h2) { font-size: clamp(1.35rem, 1.2rem + .65vw, 1.75rem); font-weight: 700; }
+:where([data-custom-typography]) :where(main, .module-page) :where(label, summary, button) { font-weight: 650; }
+:where([data-custom-typography]) :where(main, .module-page) :where(summary, a) { text-underline-offset: .2em; }
+:where([data-custom-typography]) :where(main, .module-page) :where(a) { color: var(--action-ink); }
+:where([data-custom-typography]) .module-hint { color: var(--instruction-ink); }

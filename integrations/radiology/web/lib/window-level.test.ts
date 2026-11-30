@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CT_WINDOW_PRESETS, clampZoom, rangeToWindowLevel, windowLevelToRange } from './window-level.ts';
+import { CT_WINDOW_PRESETS, clampZoom, sampledWindowLevel, rangeToWindowLevel, windowLevelToRange } from './window-level.ts';
 
 test('CT brain preset maps to VOI range in rescaled display units', () => {
   const { width, center } = CT_WINDOW_PRESETS.brain;
@@ -29,4 +29,10 @@ test('zoom limited to safe UI values', () => {
   assert.equal(clampZoom(15), 8);
   assert.equal(clampZoom(NaN), 1);
   assert.equal(clampZoom(1.5), 1.5);
+});
+
+test('automatic contrast ignores sparse outliers and non-finite values', () => {
+  const samples = [-30_000, ...Array.from({ length: 99 }, (_, index) => index), 30_000, NaN];
+  assert.deepEqual(sampledWindowLevel(samples), { width: 96, center: 49 });
+  assert.equal(sampledWindowLevel([8, 8, Infinity]), null);
 });

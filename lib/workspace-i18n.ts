@@ -1,3 +1,10 @@
+import {clinicalToolsRows,clinicalToolsEnglish} from './clinical-tools-i18n.ts';
+import {stationUpdateRows,stationUpdateEnglish} from './station-update-i18n.ts';
+import {moduleReturnRows} from './module-return-i18n.ts';
+import {bookTransferRows} from './book-transfer-i18n.ts';
+import {medicationUiRows} from './medication-ui-i18n.ts';
+import {consultWorkflowRows} from './consult-workflow-i18n.ts';
+import {coordinatorLocales,coordinatorRows} from './copilot-workstation-i18n.ts';
 import addedModuleEnglish from './added-module-english.json' with {type:'json'};
 import libraryEnglish from './library-english.json' with {type:'json'};
 import privacyEnglish from './privacy-english.json' with {type:'json'};
@@ -13,6 +20,24 @@ import zhCN from "./workspace-locales/zh-CN.json" with {type:"json"};
 export const WORKSPACE_LANGUAGES=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'es',name:'Español'},{code:'fr',name:'Français'},{code:'ar',name:'العربية'},{code:'hi',name:'हिन्दी'},{code:'pt-BR',name:'Português'},{code:'id',name:'Bahasa Indonesia'},{code:'tr',name:'Türkçe'},{code:'zh-CN',name:'简体中文'}] as const;
 export type WorkspaceLanguage=(typeof WORKSPACE_LANGUAGES)[number]['code'];
 export const english:Record<string,string>={
+  'Подтверждённое активное патологическое кровотечение':'Confirmed active pathological bleeding',
+  'Включить учебный режим':'Switch to training mode',
+  'Учебный режим → Клинический режим':'Training mode → Clinical mode',
+  'Глубина клинического разбора':'Clinical review depth',
+  'Стандартный · углублённый при сложном случае':'Standard · advanced for complex cases',
+  'Углублённый · по моему выбору':'Advanced · my choice',
+  'Учебный режим · Haiku 5.5. Те же сценарии станции; мнения консилиума — перспективы одной модели. Результат требует проверки врачом.':'Training mode · Haiku 5.5. The same workstation workflows; council opinions are perspectives from one model. Results require physician review.',
+
+  'Действия со случаем': 'Case actions',
+  'Экспорт и хранение': 'Export and storage',
+  'Переместить случай в корзину': 'Move case to trash',
+  'Препараты и взаимодействия': 'Medications and interactions',
+  'Выбрать источник из библиотеки': 'Choose a library source',
+  'Варианты разбора': 'Analysis options',
+  'Ответ на вопрос': 'Answer to your question',
+  'Предварительный текст': 'Provisional text',
+  'Подготовка заключения': 'Preparing the conclusion',
+  'Обработка материалов': 'Processing materials',
   'Фрагмент полного текста': 'Excerpt from full text',
   'Фрагмент источника': 'Source excerpt',
   'Аннотация': 'Abstract',
@@ -87,3 +112,30 @@ Object.assign(english,{
  'Сохранён':'Saved',
  'Не создан':'Not created'
 });
+
+Object.assign(english,{'Не удалось сохранить черновик. Останьтесь на странице и сохраните материалы.':'The draft could not be saved. Stay on this page and save your material.'});
+
+// Physician-facing workstation copy; other languages use the existing English fallback.
+Object.assign(english,{
+ 'Служебные настройки':'Service settings',
+ 'Книги и руководства':'Books and guidelines',
+ 'Разбор цифровой ЭКГ и фотографий с сохранением заключения в случае.':'Review digital ECG recordings and photos, and save the report to the case.',
+ 'Руководства и клинические источники':'Guidelines and clinical sources',
+ 'Взаимодействия и ограничения терапии':'Interactions and treatment precautions',
+ '● Разбор доступен':'● Analysis available',
+ 'Анализ сейчас недоступен. Можно продолжить работу с данными и сохранить случай.':'Analysis is currently unavailable. You can continue editing and save the case.',
+ 'Не удалось сохранить изменения. Останьтесь в случае и повторите сохранение.':'Changes could not be saved. Stay in this case and try saving again.',
+ 'Сведения о модели и расходах':'Model and cost details',
+});
+
+Object.assign(english,{
+ 'Помощник Doctor Opus':'Doctor Opus assistant',
+ 'Перенести случай · зашифрованный файл':'Transfer case · encrypted file',
+ 'Модели Doctor Opus и их задачи':'Doctor Opus models and their roles',
+ 'После этого разбора данные случая изменились. Учтите новые сведения перед решением; прежний ответ не пересчитывался.':'Case data changed after this analysis. Review the new information before deciding; the earlier answer has not been updated.',
+});
+
+Object.assign(english,stationUpdateEnglish,clinicalToolsEnglish);
+// Long reference help has an explicit English fallback until its local copy is reviewed.
+for(const catalog of Object.values(workspaceCatalogs)){const entries=catalog as Record<string,string>;for(const [key,value] of Object.entries({...stationUpdateEnglish,...clinicalToolsEnglish}))if(!(key in entries))entries[key]=value;}
+for(const row of [...clinicalToolsRows,...stationUpdateRows,...coordinatorRows,...consultWorkflowRows,...medicationUiRows,...bookTransferRows,...moduleReturnRows]){english[row[0]]=row[1];for(const [locale,catalog] of Object.entries(workspaceCatalogs)){const index=coordinatorLocales.indexOf(locale as typeof coordinatorLocales[number]);if(index>=0)(catalog as Record<string,string>)[row[0]]=row[index+1];}}

@@ -1,10 +1,14 @@
 'use client';
+import {nativeProtocolExportCopy} from '@/lib/native-protocol-export-copy';
+import {downloadDocx} from '@/lib/download-docx';
+import {NativeProtocolPrint} from '@/app/components/native-protocol-print';
+import {requestedProtocol} from '@/lib/c11-module-overview';
 import {LanguageSwitcher} from '@/app/components/language-switcher';
 import {preferredInterfaceLanguage} from '@/lib/interface-language';
 import {registerVaultFlush} from '@/lib/local-vault';
 import {useEffect,useRef,useState} from 'react';
-import {caseTitle,readCases,persistCase,persistNativeProtocol,protocolSource,type ClinicalCase} from '@/lib/casebook';
-import {protocolDocumentMessage,nativeProtocolText,protocolForEdition,shouldSwitchProtocolLanguage,type ProtocolEdition} from '@/lib/protocol-bridge';
+import {caseTitle,readCases,openNewCase,persistCase,persistNativeProtocol,protocolSource,type ClinicalCase} from '@/lib/casebook';
+import {protocolDocumentMessage,protocolExportMessage,nativeProtocolText,protocolForEdition,shouldSwitchProtocolLanguage,type ProtocolEdition} from '@/lib/protocol-bridge';
 import {localOrigin} from '@/lib/local-ports';
 import {useWorkspaceLanguage} from '@/app/components/workspace-language';
 import {WORKSPACE_LANGUAGES,type WorkspaceLanguage} from '@/lib/workspace-i18n';
@@ -14,20 +18,43 @@ type Editions=Record<ProtocolEdition,Status>;
 export default function OriginalProtocolModule(){
  const {t,language,setLanguage}=useWorkspaceLanguage();const frame=useRef<HTMLIFrameElement>(null),attempted=useRef(new Set<ProtocolEdition>()),deliveredSession=useRef('');
  const [cases,setCases]=useState<ClinicalCase[]>([]),[casesLoaded,setCasesLoaded]=useState(false),[selected,setSelected]=useState(''),[edition,setEdition]=useState<ProtocolEdition>('ru'),[session,setSession]=useState(''),[status,setStatus]=useState<Editions|null>(null),[linked,setLinked]=useState(false),[hasLoaded,setHasLoaded]=useState(false),[busy,setBusy]=useState(false),[starting,setStarting]=useState(false),[notice,setNotice]=useState('');
+ const [requestedDocumentId,setRequestedDocumentId]=useState('');
+ const [printText,setPrintText]=useState<string|null>(null);
  const [documentLanguage,setDocumentLanguage]=useState<WorkspaceLanguage>('en');
  const [plannedLanguages,setPlannedLanguages]=useState<WorkspaceLanguage[]>([]);
+ const [handoff,setHandoff]=useState<{document:Parameters<typeof persistNativeProtocol>[1];edition:ProtocolEdition;locale:WorkspaceLanguage}|null>(null);
+ const [destination,setDestination]=useState('');
+ const [transferring,setTransferring]=useState(false);
+ const createdDestination=useRef('');
+ const transferLock=useRef(false);
+ async function transferProtocol(create:boolean){
+  if(!handoff||transferLock.current||(!create&&!destination))return;
+  transferLock.current=true;
+  setTransferring(true);
+  try{
+   const values=await readCases();
+   const target=create
+    ?createdDestination.current?values.find(item=>item.id===createdDestination.current):await openNewCase(values)
+    :values.find(item=>item.id===destination);
+   if(!target||target.deletedAt||target.status!=='active')throw Error('Выберите открытый случай.');
+   if(create)createdDestination.current=target.id;
+   await persistNativeProtocol(target.id,handoff.document,handoff.edition,handoff.locale);
+   window.location.assign('/workspace?case='+encodeURIComponent(target.id));
+  }catch(error){setNotice(error instanceof Error?error.message:'Не удалось передать протокол.');}
+  finally{setTransferring(false);transferLock.current=false;}
+ }
  const sessionDrafts=useRef<Record<string,{source:string;text:string;state?:Record<string,string>}>>({});
  const [initialLanguage,setInitialLanguage]=useState<WorkspaceLanguage>('en');
  const [ambientRequested,setAmbientRequested]=useState(false);
  const current=cases.find(c=>c.id===selected),source=current?protocolSource(current):'',
-  savedDocument=protocolForEdition(current?.protocols,edition,documentLanguage),
-  scratch=current?.protocolScratchByLocale?.[documentLanguage]??(edition==='ru'?current?.protocolScratch?.ru:plannedLanguages.length?undefined:current?.protocolScratch?.en),
+  savedDocument=requestedDocumentId?requestedProtocol(current?.protocols,requestedDocumentId,documentLanguage,edition==='ru'?'ru':'global'):protocolForEdition(current?.protocols,edition,documentLanguage),
+  scratch=requestedDocumentId?undefined:current?.protocolScratchByLocale?.[documentLanguage]??(edition==='ru'?current?.protocolScratch?.ru:plannedLanguages.length?undefined:current?.protocolScratch?.en),
   savedProtocol=scratch?.text??nativeProtocolText(savedDocument),active=status?.[edition],origin=active?.origin??localOrigin(edition==='ru'?'protocolRu':'protocolEn');
  const draftKey=`${selected}:${edition}:${documentLanguage}`;
  useEffect(()=>{
   setSession(crypto.randomUUID());
   const params=new URLSearchParams(location.search);
-  setAmbientRequested(params.get('ambient')==='1');
+  setAmbientRequested(params.get('ambient')==='1');setRequestedDocumentId(params.get('document')??'');
   const requested=WORKSPACE_LANGUAGES.find(item=>item.code===params.get('locale'))?.code??preferredInterfaceLanguage(localStorage.getItem('concilium-ui-language'),navigator.languages);
   setPlannedLanguages(params.has('locales')?protocolLanguagePlan(params):[]);
   const preferred=params.get('edition')??(requested==='ru'?'ru':'en');
@@ -40,15 +67,17 @@ export default function OriginalProtocolModule(){
  async function start(){setStarting(true);setNotice('');try{const response=await fetch('/api/integrations/protocol',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({edition})});if(!response.ok){setStarting(false);setNotice(t('Не удалось запустить приложение протокола.'));}}catch{setStarting(false);setNotice(t('Не удалось запустить приложение протокола.'));}}
  useEffect(()=>{if(active?.running){setStarting(false);setHasLoaded(true);}if(active?.installed&&!active.running&&!attempted.current.has(edition)){attempted.current.add(edition);void start();}},[active?.installed,active?.running,edition,session]);
  useEffect(()=>{if(!starting)return;const timer=setTimeout(()=>{setStarting(false);setNotice(t('Запуск занимает больше обычного. Можно повторить попытку.'));},45000);return()=>clearTimeout(timer);},[starting,t]);
- useEffect(()=>{if(!linked||!session||!casesLoaded||deliveredSession.current===session)return;deliveredSession.current=session;frame.current?.contentWindow?.postMessage({type:'concilium.protocol.context',session,text:source,savedSource:sessionDrafts.current[draftKey]?.source??scratch?.source??savedDocument?.sourceSnapshot,protocol:sessionDrafts.current[draftKey]?.text??savedProtocol,state:sessionDrafts.current[draftKey]?.state??scratch?.state??savedDocument?.nativeState,format:sessionDrafts.current[draftKey]?'reasoning-draft':scratch?'reasoning-draft':savedDocument?.format,locale:documentLanguage},origin);},[linked,session,source,savedProtocol,savedDocument,scratch,origin,casesLoaded,draftKey,documentLanguage]);
+ useEffect(()=>{if(!linked||!session||!casesLoaded||deliveredSession.current===session||(requestedDocumentId&&!savedDocument))return;deliveredSession.current=session;frame.current?.contentWindow?.postMessage({type:'concilium.protocol.context',session,text:source,savedSource:sessionDrafts.current[draftKey]?.source??scratch?.source??savedDocument?.sourceSnapshot,protocol:sessionDrafts.current[draftKey]?.text??savedProtocol,state:sessionDrafts.current[draftKey]?.state??scratch?.state??savedDocument?.nativeState,format:sessionDrafts.current[draftKey]?'reasoning-draft':scratch?'reasoning-draft':savedDocument?.format,locale:documentLanguage},origin);},[linked,session,source,savedProtocol,savedDocument,scratch,origin,casesLoaded,draftKey,documentLanguage,requestedDocumentId]);
  useEffect(()=>{const receive=(event:MessageEvent)=>{
   if(event.origin!==origin||event.source!==frame.current?.contentWindow||event.data?.session!==session)return;
+  const exportRequest=protocolExportMessage(event.data,session,documentLanguage);
+  if(exportRequest){if(exportRequest.format==='print')setPrintText(exportRequest.text);else void downloadDocx(nativeProtocolExportCopy(documentLanguage).title,exportRequest.text,documentLanguage).catch(()=>setNotice(nativeProtocolExportCopy(documentLanguage).downloadError));return;}
   if(event.data.type==='concilium.protocol.ready'){setLinked(true);if(edition==='en')frame.current?.contentWindow?.postMessage({type:'concilium.protocol.locale',session,locale:documentLanguage},origin);return;}
   if(event.data.type==='concilium.protocol.locale.active')return;
   if(event.data.type==='concilium.protocol.state'){setBusy(event.data.busy===true);return;}
   const document=protocolDocumentMessage(event.data,session,edition);if(!document)return;
-  if(!selected){setNotice(t('Выберите случай перед передачей протокола.'));return;}
-  void persistNativeProtocol(selected,document,edition,documentLanguage).then(updated=>{setCases(old=>[updated,...old.filter(c=>c.id!==updated.id)]);setNotice(t('Протокол сохранён в случае. Предыдущие редакции доступны в истории.'));}).catch(error=>setNotice(error instanceof Error?error.message:t('Не удалось сохранить протокол. Текст остаётся в отдельном приложении.')));
+  if(!selected){setHandoff({document,edition,locale:documentLanguage});setDestination('');createdDestination.current='';setNotice('');return;}
+  void persistNativeProtocol(selected,document,edition,documentLanguage).then(updated=>{setCases(old=>[updated,...old.filter(c=>c.id!==updated.id)]);setNotice(t('Протокол сохранён в случае.'));}).catch(error=>setNotice(error instanceof Error?error.message:t('Не удалось сохранить протокол. Текст остаётся в отдельном приложении.')));
  };window.addEventListener('message',receive);return()=>window.removeEventListener('message',receive);},[origin,session,selected,edition,documentLanguage,t,language,setLanguage]);
  useEffect(()=>registerVaultFlush(async()=>{
   if(!linked||!frame.current?.contentWindow)return;
@@ -75,6 +104,15 @@ export default function OriginalProtocolModule(){
   const page=new URL(location.href);page.searchParams.set('locale',next);history.replaceState(history.state,'',page.pathname+page.search);
   setStarting(false);resetSession(next);
  }
- function resetSession(nextLanguage:WorkspaceLanguage=documentLanguage){setInitialLanguage(nextLanguage);setHasLoaded(false);setSession(crypto.randomUUID());setLinked(false);setBusy(false);setNotice('');}
- return <main className="module-page" style={{padding:20,fontSize:18,lineHeight:1.7}}><nav style={{display:'flex',gap:20,flexWrap:'wrap'}}><a href="/workspace">← {t('Клинические случаи')}</a><a href={`/protocol/structured${selected?'?case='+encodeURIComponent(selected):''}`}>{t('Краткий редактор Concilium')}</a></nav><h1>{t('Протокол приёма · отдельное приложение')}</h1>{plannedLanguages.length>1&&<section aria-label={t('Языковые версии протокола')} style={{border:'1px solid #a9b8b3',padding:14,margin:'12px 0',borderRadius:8}}><strong>{t('Языковые версии протокола')}</strong><p>{t('Сохранённый клинический разбор повторно не запускается. Создавайте и сохраняйте отдельную версию в каждом языке; формирование текста в модуле может стоить денег.')}</p><div style={{display:'flex',gap:10,flexWrap:'wrap'}}>{plannedLanguages.map(code=><button key={code} type="button" disabled={busy} aria-pressed={documentLanguage===code} onClick={()=>void changeLanguage(code)}>{WORKSPACE_LANGUAGES.find(x=>x.code===code)?.name} · {protocolForEdition(current?.protocols,code==='ru'?'ru':'en',code)?t('Сохранён'):t('Не создан')}</button>)}</div></section>}<p>{edition==='ru'?t('Создайте протокол приёма по шаблону: введите текст или продиктуйте, проверьте и скачайте DOCX.'):t('Составьте клинический черновик, дополните его и подготовьте итоговую запись SOAP на выбранном языке.')}</p><LanguageSwitcher disabled={busy} onChange={next=>void changeLanguage(next)}/><div style={{display:'flex',gap:18,flexWrap:'wrap',alignItems:'start'}}><section><strong>{t('Версия приложения')}</strong><div className="genetic-actions">{(['ru','en'] as const).map(value=><button key={value} type="button" disabled={busy} aria-pressed={edition===value} onClick={()=>void changeLanguage(value==='ru'?'ru':language==='ru'?'en':language)}>{t(value==='ru'?'Русский протокол · самостоятельное приложение':'Doctor Opus Global · 10 языков')}</button>)}</div><p><strong>{t('Язык протокола')}: {edition==='ru'?'RU':documentLanguage.toUpperCase()}</strong></p></section><label>{t('Сохранение результата')}<select value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);resetSession();}}><option value="">{t('Работать отдельно')}</option>{cases.map(c=><option key={c.id} value={c.id}>{caseTitle(c,c.id.slice(0,8))}</option>)}</select></label></div><p className="module-hint">{t('Работайте отдельно или выберите случай: его данные станут контекстом исследования, а результат можно будет сохранить в его истории.')}</p><p>{t('Проверьте протокол в приложении ниже и нажмите его кнопку сохранения в Concilium. Смена случая или версии начинает новый сеанс; сначала сохраните свою работу.')}</p>{!selected&&<p>{t('Без выбранного случая можно работать отдельно и скачивать документы. Для сохранения в Concilium выберите случай.')}</p>}{notice&&<p role="status" style={{background:'#e9f2e7',padding:14}}>{t(notice)}</p>}{!active?.running&&<p>{!status?t('Проверяем подключение'):starting?t('Запускаем исходное приложение…'):active?.installed?<button onClick={()=>void start()}>{t('Открыть приложение протокола')}</button>:t('Исходное приложение этой версии не установлено.')}</p>}{(active?.running||hasLoaded)&&session&&<><p><a href={`${origin}/protocol?protocolLocale=${edition==='ru'?'ru':documentLanguage}`} target="_blank" rel="noreferrer">{t('Открыть отдельным окном ↗')}</a></p><iframe key={session} ref={frame} title={t('Исходное приложение протокола')} src={`${origin}/protocol?conciliumSession=${session}&protocolLocale=${edition==='ru'?'ru':initialLanguage}&conciliumOrigin=${encodeURIComponent(typeof window!=='undefined'?window.location.origin:'http://127.0.0.1:3107')}&conciliumAmbient=${ambientRequested?'1':'0'}`} allow="microphone" style={{width:'100%',height:'90vh',minHeight:900,border:'1px solid #c9bba8',borderRadius:6,background:'#e7e0d4'}}/></>}</main>;
+ function resetSession(nextLanguage:WorkspaceLanguage=documentLanguage){setRequestedDocumentId('');setInitialLanguage(nextLanguage);setHasLoaded(false);setSession(crypto.randomUUID());setLinked(false);setBusy(false);setNotice('');}
+ return <>{printText!==null&&<NativeProtocolPrint text={printText} locale={documentLanguage} onClose={()=>setPrintText(null)}/>}<main className="module-page" style={{padding:20,fontSize:18,lineHeight:1.7}}>{handoff&&<section aria-label={t('Передача готового протокола')}>
+  <h2>{t('Передать протокол в случай')}</h2>
+  <label>{t('Открытый случай')} <select disabled={transferring} value={destination} onChange={event=>setDestination(event.target.value)}>
+    <option value="">{t('Выберите случай')}</option>
+    {cases.filter(item=>item.status==='active'&&!item.deletedAt).map(item=><option key={item.id} value={item.id}>{caseTitle(item,item.id.slice(0,8))}</option>)}
+  </select></label>
+  <button type="button" disabled={transferring||!destination} onClick={()=>void transferProtocol(false)}>{t('Добавить в случай')}</button>
+  <button type="button" disabled={transferring} onClick={()=>void transferProtocol(true)}>{t('Создать случай из протокола')}</button>
+  <button type="button" disabled={transferring} onClick={()=>setHandoff(null)}>{t('Отмена')}</button>
+ </section>}<nav style={{display:'flex',gap:20,flexWrap:'wrap'}}><a href="/workspace">← {t('Клинические случаи')}</a><a href={`/protocol/structured${selected?'?case='+encodeURIComponent(selected):''}`}>{t('Краткий редактор Concilium')}</a></nav><h1>{t('Протокол приёма · отдельное приложение')}</h1>{plannedLanguages.length>1&&<section aria-label={t('Языковые версии протокола')} style={{border:'1px solid #a9b8b3',padding:14,margin:'12px 0',borderRadius:8}}><strong>{t('Языковые версии протокола')}</strong><p>{t('Сохранённый клинический разбор повторно не запускается. Создавайте и сохраняйте отдельную версию в каждом языке; формирование текста в модуле может стоить денег.')}</p><div style={{display:'flex',gap:10,flexWrap:'wrap'}}>{plannedLanguages.map(code=><button key={code} type="button" disabled={busy} aria-pressed={documentLanguage===code} onClick={()=>void changeLanguage(code)}>{WORKSPACE_LANGUAGES.find(x=>x.code===code)?.name} · {protocolForEdition(current?.protocols,code==='ru'?'ru':'en',code)?t('Сохранён'):t('Не создан')}</button>)}</div></section>}<p>{edition==='ru'?t('Создайте протокол приёма по шаблону: введите текст или продиктуйте, проверьте и скачайте DOCX.'):t('Составьте клинический черновик, дополните его и подготовьте итоговую запись SOAP на выбранном языке.')}</p><LanguageSwitcher disabled={busy} onChange={next=>void changeLanguage(next)}/><div style={{display:'flex',gap:18,flexWrap:'wrap',alignItems:'start'}}><section><strong>{t('Версия приложения')}</strong><div className="genetic-actions">{(['ru','en'] as const).map(value=><button key={value} type="button" disabled={busy} aria-pressed={edition===value} onClick={()=>void changeLanguage(value==='ru'?'ru':language==='ru'?'en':language)}>{t(value==='ru'?'Русский протокол · самостоятельное приложение':'Doctor Opus Global · 10 языков')}</button>)}</div><p><strong>{t('Язык протокола')}: {edition==='ru'?'RU':documentLanguage.toUpperCase()}</strong></p></section><label>{t('Сохранение результата')}<select value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);resetSession();}}><option value="">{t('Работать отдельно')}</option>{cases.map(c=><option key={c.id} value={c.id}>{caseTitle(c,c.id.slice(0,8))}</option>)}</select></label></div><p className="module-hint">{t('Работайте отдельно или выберите случай: его данные станут контекстом исследования, а результат можно будет сохранить в его истории.')}</p><p>{t('Проверьте протокол в приложении ниже и нажмите его кнопку сохранения в Concilium. Смена случая или версии начинает новый сеанс; сначала сохраните свою работу.')}</p>{!selected&&<p>{t('Без выбранного случая можно работать отдельно и скачивать документы. Для сохранения в Concilium выберите случай.')}</p>}{notice&&<p role="status" style={{background:'#e9f2e7',padding:14}}>{t(notice)}</p>}{requestedDocumentId&&current&&!savedDocument&&<p role="alert">{language==='ru'?'Выбранный документ не найден в этом случае и языке.':'The selected document was not found in this case and language.'}</p>}{!active?.running&&<p>{!status?t('Проверяем подключение'):starting?t('Запускаем исходное приложение…'):active?.installed?<button onClick={()=>void start()}>{t('Открыть приложение протокола')}</button>:t('Исходное приложение этой версии не установлено.')}</p>}{(active?.running||hasLoaded)&&session&&<><p><a href={`${origin}/protocol?protocolLocale=${edition==='ru'?'ru':documentLanguage}`} target="_blank" rel="noreferrer">{t('Открыть отдельным окном ↗')}</a></p><iframe key={session} ref={frame} title={t('Исходное приложение протокола')} src={`${origin}/protocol?conciliumSession=${session}&protocolLocale=${edition==='ru'?'ru':initialLanguage}&conciliumOrigin=${encodeURIComponent(typeof window!=='undefined'?window.location.origin:'http://127.0.0.1:3107')}&conciliumAmbient=${ambientRequested?'1':'0'}`} allow="microphone" style={{width:'100%',height:'90vh',minHeight:900,border:'1px solid #c9bba8',borderRadius:6,background:'#e7e0d4'}}/></>}</main></>;
 }

@@ -1,3 +1,6 @@
+import {trainingRequest} from "./model-mode.ts";
+import {clinicalRoute} from "./clinical-routing.ts";
+import {auditGeneratedClinicalClaims} from "./clinical-integrity.ts";
 import {withSpreadsheets,withVcf,withDocuments} from './extract-files.ts';
 import {decodeDataUrl} from "../packages/intake/raster.ts";
 import {samplePlane} from "../packages/skin/plane.ts";
@@ -55,7 +58,7 @@ export interface AnalysisDependencies {
   onEvent?: (event:RunEvent)=>void;
   runId?: string;
   streaming?:boolean;
-  onPreview?:(text:string)=>void;
+  onPreview?:(text:string,id?:string,stage?:string)=>void;
   signal?: AbortSignal;
   env?: Record<string, string | undefined>;
   fetch?: typeof fetch;
@@ -110,12 +113,14 @@ function geneticsLine(entry: { source: string; genetics: { acmg: { label: string
 }
 
 export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies = {}): Promise<CaseResult> {
+  const training=body.analysisMode==='training'||trainingRequest();
   const redactText=deps.reviewed?(value:string)=>({text:value,removed:0}):automaticRedactText;
   const redactDocument=deps.reviewed?(_name:string,value:string|null)=>({text:value,removed:0}):automaticRedactDocument;
   const env = {
     POLZA_API_KEY: process.env.POLZA_API_KEY,
     OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
     ...deps.env,
+    CONCILIUM_TRAINING_MODE:training?'1':undefined,
   };
   const startedAt=Date.now();
   const runId=deps.runId??crypto.randomUUID();
@@ -123,18 +128,38 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
   emit("run.started",{files:body.files?.length??0,referenceFiles:body.referenceFiles?.length??0,requestedTask:body.task??"auto"});
   const transport = deps.fetch ?? fetch;
   const modelCalls: NonNullable<CaseResult["cost"]["calls"]> = [];
+  let modelResponses=0;
   const fetchImpl = async (input: Parameters<typeof fetch>[0],init?:RequestInit,stage?:CostCallStage):Promise<Response> => {
     const started=Date.now();const isModel=String(input).includes("/chat/completions");
     const request=isModel?JSON.parse(String(init?.body??"{}")):{};
+    if(training&&isModel&&request.model!==MODELS.haiku)throw Error('Training mode blocks non-Haiku calls');
     const provider=String(input).includes("polza.ai")?"polza":"openrouter";
-    if(isModel){emit("model.started",{model:request.model,provider,stage:stage??"unclassified"});if(deps.streaming)deps.onPreview?.("");}
+    const previewId=isModel && deps.streaming?crypto.randomUUID():undefined;
+    if(isModel){emit("model.started",{model:request.model,provider,stage:stage??"unclassified"});if(deps.streaming)deps.onPreview?.("",previewId,stage);}
     let response:Response;
     try{response=await transport(input,{...init,...(isModel?{body:JSON.stringify({...request,usage:{include:true},...(deps.streaming?{stream:true,stream_options:{include_usage:true}}:{})})}:{}),signal:deps.signal ? AbortSignal.any([deps.signal,...(init?.signal ? [init.signal] : [])]) : init?.signal});
-      if(isModel&&deps.streaming){let last=0;response=await collectChatStream(response,raw=>{const value=previewText(raw);if(Date.now()-last>100&&value){last=Date.now();deps.onPreview?.(value);}});}}
-    catch(error){if(isModel)emit("model.failed",{model:request.model,provider,durationMs:Date.now()-started,reason:error instanceof Error?error.name:"transport_error"});throw error;}
+      if(isModel)modelResponses++;
+      if(isModel&&deps.streaming){let last=0;response=await collectChatStream(response,raw=>{const value=previewText(raw);if(Date.now()-last>100&&value){last=Date.now();deps.onPreview?.(value,previewId,stage);}});}}
+    catch(error){
+      // A lost connection may occur after the provider has already charged.
+      // Keep the attempt with unknown usage instead of reporting a complete $0.
+      if(isModel){
+        modelCalls.push({model:String(request.model??"unknown"),stage,status:'failed',inputTokens:0,outputTokens:0,
+          durationMs:Date.now()-started,usageAvailable:false,usd:0,billingSource:'estimate'});
+        emit("model.failed",{model:request.model,provider,durationMs:Date.now()-started,reason:error instanceof Error?error.name:"transport_error"});
+      }
+      throw error;
+    }
     if(String(input).includes("/chat/completions")){
 
-      const data=await response.clone().json().catch(()=>null);
+      // Billing observation must never discard a response that the clinical
+      // gateway can still read. clone() itself can throw, before json().catch().
+      let data: any=null;
+      try{data=await response.clone().json();}catch{}
+      if(deps.streaming && response.ok){
+        const content=data?.choices?.[0]?.message?.content;
+        if(typeof content==='string' && content)deps.onPreview?.(previewText(content),previewId,stage);
+      }
       const usageAvailable=typeof data?.usage?.prompt_tokens==="number"&&typeof data?.usage?.completion_tokens==="number";
       const inputTokens=Number(data?.usage?.prompt_tokens)||0,outputTokens=Number(data?.usage?.completion_tokens)||0;
       const charged=chargeForCall(String(data?.model??request.model??"unknown"),data?.usage);
@@ -355,6 +380,7 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
   const hasOtherEvidence = copiedLabs.length > 0 || copiedProse.length > 0 || ledger.some(entry => entry.genetics && entry.status === "read") || specialist.readings.some(reading => reading.status === "done");
   const blockedInterpretation = plan.task === "interpret" && prepared.some(file => file.image) && !visualReadable.length && !hasOtherEvidence;
   const failedFiles = ledger.filter(entry => entry.status !== "read").map(entry => `${entry.source}: ${entry.reason}`).join("\n");
+  const route=clinicalRoute([note,observation].join("\n"),body.clinicalModel,training);
   if (blockedInterpretation) {
     draft = {status: "unsigned", summary: ledger.filter(entry => entry.status !== "read").map(entry => `${entry.source}: ${entry.reason}`).join("\n"), statements: []};
   } else if (plan.needsInput || (!note && !observation)) {
@@ -363,7 +389,7 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
     emit('stage.started',{stage:'synthesis'});
     const budgetMs = Math.max(1, Math.min(145000, (body.deadlineMs ?? 300000) - (Date.now() - startedAt) - 5000));
     const written = await writeLightDraft(env, {
-      primaryModel:visualReadable.length||tracing?.status==='read'||specialist.readings.some(r=>r.status==='done')?([...new Set([...(frame?.primaryUsage??[]),...specialist.primaryUsage].map(u=>u.model))].length===1?[...(frame?.primaryUsage??[]),...specialist.primaryUsage][0].model:MODELS.pro):undefined,
+      primaryModel:training||body.clinicalModel==='sonnet'||body.clinicalModel==='opus'?route.model:visualReadable.length||tracing?.status==='read'||specialist.readings.some(r=>r.status==='done')?([...new Set([...(frame?.primaryUsage??[]),...specialist.primaryUsage].map(u=>u.model))].length===1?[...(frame?.primaryUsage??[]),...specialist.primaryUsage][0].model:MODELS.pro):route.model,
       locale: result.locale,
       task: plan.task,
       budgetMs,
@@ -383,7 +409,8 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
     if (written) {
       if ((plan.task === 'management' || plan.task === 'clinical') && written.report) {
         const currentMedications = reportedMedications(cleanedNote.text);
-        const clinicalSafety=extractMedicationSafetyContext(cleanedNote.text);
+        const clinicalSafety=extractMedicationSafetyContext(cleanedNote.text.split(/\n\n(?:CACHED PRIOR IMAGE|PRIOR DISCUSSION|Профильный модуль )/)[0]);
+        if(clinicalSafety.hints.length)written.report.localContextHints=clinicalSafety.hints;
         for (const option of written.report.management) {
           const checked = checkMedicationRegimen({
             current: currentMedications,
@@ -514,7 +541,7 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
   const checkedDraft=guardGeneratedClinicalText(draft,note);
   if(checkedDraft.changed){draft=checkedDraft.value;validationWarnings.push("В черновике утверждалась одышка в покое, хотя в исходных данных она не документирована. Формулировка заменена на неопределённую.");}
 
-  if ((body.consilium === true || /консилиум|several opinions|second opinions/i.test(note)) && note && !blockedInterpretation && clinicalDraft === "generated") {
+  if (body.consilium === true && note && !blockedInterpretation && clinicalDraft === "generated") {
     emit('stage.started',{stage:'consilium'});
     const limit = AbortSignal.timeout(Math.max(1, Math.min(95000, (body.deadlineMs ?? 300000) - (Date.now() - startedAt) - 4000)));
     const councilFetch: typeof fetch = (url, init) => {
@@ -552,6 +579,8 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
     });
   }
 
+  validationWarnings.push(...auditGeneratedClinicalClaims(note,draft,{ecgRead:ledger.some(row=>row.modality==='ecg'&&row.status==='read'),imagingRead:ledger.some(row=>row.modality==='radiology'&&row.status==='read')}).map(item=>item.warning));
+  if(training)draft={...draft,summary:(result.locale==='ru'?'[Учебный режим · Haiku — требуется проверка врачом]\n':'[Training mode · Haiku — physician review required]\n')+draft.summary};
   const id = body.caseId?.trim() || crypto.randomUUID();
   const equipmentName = body.equipment?.name ?? null;
   const attached = equipmentName
@@ -565,10 +594,11 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
       })
     : null;
 
-  emit(deps.signal?.aborted?"run.aborted":"run.completed",{usageComplete:modelCalls.every(call=>call.usageAvailable!==false),durationMs:Date.now()-startedAt,task:plan.task,clinicalDraft,modelResponses:modelCalls.length,readFiles:ledger.filter(entry=>entry.status==="read").length,unassessedFiles:ledger.filter(entry=>entry.status!=="read").length,estimatedUsd:modelCalls.reduce((sum,call)=>sum+call.usd,0)});
+  emit(deps.signal?.aborted?"run.aborted":"run.completed",{usageComplete:modelCalls.every(call=>call.usageAvailable!==false),durationMs:Date.now()-startedAt,task:plan.task,clinicalDraft,modelResponses,readFiles:ledger.filter(entry=>entry.status==="read").length,unassessedFiles:ledger.filter(entry=>entry.status!=="read").length,estimatedUsd:modelCalls.reduce((sum,call)=>sum+call.usd,0),...(modelCalls.length&&modelCalls.every(call=>call.billingSource==='openrouter')?{billedUsd:modelCalls.reduce((sum,call)=>sum+call.usd,0)}:{})});
   return {
     ...result,
     clinicalDraft,
+    clinicalRoute:{...route,model:steps.find(step=>step.id==='draft'&&step.status==='done')?.model??route.model},
     ...(medicationReview ? {medicationReview} : {}),
     validationWarnings,
     task: plan.task,

@@ -2,14 +2,16 @@
 import { useWorkspaceLanguage } from "@/app/components/workspace-language";
 import { useEffect, useRef, useState } from 'react';
 import type { Locale } from '@/lib/locale';
-export function PhoneImport({ onFile, locale = 'ru', disabled = false,purpose='case' }: {
-    purpose?:'case'|'inbox';
+export function PhoneImport({ onFile, locale = 'ru', disabled = false,purpose='case',sessionId,buttonLabel,onFileError }: {
+    sessionId?:string;buttonLabel?:string;
+    purpose?:'case'|'inbox'|'consult';
+    onFileError?: (error:unknown) => void;
     onFile: (file: File) => Promise<void>;
     locale?: Locale;
     disabled?: boolean;
 }) {
  const {t}=useWorkspaceLanguage();
- const storageKey=purpose==='inbox'?'concilium-phone-inbox-session':'concilium-phone-session';
+ const storageKey=(purpose==='consult'?'concilium-phone-consult-session':purpose==='inbox'?'concilium-phone-inbox-session':'concilium-phone-session')+(sessionId?':'+sessionId:'');
     const [token, setToken] = useState('');
     const [link, setLink] = useState('');
     const [qr, setQr] = useState('');
@@ -18,6 +20,8 @@ export function PhoneImport({ onFile, locale = 'ru', disabled = false,purpose='c
     const blocked=useRef(disabled);blocked.current=disabled;
     const receiver = useRef(onFile);
     receiver.current = onFile;
+    const rejectFile = useRef(onFileError);
+    rejectFile.current = onFileError;
     useEffect(()=>{const saved=sessionStorage.getItem(storageKey);if(saved)try{const value=JSON.parse(saved);setToken(value.token);setLink(value.link);setQr(value.qr);setMessage('Подключение к телефону восстановлено.');}catch{/* Invalid local session is ignored. */}},[storageKey]);
     useEffect(() => {
         if (!token)
@@ -40,9 +44,17 @@ export function PhoneImport({ onFile, locale = 'ru', disabled = false,purpose='c
                 if (!match)
                     continue;
                 const bytes = Uint8Array.from(atob(match[2]), c => c.charCodeAt(0));
-                await receiver.current(new File([bytes], item.name, { type: match[1] }));
+                let attached = true;
+                try {
+                    await receiver.current(new File([bytes], item.name, { type: match[1] }));
+                } catch (error) {
+                    if (!rejectFile.current) throw error;
+                    rejectFile.current(error);
+                    attached = false;
+                }
                 since = Math.max(since, item.id);sessionStorage.setItem('concilium-phone-since:'+token,String(since));
-                setMessage(purpose==='inbox'?'Файл с телефона сохранён в папке приёма.':'Материал с телефона добавлен в текущий случай.');
+                setMessage(!attached?'Фото получено, но не добавлено.':purpose==='consult'?'Фото добавлено в черновик вопроса.':purpose==='inbox'?'Файл с телефона сохранён в папке приёма.':'Материал с телефона добавлен в текущий случай.');
+                if (purpose === 'consult') break;
             }
         }
         catch {
@@ -76,5 +88,5 @@ export function PhoneImport({ onFile, locale = 'ru', disabled = false,purpose='c
     catch {
         setMessage('Не удалось открыть передачу с телефона.');
     } }
-    return <section style={{ marginTop: 20 }}><button type="button" disabled={disabled} onClick={() => void open()}>{t(token?'Телефон подключён · показать QR / переподключить':'Телефон · камера · голос · видео · сканер')}</button>{qr&&showQr&&<div><img src={qr} width={200} height={200} alt={t("QR для передачи с телефона")}/><p><a href={link} target="_blank" rel="noreferrer">{t("Открыть страницу передачи")}</a></p></div>}{message && <p role="status">{t(message)}</p>}</section>;
+    return <section style={{ marginBlock: 12 }}><button type="button" disabled={disabled} onClick={() => void open()}>{t(token?'Телефон подключён · показать QR / переподключить':buttonLabel??'Телефон · камера · голос · видео · сканер')}</button>{qr&&showQr&&<div><img src={qr} width={200} height={200} alt={t("QR для передачи с телефона")}/><p><a href={link} target="_blank" rel="noreferrer">{t("Открыть страницу передачи")}</a></p></div>}{message && <p role="status">{t(message)}</p>}</section>;
 }

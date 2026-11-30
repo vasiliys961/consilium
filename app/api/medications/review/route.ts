@@ -1,8 +1,9 @@
+import {withModelMode} from "@/lib/model-mode";
 import {validCaseInput} from '@/lib/input-validation';
 import {verifyPrivacy} from '@/lib/privacy-ticket';
 import {medicationReview,quickMedicationReview} from '@/lib/medication-review';
 export const dynamic='force-dynamic';
-export async function POST(request:Request){
+async function handlePost(request:Request){
  const {port}=new URL(request.url),host=request.headers.get('host');
  if(!host||!['127.0.0.1','localhost','[::1]'].some(name=>host===`${name}:${port}`)||request.headers.get('origin')!==`http://${host}`)return Response.json({error:'origin'},{status:403});
  const raw=await request.text();if(raw.length>160000)return Response.json({error:'size'},{status:413});
@@ -17,3 +18,5 @@ export async function POST(request:Request){
  }
  catch(error){return Response.json({error:error instanceof Error?error.message:'review_failed'},{status:502});}
 }
+
+export const POST=withModelMode(handlePost);

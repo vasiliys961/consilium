@@ -1,16 +1,16 @@
 import type { DicomSeries } from './dicom-series';
 
 /** Conservative local-browser MPR preflight for an 8 GiB Mac. */
-export const MAX_MPR_RAW_BYTES = 48 * 1024 * 1024;
-export const MAX_MPR_FILES = 200;
-export const MAX_MPR_INPUT_BYTES = 256 * 1024 * 1024;
+export const MAX_MPR_RAW_BYTES = 192 * 1024 * 1024;
+export const MAX_MPR_FILES = 1024;
+export const MAX_MPR_INPUT_BYTES = 512 * 1024 * 1024;
 /** Provisional, conservative M1 budget for CPU decode/cache + volume + GPU copy.
  * Not an actual measurement of Safari/OS RAM, and not a guarantee of no swap.
  */
 export const MPR_DECODED_VOXEL_BYTES_ESTIMATE = 4;
 export const MPR_ACTIVE_BUFFER_MULTIPLIER = 3;
 export const MPR_FIXED_RENDER_RESERVE_BYTES = 64 * 1024 * 1024;
-export const MAX_MPR_ESTIMATED_WORKING_BYTES = 256 * 1024 * 1024;
+export const MAX_MPR_ESTIMATED_WORKING_BYTES = 1024 * 1024 * 1024;
 
 export type MprPreflight = {
   eligible: boolean;
@@ -53,7 +53,7 @@ export function checkMprEligibility(
   if (!series) return result(false, 'Сначала выберите DICOM-серию.');
   if (!series.volumeReady) return result(false, series.warning ?? 'Геометрия серии не подтверждена для MPR.');
   if (series.members.length < 3) return result(false, 'Недостаточно срезов для MPR.');
-  if (series.members.length > MAX_MPR_FILES) return result(false, `Для M1 в режиме MPR допускается не более ${MAX_MPR_FILES} файлов.`);
+  if (series.members.length > MAX_MPR_FILES) return result(false, `Для объёмного просмотра одной серии допускается не более ${MAX_MPR_FILES} файлов.`);
   if (fileSizes.length !== series.members.length || fileSizes.some(size => !Number.isSafeInteger(size) || size <= 0)) {
     return result(false, 'Неверные размеры или неполный набор файлов серии.');
   }
@@ -68,10 +68,10 @@ export function checkMprEligibility(
   }
   const bytes = rows * cols * series.members.length * 2;
   if (!Number.isSafeInteger(bytes) || bytes > MAX_MPR_RAW_BYTES) {
-    return result(false, `Расчётный объём данных ${Math.ceil(bytes / 1048576)} МиБ выше лимита 48 МиБ для M1.`, bytes);
+    return result(false, `Расчётный объём данных ${Math.ceil(bytes / 1048576)} МиБ выше лимита ${MAX_MPR_RAW_BYTES/1048576} МиБ.`, bytes);
   }
   const total = fileSizes.reduce((sum, n) => sum + n, 0);
-  if (total > MAX_MPR_INPUT_BYTES) return result(false, 'Размер файлов серии превышает лимит 256 МиБ для MPR.', bytes);
+  if (total > MAX_MPR_INPUT_BYTES) return result(false, `Размер файлов серии превышает лимит ${MAX_MPR_INPUT_BYTES/1048576} МиБ для MPR.`, bytes);
   const decoded=assessMprDecodedMemory(0,rows*cols*series.members.length);
   if (!decoded.eligible) return result(false,decoded.reason,bytes,decoded.estimatedWorkingMiB*1048576);
   return result(true, `Предварительно допустимо: ${series.members.length} срезов, ~${(bytes / 1048576).toFixed(1)} МиБ исходных 16-битных пикселей; оценка рабочих буферов ~${decoded.estimatedWorkingMiB.toFixed(1)} МиБ. Это не фактическая RAM/GPU и не гарантия отсутствия swap.`,

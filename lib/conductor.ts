@@ -86,6 +86,8 @@ export interface ConductInput {
   files?: CaseFile[];
   locale?: Locale;
   sourceLocale?: Locale;
+  analysisMode?: "clinical" | "training";
+  clinicalModel?: import("./clinical-routing.ts").ClinicalModelChoice;
   consilium?: boolean;
   councilSpecialty?: import('./adaptive-council.ts').CouncilSpecialty;
   councilFallback?: boolean;
@@ -123,6 +125,7 @@ export interface LedgerEntry {
 }
 
 export interface CaseResult {
+  clinicalRoute?:import("./clinical-routing.ts").ClinicalRoute;
   /** Actual ECGFounder inference artifact, separate from LLM interpretation. */
   ecgEvidence?: EcgModuleEvidence;
   medicationReview?: DrugLabelReview;

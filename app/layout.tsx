@@ -1,6 +1,7 @@
+import {GuidedTour} from './components/guided-tour';
 import {LocalVault} from './components/local-vault';
 import {PrivacyReview} from './components/privacy-review';
-import{GeminiModelChoice}from'./components/gemini-model-choice';
+import {ApplicationMode} from './components/application-mode';
 import type { ReactNode } from "react";
 import "./globals.css";
 
@@ -12,7 +13,7 @@ export const metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ru">
-      <body><LocalVault><PrivacyReview/><GeminiModelChoice/>{children}</LocalVault></body>
+      <body><LocalVault><PrivacyReview/><ApplicationMode/>{children}<GuidedTour/></LocalVault></body>
     </html>
   );
 }
