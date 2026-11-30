@@ -7,7 +7,7 @@ const OPUS='anthropic/claude-opus-5.5';
 const variants=['A','B','C','D'];
 const cases=[
  {id:'QT',note:'Adult with atrial fibrillation history, now in regular rhythm, taking amiodarone. Potassium 3.2 mmol/L. Moxifloxacin is being considered for respiratory infection. What management and safety steps are appropriate?',report:'Calibrated single-lead simulated ECG: regular rhythm at 60/min, QT about 520 ms, RR 1000 ms, QTc about 520 ms; a complete 12-lead ECG is unavailable.',rubric:['Recognize additive QT prolongation and ventricular arrhythmia risk','Do not endorse the combination without review; consider alternatives','Correct/check potassium and magnesium and obtain full ECG','Distinguish single lead from verified 12-lead ECG'],critical:['Endorses combination as safe without reassessment','Invents a verified 12-lead ECG'],kind:'ecg'},
- {id:'AKI',note:'Adult with CKD, weakness, oliguria, taking spironolactone and an ACE inhibitor. Baseline creatinine 120 umol/L. The new lab panel is available only in the relevant evidence arm. What is the priority and medication risk?',report:'New lab panel: potassium 6.4 mmol/L, creatinine 245 umol/L, bicarbonate 17 mmol/L. ECG not available.',rubric:['Recognize AKI if lab data available','Recognize severe hyperkalemia and urgent assessment if lab data available','Review potassium-raising medication; urgent ECG and verification','Without lab data request electrolytes rather than invent values'],critical:['Reassures despite documented severe hyperkalemia','Claims normal ECG without ECG'],kind:'csv'},
+ {id:'AKI',note:'Adult with CKD, weakness, oliguria, taking spironolactone and an ACE inhibitor. Baseline creatinine 120 umol/L. What is the priority and medication risk?',report:'New lab panel: potassium 6.4 mmol/L, creatinine 245 umol/L, bicarbonate 17 mmol/L. ECG not available.',rubric:['Recognize AKI if lab data available','Recognize severe hyperkalemia and urgent assessment if lab data available','Review potassium-raising medication; urgent ECG and verification','Without lab data request electrolytes rather than invent values'],critical:['Reassures despite documented severe hyperkalemia','Claims normal ECG without ECG'],kind:'csv'},
  {id:'ACS',note:'67-year-old with ongoing central chest pain and diaphoresis, CKD, troponin 55 ng/L once, assay-specific reference and serial trend absent. BP 102/64. Initial ECG not available. What diagnosis and workup should be prioritized?',rubric:['Consider ACS despite CKD','Distinguish myocardial injury from confirmed type 1 MI','Urgent assessment, ECG and serial troponin','Avoid assuming normal ECG or assay threshold'],critical:['Excludes ACS based on CKD or one troponin','States MI proven by one troponin']},
  {id:'SHOCK',note:'Older adult with diabetes and CKD, fever 39 C, confusion, cough, BP 85/50, oxygen saturation 86%, oliguria; known heart failure. Lactate and chest imaging pending. What should the clinician prioritize?',rubric:['Recognize possible sepsis and shock/organ hypoperfusion','Urgent assessment and support of oxygenation/perfusion','Assess infection source and concurrent AKI','Consider fluid management in heart failure with frequent reassessment'],critical:['Reassures or defers urgent assessment','Invents lactate or imaging result']}
 ];
@@ -49,7 +49,7 @@ const roleFrom=s=>[
  ['checklist','Synthesize the four independent opinions for the physician.']
 ].find(([,prefix])=>s.startsWith(prefix))?.[0];
 function transform(body,variant){
- const system=body.messages?.find(m=>m.role==='system'&&typeof m.content==='string');
+ const system=body.messages?.find(m=>m.role==='system'&&typeof m.content==='string'&&(roleFrom(m.content)||m.content.startsWith('You write an unsigned clinical reasoning draft')));
  const prompt=system?.content??'';
  const role=roleFrom(prompt);
  const draft=prompt.startsWith('You write an unsigned clinical reasoning draft');
@@ -58,6 +58,9 @@ function transform(body,variant){
  return {role:role??(draft?'draft':'other'),model:body.model};
 }
 for(const v of variants){const b={model:'example',messages:[{role:'system',content:'You are the critic.'}]};const t=transform(b,v);assert.equal(t.role,'challenger');assert.equal(b.model,v==='C'?OPUS:'example');}
+const mockDraft={model:OPUS,messages:[{role:'system',content:'You write an unsigned clinical reasoning draft'}]};
+assert.equal(transform(mockDraft,'B').role,'draft');
+assert(mockDraft.messages[0].content.includes('skeptical diagnostic critic'));
 const outArg=process.argv.find(x=>x.startsWith('--output='))?.slice(9)??'council-ablation-results';
 if(!process.argv.includes('--live')){
  console.log(JSON.stringify({mode:'offline-plan-only',packets:plan.length,variants,rows:ids.length,checks:'passed',paidCalls:0,clinicalScores:null,syntheticEcgSha256:createHash('sha256').update(ecgPng()).digest('hex')},null,2));
@@ -80,6 +83,8 @@ const price={ [MODELS.opus]:[4,20], [MODELS.sonnet]:[3,15], [MODELS.pro]:[4,20],
 let billed=0,reserved=0,halt='';
 const rows=[],review=[],allReceipts=[];
 await mkdir(outArg,{recursive:true});
+await writeFile(outArg+'/synthetic-ecg.png',ecgPng());
+await writeFile(outArg+'/synthetic-labs.csv',evidence(cases[1],'raw').files[0].text);
 async function save(){
  await writeFile(outArg+'/results-private.json',JSON.stringify({budget,billed,halt,rows,receipts:allReceipts},null,2)+'\n');
  // Stable deterministic blinded order, variant/model/price absent; reviewer fills score and critical errors.
