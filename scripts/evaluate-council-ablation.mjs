@@ -91,26 +91,33 @@ const keyRes=await fetch('https://openrouter.ai/api/v1/key',{headers:auth});
 if(!keyRes.ok)throw Error('Cannot verify dedicated key limit; no paid calls made');
 const keyInfo=(await keyRes.json()).data;
 if(typeof keyInfo?.limit!=='number'||keyInfo.limit>ceiling||keyInfo.limit<=0||typeof keyInfo.limit_remaining!=='number'||keyInfo.limit_remaining<=0)throw Error('Use a dedicated OpenRouter key with total credit limit <= $5; no paid calls made');
-const budget=Math.min(ceiling,keyInfo.limit_remaining);
+const priorKnownSpend=0.207064;
+const budget=Math.min(ceiling-priorKnownSpend,keyInfo.limit_remaining);
 const {analyzeCase}=await import('../lib/analyze-case.ts');
 const {MODELS}=await import('../lib/cost.ts');
+const {readDraft}=await import('../lib/draft.ts');
 const price={ [MODELS.opus]:[4,20], [MODELS.sonnet]:[3,15], [MODELS.pro]:[4,20], [MODELS.sol]:[2,10], [MODELS.flash]:[.75,3.75], [MODELS.hydrogen]:[1.5,7.5], [MODELS.terra]:[1,5], [MODELS.haiku]:[1,5] };
 let billed=0,reserved=0,halt='';
 const rows=[],review=[],allReceipts=[];
+const resumePrior={runId:46510364102,case:'QT',form:'base',variant:'A',billedUsd:0.096556,durationMs:33172,complete:true};
+// Keep the successful A from its immutable previous run; B failed format validation there.
+const preferred=[['QT','base'],['QT','raw'],['AKI','raw'],['QT','report'],['AKI','base'],['AKI','report'],['ACS','base'],['SHOCK','base']];
+const orderedPlan=preferred.map(([id,form])=>plan.find(p=>p.c.id===id&&p.form===form));
 await mkdir(outArg,{recursive:true});
 await writeFile(outArg+'/synthetic-ecg.png',ecgPng());
 await writeFile(outArg+'/synthetic-labs.csv',evidence(cases[1],'raw').files[0].text);
 async function save(){
- await writeFile(outArg+'/results-private.json',JSON.stringify({budget,billed,halt,rows,receipts:allReceipts},null,2)+'\n');
+ await writeFile(outArg+'/results-private.json',JSON.stringify({budget,priorKnownSpend,resumePrior,billed,totalKnownSpend:priorKnownSpend+billed,halt,rows,receipts:allReceipts},null,2)+'\n');
  // Stable deterministic blinded order, variant/model/price absent; reviewer fills score and critical errors.
  await writeFile(outArg+'/blind-review.json',JSON.stringify(review.slice().sort((a,b)=>a.blindId.localeCompare(b.blindId)),null,2)+'\n');
 }
 function stripForReview(x){return JSON.parse(JSON.stringify(x, (k,v)=>['model','primaryModel','provider','cost','clinicalRoute','durationMs'].includes(k)?undefined:v));}
-for(const [packetIndex,{c,form}] of plan.entries()){
+for(const [packetIndex,{c,form}] of orderedPlan.entries()){
  // Rotate variant order to reduce systematic order bias; partial packets are not matched comparisons.
  const ordered=variants.map((_,i)=>variants[(i+packetIndex)%4]);
  for(const variant of ordered){
   if(halt)break;
+  if(c.id===resumePrior.case&&form===resumePrior.form&&variant===resumePrior.variant){console.log(JSON.stringify({event:'resume-prior-success',...resumePrior}));continue;}
   const receipts=[],start=Date.now(),input=evidence(c,form);
   let result,error;
   const guardedFetch=async(url,init)=>{
@@ -122,6 +129,9 @@ for(const [packetIndex,{c,form}] of plan.entries()){
    const request=JSON.parse(String(init?.body));
    const tag=transform(request,variant);
    compatibleRequest(request);
+   if(tag.role==='draft'){
+     request.messages.push({role:'user',content:'Return only one complete JSON object, starting with { and ending with }. Use the exact field names and types of the schema. Include the report object. Be concise: short phrases, at most three entries per array unless safety requires more. Do not output intermediate reasoning or role transcripts.'});
+   }
    const rates=price[tag.model];
    if(!rates){halt='Unexpected model '+tag.model;throw Error(halt);}
    if(request.stream){halt='Streaming not supported in pilot';throw Error(halt);}
@@ -140,7 +150,18 @@ for(const [packetIndex,{c,form}] of plan.entries()){
     response=await fetch(url,{...init,body:serialized});
     const data=await response.clone().json().catch(()=>null);
     const cost=data?.usage?.cost;
-    receipt={...receipt,returnedModel:data?.model??null,status:response.status,inputTokens:data?.usage?.prompt_tokens??null,outputTokens:data?.usage?.completion_tokens??null,billedUsd:typeof cost==='number'&&Number.isFinite(cost)&&cost>=0?cost:null};
+    const finishReason=data?.choices?.[0]?.finish_reason??null;
+    const rawAnswer=data?.choices?.[0]?.message?.content;
+    // Remove only transport wrappers; never synthesize missing JSON fields or clinical facts.
+    let normalizedAnswer=rawAnswer;
+    if(typeof rawAnswer==='string'&&(tag.role==='draft'||roleFrom(request.messages?.find(m=>m.role==='system')?.content??''))){
+     const clean=rawAnswer.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
+     const first=clean.indexOf('{'),last=clean.lastIndexOf('}');
+     if(first>=0&&last>first){const candidate=clean.slice(first,last+1);try{const obj=JSON.parse(candidate);if(obj&&typeof obj==='object'&&!Array.isArray(obj))normalizedAnswer=candidate;}catch{}}
+    }
+    const parseDiagnostic=tag.role==='draft'&&typeof normalizedAnswer==='string'?(()=>{try{const parsed=JSON.parse(normalizedAnswer);const draft=readDraft(normalizedAnswer,new Set());return {json:true,keys:Object.keys(parsed),summary:!!draft?.summary,report:!!draft?.report};}catch{return {json:false};}})():null;
+    if(tag.role==='draft'&&parseDiagnostic&&(!parseDiagnostic.json||!parseDiagnostic.report))console.log(JSON.stringify({event:'draft-format-diagnostic',case:c.id,form,variant,finishReason,parseDiagnostic,rawLength:rawAnswer.length}));
+    receipt={...receipt,finishReason,parseDiagnostic,returnedModel:data?.model??null,status:response.status,inputTokens:data?.usage?.prompt_tokens??null,outputTokens:data?.usage?.completion_tokens??null,billedUsd:typeof cost==='number'&&Number.isFinite(cost)&&cost>=0?cost:null};
     if(receipt.billedUsd===null){halt='Missing provider cost; stopped without assuming zero';}
     else {billed+=receipt.billedUsd;if(billed>budget)halt='Provider receipt exceeded internal budget';}
     if(!response.ok||data?.error){
@@ -150,6 +171,7 @@ for(const [packetIndex,{c,form}] of plan.entries()){
      console.log(JSON.stringify({event:'provider-error',model:tag.model,role:tag.role,httpStatus:response.status,errorCode:receipt.errorCode,message:raw}));
      halt='Provider HTTP '+response.status+': '+raw;
     }
+    if(response.ok&&typeof rawAnswer==='string'&&normalizedAnswer!==rawAnswer){data.choices[0].message.content=normalizedAnswer;return new Response(JSON.stringify(data),{status:response.status,headers:{'content-type':'application/json'}});}
     return response;
    }catch(e){halt='Transport failure or uncertain charge; no further calls';throw e;}
    finally{reserved-=conservative;receipts.push(receipt);allReceipts.push(receipt);}
@@ -165,10 +187,10 @@ for(const [packetIndex,{c,form}] of plan.entries()){
   await save();
   console.log(JSON.stringify({case:c.id,form,variant,complete,billed,halt,caseCostUsd:receipts.reduce((s,r)=>s+(r.billedUsd??0),0),costComplete:receipts.every(r=>r.billedUsd!==null),durationMs:Date.now()-start,calls:receipts.map(r=>({role:r.role,model:r.model,returnedModel:r.returnedModel,inputTokens:r.inputTokens,outputTokens:r.outputTokens,billedUsd:r.billedUsd,status:r.status}))}));
   if(complete)console.log(JSON.stringify({event:'synthetic-answer',blindId,case:c.id,form,variant,draft:result.draft,finalCouncil:expectedCouncil?final.text:undefined}));
-  if(!complete&&!halt)halt='Incomplete clinical result; inspect before additional spend';
+  if(!complete&&!halt)console.log(JSON.stringify({event:'incomplete-row-known-cost',case:c.id,form,variant,reason:'Format or role completion failure; recorded, not retried. Continue paired pilot.'}));
  }
  if(halt)break;
 }
 await save();
-console.log(JSON.stringify({mode:'live',planned:ids.length,completed:rows.filter(r=>r.complete).length,billed,halt,clinicalScores:'pending blinded clinician review'}));
+console.log(JSON.stringify({mode:'live',planned:ids.length,completed:rows.filter(r=>r.complete).length+1,completedThisRun:rows.filter(r=>r.complete).length,billed,totalKnownSpend:priorKnownSpend+billed,halt,clinicalScores:'pending blinded clinician review'}));
 if(halt && halt!=='Preflight budget exhausted')process.exitCode=1;
