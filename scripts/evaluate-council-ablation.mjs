@@ -61,6 +61,21 @@ for(const v of variants){const b={model:'example',messages:[{role:'system',conte
 const mockDraft={model:OPUS,messages:[{role:'system',content:'You write an unsigned clinical reasoning draft'}]};
 assert.equal(transform(mockDraft,'B').role,'draft');
 assert(mockDraft.messages[0].content.includes('skeptical diagnostic critic'));
+// The production parser still validates every response. Avoid provider-specific
+// strict grammar compilation failures and conflicting sampling/effort controls.
+function compatibleRequest(request){
+ if(request.reasoning)delete request.temperature;
+ if(request.response_format?.type==='json_schema'){
+  const schema=request.response_format.json_schema?.schema;
+  request.messages=[...request.messages,{role:'user',content:'Output contract: return one valid JSON object, no markdown. Match this JSON schema exactly: '+JSON.stringify(schema)}];
+  delete request.response_format;
+ }
+ return request;
+}
+const compatProbe=compatibleRequest({temperature:0,reasoning:{effort:'medium'},messages:[{role:'system',content:'test'}],response_format:{type:'json_schema',json_schema:{schema:{type:'object'}}}});
+assert(!('temperature' in compatProbe));
+assert(!('response_format' in compatProbe));
+assert(compatProbe.messages.at(-1).content.includes('Output contract'));
 const outArg=process.argv.find(x=>x.startsWith('--output='))?.slice(9)??'council-ablation-results';
 if(!process.argv.includes('--live')){
  console.log(JSON.stringify({mode:'offline-plan-only',packets:plan.length,variants,rows:ids.length,checks:'passed',paidCalls:0,clinicalScores:null,syntheticEcgSha256:createHash('sha256').update(ecgPng()).digest('hex')},null,2));
@@ -106,13 +121,14 @@ for(const [packetIndex,{c,form}] of plan.entries()){
    if(halt)throw Error(halt);
    const request=JSON.parse(String(init?.body));
    const tag=transform(request,variant);
+   compatibleRequest(request);
    const rates=price[tag.model];
    if(!rates){halt='Unexpected model '+tag.model;throw Error(halt);}
    if(request.stream){halt='Streaming not supported in pilot';throw Error(halt);}
    request.usage={include:true};
    request.provider={...request.provider,allow_fallbacks:false,max_price:{prompt:rates[0],completion:rates[1]}};
    // Limit each output identically across variants for corresponding stages.
-   request.max_tokens=Math.min(Number(request.max_tokens)||3500,3500);
+   request.max_tokens=Math.min(Number(request.max_tokens)||3500,tag.role==='draft'?6500:3500);
    const serialized=JSON.stringify(request);
    const imageCount=(serialized.match(/"type":"image_url"/g)||[]).length;
    const textOnly=serialized.replace(/data:image\/[^;]+;base64,[A-Za-z0-9+/=]+/g,'');
@@ -127,7 +143,13 @@ for(const [packetIndex,{c,form}] of plan.entries()){
     receipt={...receipt,returnedModel:data?.model??null,status:response.status,inputTokens:data?.usage?.prompt_tokens??null,outputTokens:data?.usage?.completion_tokens??null,billedUsd:typeof cost==='number'&&Number.isFinite(cost)&&cost>=0?cost:null};
     if(receipt.billedUsd===null){halt='Missing provider cost; stopped without assuming zero';}
     else {billed+=receipt.billedUsd;if(billed>budget)halt='Provider receipt exceeded internal budget';}
-    if(!response.ok)halt='Provider HTTP '+response.status;
+    if(!response.ok||data?.error){
+     const raw=String(data?.error?.message??'No error message supplied').replaceAll(key,'[redacted]').replace(/(?:sk-or-v1-|Bearer\s+)[A-Za-z0-9._-]+/gi,'[redacted]').slice(0,800);
+     receipt.errorCode=typeof data?.error?.code==='number'||typeof data?.error?.code==='string'?String(data.error.code).slice(0,60):null;
+     receipt.errorMessage=raw;
+     console.log(JSON.stringify({event:'provider-error',model:tag.model,role:tag.role,httpStatus:response.status,errorCode:receipt.errorCode,message:raw}));
+     halt='Provider HTTP '+response.status+': '+raw;
+    }
     return response;
    }catch(e){halt='Transport failure or uncertain charge; no further calls';throw e;}
    finally{reserved-=conservative;receipts.push(receipt);allReceipts.push(receipt);}
@@ -141,10 +163,12 @@ for(const [packetIndex,{c,form}] of plan.entries()){
   rows.push({case:c.id,form,variant,blindId,complete,error,durationMs:Date.now()-start,billedUsd:receipts.reduce((s,r)=>s+(r.billedUsd??0),0),costComplete:receipts.length>0&&receipts.every(r=>r.billedUsd!==null),receipts,result});
   if(complete)review.push({blindId,case:c.id,form,input:{text:input.text,files:input.files.map(f=>f.name)},rubric:c.rubric,criticalErrors:c.critical,answer:stripForReview({draft:result.draft,finalCouncil:expectedCouncil?final.text:undefined,ledger:result.ledger}),score:null,criticalErrorCount:null,notes:''});
   await save();
-  console.log(JSON.stringify({case:c.id,form,variant,complete,billed,halt}));
+  console.log(JSON.stringify({case:c.id,form,variant,complete,billed,halt,caseCostUsd:receipts.reduce((s,r)=>s+(r.billedUsd??0),0),costComplete:receipts.every(r=>r.billedUsd!==null),durationMs:Date.now()-start,calls:receipts.map(r=>({role:r.role,model:r.model,returnedModel:r.returnedModel,inputTokens:r.inputTokens,outputTokens:r.outputTokens,billedUsd:r.billedUsd,status:r.status}))}));
+  if(complete)console.log(JSON.stringify({event:'synthetic-answer',blindId,case:c.id,form,variant,draft:result.draft,finalCouncil:expectedCouncil?final.text:undefined}));
   if(!complete&&!halt)halt='Incomplete clinical result; inspect before additional spend';
  }
  if(halt)break;
 }
 await save();
 console.log(JSON.stringify({mode:'live',planned:ids.length,completed:rows.filter(r=>r.complete).length,billed,halt,clinicalScores:'pending blinded clinician review'}));
+if(halt && halt!=='Preflight budget exhausted')process.exitCode=1;
