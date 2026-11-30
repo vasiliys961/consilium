@@ -20,7 +20,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - name: Verify authorized activation commit
-        run: test "$(git log -1 --format=%s)" = 'Activate owner-authorized one-time council pilot'
+        run: test "$(git log -1 --format=%s)" = 'Retry owner-authorized council pilot after HTTP 400'
       - uses: actions/setup-node@v4
         with:
           node-version: '22.18.0'
@@ -36,7 +36,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: council-ablation-synthetic-results
+          name: council-ablation-synthetic-results-retry
           path: pilot-results/
           if-no-files-found: warn
           retention-days: 7
