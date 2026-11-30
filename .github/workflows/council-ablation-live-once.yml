@@ -1,0 +1,42 @@
+name: Council ablation authorized live pilot
+on:
+  pull_request:
+    types: [synchronize]
+    branches: [chatgpt/consilium-preview-handoff-20261130]
+    paths: ['.github/workflows/council-ablation-live-once.yml']
+permissions:
+  contents: read
+concurrency:
+  group: council-ablation-authorized-pilot-20261130
+  cancel-in-progress: false
+jobs:
+  live:
+    if: github.event.pull_request.number == 124 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'chatgpt/council-ablation-pilot-20261130' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify authorized activation commit
+        run: test "$(git log -1 --format=%s)" = 'Resume owner-authorized council pilot after format failure'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - name: Offline smoke check
+        run: node scripts/evaluate-council-ablation.mjs
+      - name: Install dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run capped synthetic experiment
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_EVAL_API_KEY }}
+        run: node --experimental-strip-types scripts/evaluate-council-ablation.mjs --live --output=pilot-results
+      - name: Save synthetic experiment results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: council-ablation-synthetic-results-resume
+          path: pilot-results/
+          if-no-files-found: warn
+          retention-days: 7
