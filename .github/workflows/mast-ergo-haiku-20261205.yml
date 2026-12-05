@@ -56,6 +56,7 @@ jobs:
               with (out/'responses.jsonl').open('a') as f: f.write(json.dumps(obj,ensure_ascii=False)+'\n')
           spent=D('0')
           records=[]
+          unavailable=set()
           stopped=None
           cap=D('0.50')
           max_tokens=3200
@@ -83,17 +84,18 @@ jobs:
               rows=[json.loads(line) for line in raw.decode().splitlines() if line.strip()]
               lookup={r['id']:r for r in rows if r.get('metadata',{}).get('open') and r.get('metadata',{}).get('perturb_id') is None}
               if len(lookup)!=30 or any(c not in lookup for c in cases): raise RuntimeError('Frozen dataset mismatch')
-              save('protocol.json',{'source_sha':sha,'dataset_sha256':hashlib.sha256(raw).hexdigest(),'case_ids':cases,'system':system,'models':models,'max_tokens':max_tokens,'temperature':0,'reasoning_effort':'low','cap_usd':str(cap),'historical_source':'vasiliys961/doctor-opus-global bench/haiku-all-archive-20261119','clinical_scores':None})
+              save('protocol.json',{'source_sha':sha,'dataset_sha256':hashlib.sha256(raw).hexdigest(),'case_ids':cases,'system':system,'models':models,'max_tokens':max_tokens,'temperature':0,'reasoning_effort':'low','routing':'same model provider fallback allowed; unsupported optional parameters may be ignored','cap_usd':str(cap),'historical_source':'vasiliys961/doctor-opus-global bench/haiku-all-archive-20261119','clinical_scores':None})
               # Preserve public source cases for independent review, but send only prompts to models.
               save('review-cases.json',[lookup[c] for c in cases])
               for i,cid in enumerate(cases):
                   question=lookup[cid]['prompt']
-                  for mid in (models if i%2==0 else models[::-1]):
+                  for mid in (models[::-1] if i%2==0 else models):
+                      if mid in unavailable: continue
                       pin,pout=limits[mid]
                       input_bound=max(20000,len((system+question).encode('utf-8'))+1500)
                       reserve=(D(input_bound)*pin+D(max_tokens)*pout)/1000000
                       if spent+reserve>cap: raise RuntimeError('Budget reserve stop')
-                      payload={'model':mid,'messages':[{'role':'system','content':system},{'role':'user','content':question}],'temperature':0,'reasoning':{'effort':'low'},'max_tokens':max_tokens,'stream':False,'provider':{'allow_fallbacks':False,'require_parameters':True,'max_price':{'prompt':float(pin),'completion':float(pout),'request':0}}}
+                      payload={'model':mid,'messages':[{'role':'system','content':system},{'role':'user','content':question}],'temperature':0,'reasoning':{'effort':'low'},'max_tokens':max_tokens,'stream':False,'provider':{'allow_fallbacks':True,'require_parameters':False,'max_price':{'prompt':float(pin),'completion':float(pout),'request':0}}}
                       started=time.monotonic()
                       rec={'id':cid,'model_requested':mid}
                       try:
@@ -113,6 +115,21 @@ jobs:
                               raise RuntimeError('Billing or exact model guard failed')
                       except HTTPError as e:
                           rec.update({'status':'error','http_status':e.code})
+                          try:
+                              detail=json.loads(e.read(4096)).get('error',{}).get('message','')
+                              import re
+                              detail=re.sub(r'sk-or-[A-Za-z0-9_-]+','[REDACTED]',str(detail).replace(key,'[REDACTED]'))[:350]
+                          except Exception:
+                              detail='Unparseable provider error'
+                          rec['provider_error']=detail
+                          print('PROVIDER_ERROR',mid,e.code,detail,flush=True)
+                          if e.code==404:
+                              # No retry for unavailable model; confirm no unrecorded debit.
+                              current=json.loads(read(api+'key',auth=True))['data'].get('limit_remaining')
+                              if current is None or D(str(remaining))-D(str(current))>spent+D('0.00001'):
+                                  raise RuntimeError('Unverified charges after 404; stop')
+                              unavailable.add(mid)
+                              continue
                           raise RuntimeError('Provider HTTP '+str(e.code)) from None
                       except Exception:
                           rec.setdefault('status','error')
@@ -124,7 +141,7 @@ jobs:
               stopped=str(e).replace(key,'[REDACTED]')[:300]
               print('STOP:',stopped,flush=True)
           finally:
-              summary={'planned_per_model':12,'attempted':len(records),'completed':{m:sum(r['model_requested']==m and r['status']=='ok' for r in records) for m in models},'total_known_billed_usd':str(spent),'cap_usd':str(cap),'stopped':stopped,'clinical_scores':None}
+              summary={'planned_per_model':12,'attempted':len(records),'completed':{m:sum(r['model_requested']==m and r['status']=='ok' for r in records) for m in models},'total_known_billed_usd':str(spent),'cap_usd':str(cap),'stopped':stopped,'unavailable_models':sorted(unavailable),'clinical_scores':None}
               save('summary.json',summary)
               print('SUMMARY',json.dumps(summary),flush=True)
           if stopped or any(summary['completed'][m]!=12 for m in models): raise SystemExit(1)
