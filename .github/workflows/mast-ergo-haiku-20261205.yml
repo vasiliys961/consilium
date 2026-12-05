@@ -137,3 +137,5 @@ jobs:
           path: mast-ergo-haiku-results/
           retention-days: 7
           if-no-files-found: warn
+
+# Owner confirmed replacement evaluation secret; fresh push run.
