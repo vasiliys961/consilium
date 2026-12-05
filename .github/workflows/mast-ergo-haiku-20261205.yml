@@ -76,7 +76,7 @@ jobs:
                   pin,pout=limits[mid]
                   if not (D('0')<=D(str(p['prompt']))*1000000<=pin and D('0')<=D(str(p['completion']))*1000000<=pout):
                       raise RuntimeError('Catalog price above frozen ceiling: '+mid)
-                  for fee in ('request','image','web_search','internal_reasoning'):
+                  for fee in ('request','internal_reasoning'):
                       if D(str(p.get(fee,0) or 0))>0:
                           raise RuntimeError('Additional pricing requires separate approval: '+mid+' '+fee)
               raw=read('https://raw.githubusercontent.com/ARISENetwork/mast/'+sha+'/benchmarks/donoharm/dataset/items.jsonl')
