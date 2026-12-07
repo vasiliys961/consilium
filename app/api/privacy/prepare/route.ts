@@ -1,3 +1,4 @@
+import {readCaseRequest} from '@/lib/case-material-limits';
 import {validCaseInput} from '@/lib/input-validation';
 import {parseLocale} from '@/lib/locale';
 import {preparePrivacy} from '@/lib/privacy-prepare';
@@ -8,7 +9,7 @@ export const dynamic='force-dynamic';export const maxDuration=120;
 export async function POST(request:Request){
  if(!['127.0.0.1','localhost','[::1]'].includes(new URL(request.url).hostname))return Response.json({error:'local_processor_required'},{status:403});
  const port=new URL(request.url).port,host=request.headers.get('host'),origin=request.headers.get('origin');if(host&&!['127.0.0.1:'+port,'localhost:'+port,'[::1]:'+port].includes(host))return Response.json({error:'local_processor_required'},{status:403});if(origin&&!['http://127.0.0.1:'+port,'http://localhost:'+port,'http://[::1]:'+port].includes(origin))return Response.json({error:'origin'},{status:403});
- const raw=await request.text();if(raw.length>15_000_000)return Response.json({error:'size'},{status:413});
+ const raw=await readCaseRequest(request);if(raw===null)return Response.json({error:'size'},{status:413});
  try{
   const value=JSON.parse(raw);
   if(!validCaseInput(value.body))return Response.json({error:'input'},{status:400});

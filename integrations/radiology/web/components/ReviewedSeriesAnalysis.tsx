@@ -27,7 +27,8 @@ import { splitReviewedTransport } from '../lib/reviewed-packet-transport';
 import type { VisionBatch } from '../lib/vision-batch-ledger';
 import { parseStudySliceSelection } from '../lib/study-slice-selection';
 type Stage = 'idle' | 'preparing' | 'review' | 'gemini' | 'interrupted' | 'opus' | 'completed';
-export default function ReviewedSeriesAnalysis({ series, files, onOpenSlice, onInspectFinding, detectorStage, detectorEvidence, allSeries = [], clnVerifiedLocal = null }: {
+export default function ReviewedSeriesAnalysis({ series, files, onOpenSlice, onInspectFinding, detectorStage, detectorEvidence, allSeries = [], clnVerifiedLocal = null, markedIndices = [] }: {
+    markedIndices?: readonly number[];
     clnVerifiedLocal?: ClnVerifiedLocalEvidence | null;
     allSeries?: readonly DicomSeries[];
     series: DicomSeries;
@@ -46,7 +47,7 @@ export default function ReviewedSeriesAnalysis({ series, files, onOpenSlice, onI
     const [stopReason, setStopReason] = useState('');
     const [clinicalContext, setClinicalContext] = useState('');
     const [visualMode, setVisualMode] = useState('selected'), [physicianSlices, setPhysicianSlices] = useState('');
-    const [selection, setSelection] = useState('all'), [selectionText, setSelectionText] = useState('1');
+    const [selection, setSelection] = useState<'auto' | 'all' | 'marked' | 'custom'>('auto'), [selectionText, setSelectionText] = useState('1');
     const [measureSource, setMeasureSource] = useState<{
         sourceIndex: number;
         findingKey: string;
@@ -74,7 +75,7 @@ export default function ReviewedSeriesAnalysis({ series, files, onOpenSlice, onI
     const [opusUsage, setOpusUsage] = useState<FullVolumeOpusResult['receipt']>();
     const [visualResult, setVisualResult] = useState<FullVolumeOpusResult['visualReview']>();
     const [stage, setStage] = useState<Stage>('idle'), [notice, setNotice] = useState('');
-    const noticeElement = useRef<HTMLParagraphElement | null>(null);
+    const noticeElement = useRef<HTMLDivElement | null>(null);
     useEffect(() => {
         if (stage === 'interrupted')
             noticeElement.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -96,14 +97,19 @@ export default function ReviewedSeriesAnalysis({ series, files, onOpenSlice, onI
     const ctl = useRef<AbortController | null>(null), sending = useRef(false);
     const detector = useRef({ stage: detectorStage, evidence: detectorEvidence });
     useEffect(() => { detector.current = { stage: detectorStage, evidence: detectorEvidence }; }, [detectorStage, detectorEvidence]);
+    const selectionMode = selection === 'auto' ? (markedIndices.length ? 'marked' : 'all') : selection;
+    const selectedNumbers = selectionMode === 'marked' && stage === 'idle'
+        ? markedIndices.map(index => index + 1).join(',')
+        : selectionText;
+    const submissionPending = useRef(false);
     const selectionResult = useMemo(() => {
         try {
-            return { indices: selection === 'all' ? series.members.map((_, i) => i) : parseStudySliceSelection(selectionText, series.members.length), error: '' };
+            return { indices: selectionMode === 'all' ? series.members.map((_, i) => i) : parseStudySliceSelection(selectedNumbers, series.members.length), error: '' };
         }
         catch (e) {
             return { indices: [] as number[], error: e instanceof Error ? e.message : 'Ошибка выбора срезов' };
         }
-    }, [selection, selectionText, series]);
+    }, [selectionMode, selectedNumbers, series]);
     const physicianSelection = useMemo(() => {
         try {
             const indices = physicianSlices.trim() ? parseStudySliceSelection(physicianSlices, series.members.length) : [];
@@ -145,7 +151,7 @@ export default function ReviewedSeriesAnalysis({ series, files, onOpenSlice, onI
         setOpusSpent(0);
         setStopReason('');
         setClinicalContext('');
-        setSelection('all');
+        setSelection('auto');
         setSelectionText('1');
         setVisualMode('selected');
         setPhysicianSlices('');
@@ -228,10 +234,10 @@ export default function ReviewedSeriesAnalysis({ series, files, onOpenSlice, onI
         // The single explicit SEND action rechecks the server before any paid call.
         const c = new AbortController();
         ctl.current = c;
+        if (selectionMode === 'marked') setSelectionText(selectedNumbers);
+        setSelection(selectionMode);
         setStage('review');
-        setNotice(singleSliceTest
-            ? 'Подготавливается один срез локально. После проверки нажмите кнопку отправки для платного Gemini.'
-            : 'Подготавливаются снимки локально. После проверки нажмите одну кнопку отправки.');
+        setNotice('');
     }
     // Selecting the explicit ONE-call pilot is already a request to prepare
     // that slice. Do not send the physician through another Prepare button.
@@ -321,7 +327,17 @@ export default function ReviewedSeriesAnalysis({ series, files, onOpenSlice, onI
         setNotice('Заключение готово. Проверьте его по исходным изображениям.');
     }
     async function submitAll(packets: VisionPrivacyPacket[], resume = false) {
-        if (!plan || sending.current || (!resume && stage !== 'review') || packets.length !== plan.batches.length)
+        if (submissionPending.current || sending.current) return;
+        submissionPending.current = true;
+        try {
+            await submitPrepared(packets, resume);
+        } finally {
+            submissionPending.current = false;
+        }
+    }
+    async function submitPrepared(packets: VisionPrivacyPacket[], resume: boolean) {
+        const controller = ctl.current;
+        if (!controller || !plan || (!resume && stage !== 'review') || packets.length !== plan.batches.length)
             throw Error('Отправка не началась: конфигурация анализа или подготовленные кадры изменились. Снимки не передавались.');
         // A fresh same-origin GET establishes/renews only the signed local
         // reviewed-frame cookie. It never sends images or spends tokens.
@@ -329,14 +345,16 @@ export default function ReviewedSeriesAnalysis({ series, files, onOpenSlice, onI
         let probe: Response | null = null;
         try {
             probe = await fetch('/api/ai/deidentified-openrouter-review', {
-                cache: 'no-store', credentials: 'same-origin'
+                cache: 'no-store', credentials: 'same-origin', signal: controller.signal
             });
         } catch {
+            if (controller.signal.aborted) return;
             setConnected(false);
             setConnectionDiagnostic('Сервер Radiology не отвечает. Снимки остаются локально.');
             throw Error('Сервер Radiology не отвечает. Снимки остаются локально.');
         }
         const connection = probe.ok ? await probe.json().catch(() => null) : null;
+        if (controller !== ctl.current || controller.signal.aborted) return;
         const permitted = reviewedConnectionReady(connection);
         const reason = reviewedConnectionNotice(connection);
         setConnected(permitted);
@@ -366,7 +384,7 @@ export default function ReviewedSeriesAnalysis({ series, files, onOpenSlice, onI
             interrupted(Error('Достигнут лимит расходов Gemini. Частичный результат сохранён.'));
             return;
         }
-        const signal = ctl.current!.signal;
+        const signal = controller.signal;
         sending.current = true;
         setStage('gemini');
         setStopReason('');
@@ -386,9 +404,9 @@ export default function ReviewedSeriesAnalysis({ series, files, onOpenSlice, onI
                         frameContext: { totalFrames: series.members.length, sliceNumbers: batch.indices.map(n => n + 1), technical: { ...volumeTechnicalContext(series), window: batch.pass === 'targeted' && additionalWindow !== 'NONE' ? additionalWindow : reviewWindow, ...(windowPlan.delivery === 'paired' && additionalWindow !== 'NONE' && batch.pass !== 'targeted' ? { additionalWindow } : {}) } } }) });
                 if (!response.ok) {
                     const detail = await response.json().catch(() => null);
-                    const done = batchPlan.batches.slice(0, current.length).flatMap(b => b.indices).map(n => n + 1);
                     const next = batch.indices[0] + 1;
-                    throw Error((done.length ? 'Подтверждено ' + done.length + ' срезов, последний — ' + done[done.length - 1] + '. ' : 'Ни один срез ещё не подтверждён. ') + 'Следующий запрос — со среза ' + next + '. Уже полученные ответы повторно не отправляются. ' + (detail?.message ?? ('Ответ сервера ' + response.status)) + '.');
+                    const reason = detail?.message ?? ('Ответ сервера: HTTP ' + response.status + '.');
+                    throw Error(reason + '\n' + 'Обработка остановилась на группе со среза ' + next + '.');
                 }
                 const answer = await response.json() as VolumeGeminiBatchResult;
                 signal.throwIfAborted();
@@ -456,15 +474,36 @@ export default function ReviewedSeriesAnalysis({ series, files, onOpenSlice, onI
     const opusCost = opusUsage ? opusSpent : null;
     const busy = ['preparing', 'gemini', 'opus'].includes(stage);
     return <section className="reviewed-study" aria-label={__ui("Последовательный анализ выбранной серии")}>
-  <MrSeriesComparison series={series} allSeries={allSeries} files={files} onOpenSlice={onOpenSlice}/>
+  {series.modality === "MR" && allSeries.some(item => item.key !== series.key && item.modality === "MR") && <details>
+   <summary><LocalizedUi value={"Сопоставление МР-серий"}/></summary>
+   <MrSeriesComparison series={series} allSeries={allSeries} files={files} onOpenSlice={onOpenSlice}/>
+  </details>}
   <LocalizedUi value={detectorLocations.error && <p role="alert"><LocalizedUi value={"Координаты детектора не соответствуют выбранным исходным срезам. Пространственная перепроверка не выполнена."}/></p>}/>
   <LocalizedUi value={detectorLocations.anchors.length > 0 && <section aria-label={__ui("Координаты детекторных находок для перепроверки")}>
    <p><LocalizedUi value={"CLN: исходные координаты привязаны к"}/><LocalizedUi value={detectorLocations.anchors.length}/><LocalizedUi value={"кандидатам. Их срезы входят в подборку Argon в пределах общего потолка 16. Фактический охват указан в результате."}/></p>
    <LocalizedUi value={detectorLocations.anchors.slice(0, 16).map(a => <p key={a.candidateId}><button type="button" onClick={() => onOpenSlice(series.members[a.sourceIndex].id)}><LocalizedUi value={"Кандидат"}/><LocalizedUi value={a.candidateId}/><LocalizedUi value={"· срез"}/><LocalizedUi value={a.sourceIndex + 1}/></button><LocalizedUi value={"· центр исходного кадра: X"}/><LocalizedUi value={(a.xFraction * 100).toFixed(1)}/>%, Y <LocalizedUi value={(a.yFraction * 100).toFixed(1)}/><LocalizedUi value={"%. Это координаты кандидата, не подтверждённый диагноз."}/></p>)}/>
   </section>}/>
-  <p><LocalizedUi value={singleSliceTest ? 'Проверка одного среза: один платный запрос Gemini. Argon и Opus не вызываются. Это не заключение по исследованию.' : 'Flash просматривает выбранный объём. Argon получает значимые участки, соседние и контрольные срезы и составляет протокол. Opus — при существенном расхождении или по кнопке врача.'}/></p><h2><LocalizedUi value={"Анализ КТ/МРТ · в серии"}/><LocalizedUi value={series.members.length}/><LocalizedUi value={"срезов"}/></h2>
-  <p role="status"><strong><LocalizedUi value={"Обработано"}/><LocalizedUi value={processed}/><LocalizedUi value={"из"}/><LocalizedUi value={plan.budget.overviewIndices.length}/><LocalizedUi value={"выбранных срезов."}/></strong><LocalizedUi value={"Всего в серии:"}/><LocalizedUi value={series.members.length}/><LocalizedUi value={". Не оценено в серии:"}/><LocalizedUi value={series.members.length - processed}/>.</p>
-  <p role="status"><LocalizedUi value={stage === 'gemini' ? (singleSliceTest ? 'Gemini анализирует один проверенный срез; дополнительных платных моделей нет.' : 'Gemini просматривает снимки. Затем результаты автоматически поступят Opus для заключения.') : stage === 'opus' ? 'Результаты Gemini переданы Opus. Формируется заключение…' : stage === 'completed' ? (singleSliceTest ? 'Тест завершён: наблюдения по одному срезу, не заключение по исследованию.' : (processed < series.members.length ? 'Предварительное заключение готово по обработанной части исследования.' : 'Предварительное заключение готово.')) : stage === 'interrupted' ? 'Обработка приостановлена. Полученные результаты сохранены.' : 'Выберите снимки, проверьте подготовленные копии и запустите анализ.'}/></p>
+  <h2><LocalizedUi value={"Анализ КТ/МРТ"}/> · {series.members.length} <LocalizedUi value={"срезов"}/></h2>
+  {stage === 'idle' && <p>{__ui("Выберите всю серию или отметьте нужные срезы во вьюере.")}</p>}
+  {stage === 'review' && <p><strong>{__ui("Выбрано срезов:")} {plan.budget.overviewIndices.length}</strong></p>}
+  {(stage === 'gemini' || stage === 'opus' || stage === 'completed' || stage === 'interrupted') &&
+    <div className="study-progress" data-stage={stage}>
+      <div className="study-progress-heading">
+        <strong>{__ui("Обработка выбранных срезов")}</strong>
+        <span role="status"><b>{processed} / {plan.budget.overviewIndices.length}</b></span>
+      </div>
+      <progress value={processed} max={Math.max(1, plan.budget.overviewIndices.length)} aria-label={__ui("Прогресс обработки выбранных срезов")}/>
+      {stage === 'gemini' && plan.batches[receipts.length] && <p>
+        {__ui("Flash · сейчас срезы:")} {plan.batches[receipts.length].indices.map(index => index + 1).join(', ')}
+      </p>}
+      {(stage === 'completed' || stage === 'interrupted') && <p>{__ui("Не оценено в серии:")} {series.members.length - processed}.</p>}
+    </div>}
+  {stage === 'interrupted' && <div ref={noticeElement} role="alert" style={{borderInlineStart:'3px solid #a44339',background:'#fff4f1',padding:'10px 14px',whiteSpace:'pre-line',overflowWrap:'anywhere'}}>
+    <strong><LocalizedUi value={"Анализ остановлен"}/></strong>
+    {notice && <div><LocalizedUi value={notice}/></div>}
+    {!receipts.length && <div><LocalizedUi value={"Готового заключения нет."}/></div>}
+  </div>}
+  {(stage === 'gemini' || stage === 'opus' || stage === 'completed') && <p role="status"><LocalizedUi value={stage === 'gemini' ? (singleSliceTest ? 'Gemini анализирует один проверенный срез; дополнительных платных моделей нет.' : 'Gemini просматривает снимки. Затем Argon подготовит заключение.') : stage === 'opus' ? 'Argon формирует заключение…' : stage === 'completed' ? (singleSliceTest ? 'Тест завершён: наблюдения по одному срезу, не заключение по исследованию.' : (processed < series.members.length ? 'Предварительное заключение готово по обработанной части исследования.' : 'Предварительное заключение готово.')) : 'Выберите снимки, проверьте подготовленные копии и запустите анализ.'}/></p>}
   <LocalizedUi value={(report || receipts.length > 0) && <section aria-label={__ui("Диагноз по обработанным срезам")}>
    <LocalizedUi value={report && <label><LocalizedUi value={"Предварительное заключение · проверьте и отредактируйте"}/><textarea data-concilium-report="true" rows={18} style={{ width: '100%' }} value={report} onChange={e => setReport(e.target.value)}/></label>}/>
    <LocalizedUi value={receipts.length > 0 && <button type="button" onClick={save}><LocalizedUi value={report ? 'Сохранить заключение TXT' : 'Сохранить промежуточный результат'}/></button>}/>
@@ -485,21 +524,21 @@ export default function ReviewedSeriesAnalysis({ series, files, onOpenSlice, onI
     <h3><LocalizedUi value={"Визуальная перепроверка Opus"}/></h3>
     <p><LocalizedUi value={visualResult.status === 'completed' ? 'Независимо просмотрены срезы: ' : 'Перепроверка не завершилась. Были выбраны срезы: '}/><LocalizedUi value={visualResult.sliceNumbers.join(', ')}/><LocalizedUi value={". Остальные срезы Opus визуально не проверял."}/></p>
     <LocalizedUi value={visualResult.status === 'completed' && <p><LocalizedUi value={"Расход визуальной перепроверки Opus:"}/><LocalizedUi value={visualResult.receipt.inputTokens}/><LocalizedUi value={"входных и"}/><LocalizedUi value={visualResult.receipt.outputTokens}/><LocalizedUi value={"выходных токенов."}/></p>}/>
-    <LocalizedUi value={visualResult.status === 'completed' && visualResult.observations.map((f, i) => <p key={i}><button type="button" onClick={() => inspect(series.members[f.sliceNumber - 1].id)}><LocalizedUi value={"Срез"}/><LocalizedUi value={f.sliceNumber}/></button><LocalizedUi value={"Диагноз:"}/><LocalizedUi value={f.anatomy}/>: <LocalizedUi value={f.sign}/></p>)}/>
+    <LocalizedUi value={visualResult.status === 'completed' && visualResult.observations.map((f, i) => <p key={i}><button type="button" onClick={() => inspect(series.members[f.sliceNumber - 1].id)}><LocalizedUi value={"Срез"}/><LocalizedUi value={f.sliceNumber}/></button> <LocalizedUi value={"Наблюдение:"}/> <LocalizedUi value={f.anatomy}/>: <LocalizedUi value={f.sign}/></p>)}/>
    </section>}/>
-   <LocalizedUi value={receipts.length > 0 && <div><h3><LocalizedUi value={"Диагнозы по срезам"}/></h3><LocalizedUi value={receipts.flatMap((r, ri) => r.findings.map((f, i) => <p key={ri + ':' + i}>
-    <button type="button" onClick={() => inspect(series.members[f.sourceIndex].id)}><LocalizedUi value={"Срез"}/><LocalizedUi value={f.sourceIndex + 1}/></button><LocalizedUi value={"Диагноз:"}/><LocalizedUi value={f.anatomy}/>: <LocalizedUi value={f.sign}/><LocalizedUi value={f.morphology ? ` Основание: ${f.morphology}` : ''}/> <button type="button" onClick={() => setMeasureSource({ sourceIndex: f.sourceIndex, findingKey: ri + ':' + i })}><LocalizedUi value={"Проверить на снимке / измерить при необходимости"}/></button>
-   </p>))}/></div>}/>
+   <LocalizedUi value={receipts.length > 0 && <details><summary><LocalizedUi value={"Наблюдения по срезам"}/></summary><LocalizedUi value={receipts.flatMap((r, ri) => r.findings.map((f, i) => <p key={ri + ':' + i}>
+    <button type="button" onClick={() => inspect(series.members[f.sourceIndex].id)}><LocalizedUi value={"Срез"}/><LocalizedUi value={f.sourceIndex + 1}/></button> <LocalizedUi value={"Наблюдение:"}/> <LocalizedUi value={f.anatomy}/>: <LocalizedUi value={f.sign}/><LocalizedUi value={f.morphology ? ` Основание: ${f.morphology}` : ''}/> <button type="button" onClick={() => setMeasureSource({ sourceIndex: f.sourceIndex, findingKey: ri + ':' + i })}><LocalizedUi value={"Проверить на снимке / измерить при необходимости"}/></button>
+   </p>))}/></details>}/>
   </section>}/>
   <LocalizedUi value={processed > 0 && <section aria-label={__ui("Срезы для проверки")}><h3><LocalizedUi value={"Срезы, требующие внимания:"}/><LocalizedUi value={flagged.length}/></h3>
-   <p><LocalizedUi value={"Это отмеченные ИИ изменения или неясные участки, а не подтверждённые диагнозы."}/></p>
+   <p><LocalizedUi value={"Нажмите номер, чтобы открыть исходный срез во вьюере. Сопоставьте снимок с описанием."}/></p>
    <LocalizedUi value={flagged.map(n => <button type="button" key={n} onClick={() => inspect(series.members[n].id)}><LocalizedUi value={"Срез"}/><LocalizedUi value={n + 1}/></button>)}/>
    <LocalizedUi value={!flagged.length && <p><LocalizedUi value={"Пока нет отмеченных кадров. Это не исключает патологию."}/></p>}/>
   </section>}/>
   <p><LocalizedUi value={singleSliceTest ? "Gemini по полученным токенам: около $" : "Примерная стоимость выбранного анализа с заключением: около $"}/><LocalizedUi value={(singleSliceTest ? Math.max(0,ledger?.totalUSD ?? 0) : estimate.total).toFixed(2)}/>. <LocalizedUi value={opusCost !== null ? 'По полученным токенам Flash + Argon + Opus: около $' + ((ledger?.totalUSD ?? 0) + opusCost).toFixed(2) + '.' : 'Gemini по полученным квитанциям: около $' + (ledger?.totalUSD ?? 0).toFixed(2) + '.'}/></p>
   <details><summary><LocalizedUi value={"Как рассчитана стоимость"}/></summary><p><LocalizedUi value={"Расчёт по тарифам OpenRouter от 03.11.2026 и квитанциям полученных ответов. Начальный ориентир использует предполагаемый объём токенов; по мере обработки уточняется. Не включает перевод, вопросы и запросы без квитанции. Точный счёт — у провайдера."}/></p></details>
   <LocalizedUi value={stopReason && <p role="status"><LocalizedUi value={stopReason}/><LocalizedUi value={"Opus получает только обработанные срезы; остальные остаются неоценёнными."}/></p>}/>
-  <LocalizedUi value={notice && <p ref={noticeElement} role={stage === 'interrupted' ? 'alert' : 'status'}><LocalizedUi value={notice}/></p>}/>
+  <LocalizedUi value={notice && !['interrupted', 'review', 'gemini', 'opus'].includes(stage) && <p role="status"><LocalizedUi value={notice}/></p>}/>
   <LocalizedUi value={stage === 'interrupted' && receipts.length > 0 && !singleSliceTest && <button type="button" onClick={() => {
                 const c = new AbortController();
                 ctl.current = c;
@@ -507,6 +546,21 @@ export default function ReviewedSeriesAnalysis({ series, files, onOpenSlice, onI
             }}><LocalizedUi value={"Получить заключение"}/></button>}/>
   <LocalizedUi value={!connected && !busy && <button type="button" onClick={() => setConnectionAttempt(n => n + 1)}><LocalizedUi value={"Восстановить подключение"}/></button>}/>
   <LocalizedUi value={stage === 'idle' && <>
+   {!singleSliceTest && <div role="group" aria-label={__ui("Какие срезы анализировать")}>
+    <button type="button" aria-pressed={selectionMode === 'all'} onClick={() => setSelection('all')}>
+     <LocalizedUi value={"Вся серия"}/> ({series.members.length})
+    </button>
+    <button type="button" aria-pressed={selectionMode === 'marked'} disabled={!markedIndices.length} onClick={() => setSelection('marked')}><LocalizedUi value={"Отмеченные срезы"}/> ({markedIndices.length})</button>
+   </div>}
+   {selectionMode === 'custom' && !selectionResult.error && <p>{__ui("Выбрано срезов:")} {selectionResult.indices.length}.</p>}
+   <LocalizedUi value={selectionResult.error && <p role="alert"><LocalizedUi value={selectionResult.error}/></p>}/>
+   <details><summary><LocalizedUi value={"Настройки изображения, перепроверки и расходов"}/></summary>
+   {!singleSliceTest && <button type="button" onClick={() => setSelection('custom')}>{__ui("Указать номера вручную")}</button>}
+   {selection === 'custom' && <label>{__ui("Номера исходных срезов")}<input aria-label={__ui("Номера исходных срезов")} value={selectionText}
+     onChange={e => setSelectionText(e.target.value)} placeholder="5, 12, 20–35"/></label>}
+   {!singleSliceTest && <label>{__ui("Клинические данные для заключения (необязательно)")}<textarea maxLength={4000} value={clinicalContext}
+     onChange={e => setClinicalContext(e.target.value)} placeholder={__ui("Жалобы, длительность, значимый анамнез. Без ФИО, контактов и других идентификаторов.")}/></label>}
+
    <label><input type="checkbox" checked={singleSliceTest} onChange={e => {
       setSingleSliceTest(e.target.checked);
       if (e.target.checked) {
@@ -517,12 +571,6 @@ export default function ReviewedSeriesAnalysis({ series, files, onOpenSlice, onI
       }
    }}/><LocalizedUi value={"Тест одного среза · один платный Gemini без Argon/Opus"}/></label>
    <LocalizedUi value={singleSliceTest && <p role="status"><LocalizedUi value={"Выберите один номер среза. После проверки подготовленного изображения отправится только один запрос Gemini. Остальная серия не оценивается, повторов нет."}/></p>}/>
-   <LocalizedUi value={!singleSliceTest && <label><LocalizedUi value={"Какие срезы анализировать"}/><select value={selection} onChange={e => setSelection(e.target.value)}><option value="all"><LocalizedUi value={"Вся серия"}/></option><option value="custom"><LocalizedUi value={"Отдельные срезы или диапазон"}/></option></select></label>}/>
-   <LocalizedUi value={selection === 'custom' && <label><LocalizedUi value={singleSliceTest ? "Номер одного среза" : "Номера срезов"}/><input aria-label={__ui("Номера срезов")} value={selectionText} onChange={e => setSelectionText(e.target.value)} placeholder="5, 12, 20–35"/><small><LocalizedUi value={singleSliceTest ? "Укажите один номер, например 5. Несколько срезов или диапазон не допускаются." : "Например: 5 — один срез; 5, 12 — два среза; 20–35 — диапазон. Номера соответствуют исходной серии."}/></small></label>}/>
-   <LocalizedUi value={selectionResult.error && <p role="alert"><LocalizedUi value={selectionResult.error}/></p>}/>
-   <LocalizedUi value={!singleSliceTest && <label><LocalizedUi value={"Клинические данные для заключения (необязательно)"}/><textarea maxLength={4000} value={clinicalContext} onChange={e => setClinicalContext(e.target.value)} placeholder={__ui("Жалобы, длительность, значимый анамнез. Без ФИО, контактов и других идентификаторов.")}/></label>}/>
-   <LocalizedUi value={!singleSliceTest && <p><LocalizedUi value={"Эти данные будут переданы Argon вместе с наблюдениями после вашего разрешения на отправку. Они не заменяют признаки на снимках."}/></p>}/>
-   <details><summary><LocalizedUi value={"Настройки изображения, перепроверки и расходов"}/></summary>
    <LocalizedUi value={series.modality === 'CT' && <p><LocalizedUi value={"Окна подобраны по подтверждённым заголовкам и шкале HU. При неизвестной области сохраняется исходное окно. Их можно изменить перед подготовкой."}/></p>}/>
    <LocalizedUi value={series.modality === 'CT' && windowPlan.delivery === 'separate' && additionalWindow !== 'NONE' && (separate ? <p><LocalizedUi value={"Матрица не позволяет два окна на одной копии. Каждый выбранный срез готовится дважды: основное окно и второе. Обе копии нужно проверить перед отправкой."}/></p> : <p><LocalizedUi value={"Матрица не позволяет два окна на одной копии. Второе окно добавляется само, если выбрано не больше 16 срезов. Сейчас на копиях только основное окно, средостение или кость в нём не разобраны."}/></p>)}/>
    <LocalizedUi value={series.modality === 'CT' && <label><LocalizedUi value={"Как показывать ткани на копиях для ИИ"}/><select value={reviewWindow} onChange={e => { setReviewWindow(e.target.value as CtReviewWindow); setAdditionalWindow('NONE'); }}>
@@ -531,7 +579,7 @@ export default function ReviewedSeriesAnalysis({ series, files, onOpenSlice, onI
    <LocalizedUi value={series.modality === 'CT' && <label><LocalizedUi value={"Второй вид того же среза"}/><select value={additionalWindow} onChange={e => setAdditionalWindow(e.target.value as CtReviewWindow | 'NONE')}>
     <option value="NONE"><LocalizedUi value={"Без дополнительного окна"}/></option><LocalizedUi value={Object.entries(CT_REVIEW_WINDOWS).filter(([id]) => id !== reviewWindow).map(([id, w]) => <option key={id} value={id}><LocalizedUi value={w.label}/></option>)}/>
    </select></label>}/>
-   <p>Argon непосредственно проверяет подборку до 16 кадров. Opus подключается при существенном расхождении или по кнопке «Второе мнение».</p>
+   <p>Argon непосредственно проверяет подборку до 16 кадров. Opus повторно смотрит изображения по кнопке «Второе мнение».</p>
    <LocalizedUi value={visualEnabled && <>
     <label><LocalizedUi value={"Дополнительно проверить по мнению врача"}/><input aria-label={__ui("Дополнительные срезы для Argon")} value={physicianSlices} onChange={e => setPhysicianSlices(e.target.value)} placeholder={__ui("Например: 64, 70–73")}/><small><LocalizedUi value={"Необязательно. Эти срезы идут первыми, затем автоматически отмеченные; общий предел — 16 кадров и размер передачи. Номера должны входить в выбранный для анализа набор."}/></small></label>
     <LocalizedUi value={physicianSelection.error && <p role="alert"><LocalizedUi value={physicianSelection.error}/></p>}/>
@@ -539,24 +587,21 @@ export default function ReviewedSeriesAnalysis({ series, files, onOpenSlice, onI
    <label><LocalizedUi value={"Лимит расходов на обзор Gemini, USD"}/><select value={budget} onChange={e => setBudget(Number(e.target.value))}>
     <LocalizedUi value={[0.5, 1, 2, 3, 5].map(v => <option key={v} value={v}>$<LocalizedUi value={v.toFixed(2)}/></option>)}/>
    </select></label>
-   <p><LocalizedUi value={"До"}/><LocalizedUi value={plan.budget.overviewIndices.length}/><LocalizedUi value={"запросов Gemini (по размеру подготовленных копий) и"}/><LocalizedUi value={visualEnabled ? 'один основной Argon и Opus при необходимости' : 'один основной Argon'}/><LocalizedUi value={". Подготовка выполняется локально; разрешение на отправку будет после просмотра копий."}/></p>
+   <p><LocalizedUi value={"До"}/><LocalizedUi value={plan.budget.overviewIndices.length}/><LocalizedUi value={"запросов Gemini (по размеру подготовленных копий) и"}/><LocalizedUi value={visualEnabled ? 'один основной Argon. Второе мнение Opus по запросу' : 'один основной Argon'}/><LocalizedUi value={". Подготовка выполняется локально; разрешение на отправку будет после просмотра копий."}/></p>
    <p><LocalizedUi value={"«Окно» — настройка яркости и контраста, не введение контрастного препарата. Лёгочное окно показывает лёгкие; мягкие ткани в нём выглядят почти белыми. Если пара помещается, второй вид стоит справа на той же копии. Если нет и срезов не больше 16, второе окно уходит отдельной копией того же среза. ИИ получает именно эти копии."}/></p>
    <p><LocalizedUi value={"Если обзор прервётся, Argon составит частичное заключение по уже обработанной части. Стоимость — расчётный ориентир по тарифам OpenRouter от 03.11.2026, не точный счёт; объём ответа и маршрутизация могут его изменить. Неудачные запросы могут отсутствовать в квитанциях. Повтор Gemini — только по команде продолжения."}/></p>
    </details>
-   <p><LocalizedUi value={!visualEnabled ? 'Opus составит заключение по описаниям без отдельного просмотра изображений.' : visualMode === 'selected' && plan.budget.overviewIndices.length <= 16 ? 'Opus независимо просмотрит выбранные кадры в пределах размера передачи, даже если Gemini не отметил изменений.' : 'Для длинной серии Opus получит отмеченные кадры и соседние срезы вокруг каждой находки, максимум 16. Если отметок нет, Opus изображения не смотрит, и это не подтверждение вторым читателем.'}/></p>
-   <p><LocalizedUi value={"Выбрано"}/><LocalizedUi value={plan.budget.overviewIndices.length}/><LocalizedUi value={"срезов,"}/><LocalizedUi value={basePlan?.batches.length}/><LocalizedUi value={"групп подготовки. В одном запросе — до 4 срезов, для крупных копий меньше. После обзора — предварительное заключение Opus. Перевод и обсуждение доступны по готовому заключению."}/></p>
-   <LocalizedUi value={plan.budget.overviewIndices.length > 40 && <p role="status"><LocalizedUi value={"Выбрано"}/><LocalizedUi value={plan.budget.overviewIndices.length}/><LocalizedUi value={"срезов и"}/><LocalizedUi value={basePlan?.batches.length ?? plan.batches.length}/><LocalizedUi value={"групп локальной подготовки. Копии будут видны по мере готовности. Отправка начнётся только после просмотра всех групп."}/></p>}/>
    <LocalizedUi value={physicianSelection.error && <p role="alert"><LocalizedUi value={physicianSelection.error}/></p>}/>
-   <button type="button" disabled={!!selectionResult.error || (visualEnabled && !!physicianSelection.error) || (singleSliceTest && !singleFramePilotAllowed(selectionResult.indices, plan.batches))} onClick={() => void start()}><LocalizedUi value={singleSliceTest ? 'Подготовить один срез' : selection === 'custom' ? 'Подготовить выбранные срезы' : 'Подготовить исследование'}/></button>
+   <button type="button" disabled={!!selectionResult.error || (visualEnabled && !!physicianSelection.error) || (singleSliceTest && !singleFramePilotAllowed(selectionResult.indices, plan.batches))} onClick={() => void start()}><LocalizedUi value={singleSliceTest ? 'Подготовить один срез' : selectionMode !== 'all' ? 'Подготовить выбранные срезы' : 'Подготовить всю серию'}/> ({selectionResult.indices.length})</button>
   </>}/>
-  <LocalizedUi value={stage === 'review' && <button type="button" onClick={() => { ctl.current?.abort(); setSelection('custom'); setStage('idle'); setNotice('Подготовка папки остановлена. Укажите номера срезов и нажмите «Подготовить указанные срезы». Отправка не выполнялась.'); }}><LocalizedUi value={"Остановить и выбрать отдельные срезы"}/></button>}/>
-  <LocalizedUi value={(stage === 'review' || stage === 'gemini' || stage === 'opus') && <StudyPrivacyReview count={plan.batches.length} modality={series.modality as 'CT' | 'MR'} load={prepare} onReady={submitAll} canRelease={connected} connectionNotice={connectionDiagnostic} singleSliceTest={singleSliceTest} releaseNotice={singleSliceTest ? 'Пробный анализ: один проверенный PNG-срез → один платный Gemini. Другие модели не запускаются; DICOM остаётся локально.' : "Flash просматривает выбранные срезы; Argon составляет протокол по JSON и подборке изображений. Opus — при существенном расхождении или по кнопке. Лимит обзора Flash: $" + budget.toFixed(2) + "; Argon и второе мнение оплачиваются отдельно."} onOpenSlice={inspect} windows={series.modality === 'CT' ? { primary: CT_REVIEW_WINDOWS[reviewWindow].label, ...(additionalWindow !== 'NONE' && (windowPlan.delivery === 'paired' || separate) ? { additional: CT_REVIEW_WINDOWS[additionalWindow].label, ...(separate ? { separateAfter: plan.batches.filter(b => b.pass === 'overview').length } : {}) } : {}) } : undefined} clinicalContext={clinicalContext} sourceNumbers={plan.batches.map(b => b.indices.map(i => i + 1))} sourceIds={plan.batches.map(b => b.indices.map(i => series.members[i].id))}/>}/>
+
+  <LocalizedUi value={stage === 'review' && <StudyPrivacyReview focusWhenReady count={plan.batches.length} modality={series.modality as 'CT' | 'MR'} load={prepare} onReady={submitAll} canRelease={connected} sendLabel={singleSliceTest ? undefined : "Запустить анализ"} connectionNotice={connectionDiagnostic} singleSliceTest={singleSliceTest} onOpenSlice={inspect} windows={series.modality === 'CT' ? { primary: CT_REVIEW_WINDOWS[reviewWindow].label, ...(additionalWindow !== 'NONE' && (windowPlan.delivery === 'paired' || separate) ? { additional: CT_REVIEW_WINDOWS[additionalWindow].label, ...(separate ? { separateAfter: plan.batches.filter(b => b.pass === 'overview').length } : {}) } : {}) } : undefined} clinicalContext={clinicalContext} sourceNumbers={plan.batches.map(b => b.indices.map(i => i + 1))} sourceIds={plan.batches.map(b => b.indices.map(i => series.members[i].id))}/>}/>
   <LocalizedUi value={busy && <button type="button" onClick={() => { ctl.current?.abort(); setStage('interrupted'); setNotice('Остановлено. Полученные наблюдения сохранены; весь ряд не объявляется оценённым.'); }}><LocalizedUi value={"Остановить анализ"}/></button>}/>
-  <LocalizedUi value={stage === 'review' && <button type="button" onClick={() => { ctl.current?.abort(); setStage('idle'); setNotice('Подготовка отменена. Выберите срезы заново; отправка не выполнялась.'); }}><LocalizedUi value={"Вернуться к выбору срезов"}/></button>}/>
-  <LocalizedUi value={(stage === 'interrupted' || stage === 'completed') && receipts.length < plan.batches.length && approvedPackets.current.length === plan.batches.length && <button type="button" disabled={!connected} onClick={() => { const c = new AbortController(); ctl.current = c; void submitAll(approvedPackets.current, true); }}><LocalizedUi value={"Продолжить обработку оставшихся срезов"}/></button>}/>
+  <LocalizedUi value={stage === 'review' && <button type="button" onClick={() => { ctl.current?.abort(); setStage('idle'); setSelection('auto'); setNotice('Подготовка отменена. Выберите срезы заново; отправка не выполнялась.'); }}><LocalizedUi value={"Вернуться к выбору срезов"}/></button>}/>
+  <LocalizedUi value={(stage === 'interrupted' || stage === 'completed') && receipts.length < plan.batches.length && approvedPackets.current.length === plan.batches.length && <button type="button" disabled={!connected} onClick={() => { if (submissionPending.current || sending.current) return; const c = new AbortController(); ctl.current = c; void submitAll(approvedPackets.current, true).catch(interrupted); }}><LocalizedUi value={"Продолжить обработку оставшихся срезов"}/></button>}/>
   <LocalizedUi value={stage === 'interrupted' && !canPayForNextBatch(plan.budget, plan.batches, receipts) && receipts.length < plan.batches.length && <details><summary><LocalizedUi value={"Настройки расходов"}/></summary><label><LocalizedUi value={"Лимит Gemini для продолжения"}/><select value={budget} onChange={e => setBudget(Number(e.target.value))}><LocalizedUi value={[0.5, 1, 2, 3, 5].map(v => <option key={v} value={v}>$<LocalizedUi value={v.toFixed(2)}/></option>)}/></select></label></details>}/>
   <LocalizedUi value={stage === 'interrupted' && !receipts.length && <button type="button" onClick={() => { setExecutionBatches(null); setStage('idle'); }}><LocalizedUi value={"Вернуться к выбору срезов"}/></button>}/>
-  <LocalizedUi value={stage === 'completed' && <button type="button" onClick={() => { ctl.current?.abort(); approvedPackets.current = []; setExecutionBatches(null); setReceipts([]); setReport(''); setOpusSpent(0); setVisualResult(undefined); setOpusUsage(undefined);setAnalysisResult(undefined);setSecondOpinionBusy(false);lastAnalysisPayload.current=null; setAcceptedMeasurements([]); setMeasureSource(null); setStage('idle'); setSingleSliceTest(false); setNotice('Можно выбрать другие срезы. Сохраните предыдущий результат заранее: новый анализ оплачивается отдельно.'); }}><LocalizedUi value={"Новый анализ — выбрать другие срезы"}/></button>}/>
+  <LocalizedUi value={stage === 'completed' && <button type="button" onClick={() => { ctl.current?.abort(); approvedPackets.current = []; setExecutionBatches(null); setReceipts([]); setReport(''); setOpusSpent(0); setVisualResult(undefined); setOpusUsage(undefined);setAnalysisResult(undefined);setSecondOpinionBusy(false);lastAnalysisPayload.current=null; setAcceptedMeasurements([]); setMeasureSource(null); setStage('idle'); setSelection('auto'); setSingleSliceTest(false); setNotice('Можно выбрать другие срезы. Сохраните предыдущий результат заранее: новый анализ оплачивается отдельно.'); }}><LocalizedUi value={"Новый анализ — выбрать другие срезы"}/></button>}/>
   <LocalizedUi value={stage === 'completed' && visualEnabled && (visualResult?.status === 'unavailable' || detectorLocations.anchors.some(a => !attemptedDetectorKeys.current.has(detectorKey(a)))) && <button type="button" onClick={() => {
                 const c = new AbortController();
                 ctl.current = c;

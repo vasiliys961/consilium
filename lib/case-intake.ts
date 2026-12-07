@@ -1,3 +1,5 @@
+import { CASE_FILE_LIMIT, CASE_FILE_MIB, CASE_RADIOLOGY_FILE_LIMIT, CASE_RADIOLOGY_FILE_MIB } from './case-material-limits';
+import {materialRoute,storeOriginal} from './material-routing';
 import {prepareImage,prepareAudio,prepareVideo} from "./media-intake";
 import type { CaseFile } from './conductor';
 import { textFromPdf } from '../packages/docs/pdf';
@@ -5,7 +7,20 @@ import { textFromDocx } from '../packages/docs/docx';
 import { labTextFromXlsx } from '../packages/labs/xlsx';
 import { textFromVcfGzip } from '../packages/genomics/vcf';
 export async function prepareFile(file: File): Promise<CaseFile> {
-  if (file.size > 8 * 1024 * 1024) throw new Error(`${file.name}: предел 8 МБ. Большие исследования откройте в расширенной станции.`);
+  if(file.size>CASE_FILE_LIMIT){
+    if(/\.(dcm|dicom|zip)$/i.test(file.name)&&file.size<=CASE_RADIOLOGY_FILE_LIMIT){
+      const original=await storeOriginal(file);
+      if(materialRoute(original)==='radiology'){
+        return {...original,processingModule:'radiology'};
+      }
+    }
+    const hint=/\.(pdf|txt|md)$/i.test(file.name)
+      ? 'Для книг и руководств откройте «Выбрать источник из библиотеки».'
+      : /\.(dcm|dicom|zip)$/i.test(file.name)
+      ? `DICOM и архивы только с DICOM до ${CASE_RADIOLOGY_FILE_MIB} МБ можно прикрепить для просмотра. Более крупное исследование откройте прямо в Opus Radiology.`
+      : 'Разделите файл или подготовьте меньшую копию.';
+    throw Error(`${file.name}: предел ${CASE_FILE_MIB} МБ. ${hint}`);
+  }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const sha256 = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(v => v.toString(16).padStart(2,'0')).join('');
   let text: string | null | undefined;

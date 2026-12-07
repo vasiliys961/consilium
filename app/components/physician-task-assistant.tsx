@@ -1,4 +1,6 @@
 'use client';
+import {caseModuleWindowHref} from '@/lib/case-module-window';
+import {CaseVoiceInput} from './case-voice-input';
 import {isTourRequest,storeTour,tourHref} from '@/lib/guided-tour';
 import {guidedTourCopy} from '@/lib/guided-tour-copy';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
@@ -19,14 +21,6 @@ import {copilotText,copilotToolTitle,copilotToolReason,copilotWorkflowMessage} f
 import {useWorkspaceLanguage} from './workspace-language';
 import {copilotModuleReadiness,type CopilotIntegrationSnapshot as IntegrationSnapshot} from '@/lib/copilot-module-readiness';
 
-type VoiceResult={results:ArrayLike<ArrayLike<{transcript:string}>>};
-type VoiceRecognition={
- lang:string;interimResults:boolean;continuous:boolean;
- onresult:((event:VoiceResult)=>void)|null;
- onerror:(()=>void)|null;onend:(()=>void)|null;
- start:()=>void;stop:()=>void;
-};
-type VoiceWindow=Window & {SpeechRecognition?:new()=>VoiceRecognition;webkitSpeechRecognition?:new()=>VoiceRecognition};
 type DialogueTurn={role:'physician'|'assistant';text:string};
 
 const COPILOT_PREF='doctor-opus-copilot-enabled-v1';
@@ -69,11 +63,7 @@ export function PhysicianTaskAssistant({analysisMode='clinical',caseId,caseClose
  const [caseMatches,setCaseMatches]=useState<Array<{id:string;label:string}>>([]);
  const [integration,setIntegration]=useState<IntegrationSnapshot|null>(null);
  const [healthError,setHealthError]=useState(false);
- const [voiceAvailable,setVoiceAvailable]=useState(false);
- const [voiceListening,setVoiceListening]=useState(false);
- const [voiceError,setVoiceError]=useState('');
  const requestController=useRef<AbortController|null>(null);
- const voiceRef=useRef<VoiceRecognition|null>(null);
 
  const plan=planPhysicianTask(request);
  const requestedPlan=agentReply?.plan??plan;
@@ -88,16 +78,12 @@ export function PhysicianTaskAssistant({analysisMode='clinical',caseId,caseClose
   if(typeof window==='undefined')return;
   try{setCopilotEnabled(window.localStorage.getItem(COPILOT_PREF)!=='no');}catch{}
   setPrefLoaded(true);
-  const native=window as VoiceWindow;
-  setVoiceAvailable(Boolean(native.SpeechRecognition||native.webkitSpeechRecognition));
  },[]);
  useEffect(()=>{
   requestController.current?.abort();requestController.current=null;
-  voiceRef.current?.stop();voiceRef.current=null;
-  setVoiceListening(false);
   setDialogue([]);setAgentReply(null);setText('');setRequest('');setAgentBusy(false);setAgentError('');setExecutionSteps([]);setExecutionBusy(false);setExecutionFinished(false);setCaseMatches([]);setCapabilitiesOpen(false);setPendingResult(null);plannedContext.current=null;
  },[caseId]);
- useEffect(()=>()=>{requestController.current?.abort();voiceRef.current?.stop();},[]);
+ useEffect(()=>()=>{requestController.current?.abort();},[]);
  // Health checks can start child dev servers and cause latency on an 8 GB Mac.
  // Defer them until the physician actually requests a route.
  const routeRequested=Boolean(request.trim());
@@ -134,6 +120,14 @@ export function PhysicianTaskAssistant({analysisMode='clinical',caseId,caseClose
  }
  function propose(value:string){const localized=ct(value);setText(localized);setRequest(localized);setAgentReply(null);setAgentError('');setExecutionFinished(false);plannedContext.current=null;}
 
+ function openModule(href:string){
+  const child=window.open('about:blank','_blank');
+  if(!child){setAgentError('Разрешите открытие вкладки для модуля.');return;}
+  child.opener=null;
+  void Promise.resolve().then(()=>beforeExecute?.()).then(()=>{
+   if(!child.closed)child.location.replace(caseId?caseModuleWindowHref(href,caseId):href);
+  }).catch(()=>{child.close();setAgentError('Не удалось сохранить случай перед открытием модуля.');});
+ }
  function openTool(tool:PhysicianTool,question:string,manualSpecialist=false){
   const {allowed,hint}=availability(tool);
   if(!allowed){setAgentError(hint);return}
@@ -149,32 +143,13 @@ export function PhysicianTaskAssistant({analysisMode='clinical',caseId,caseClose
     setAgentError('Не удалось передать вопрос. Откройте специалиста и введите его вручную.');
     return;
    }
-   router.push('/consult');return;
+   openModule('/consult');return;
   }
   if(tool==='clinical'&&caseId&&onClinical){
    if(caseClosed){setAgentError('Случай завершён. Верните его в работу или создайте новый.');return}
    onClinical(question);return;
   }
-  router.push(physicianTaskHref(tool,caseId,language));
- }
- function toggleVoice(){
-  if(voiceListening){voiceRef.current?.stop();setVoiceListening(false);return}
-  if(typeof window==='undefined')return;
-  const browser=window as VoiceWindow;
-  const Recognition=browser.SpeechRecognition||browser.webkitSpeechRecognition;
-  if(!Recognition){setVoiceError('Этот браузер не поддерживает голосовой ввод.');return}
-  const instance=new Recognition();
-  instance.lang=language;instance.continuous=false;instance.interimResults=false;
-  instance.onresult=event=>{
-   const phrase=Array.from(event.results).map(result=>result[0]?.transcript??'').join(' ').trim();
-   if(phrase)setText(previous=>previous?previous.trim()+' '+phrase:phrase);
-  };
-  instance.onerror=()=>{setVoiceListening(false);setVoiceError('Голос не распознан. Можно ввести вопрос текстом.');};
-  instance.onend=()=>{setVoiceListening(false);voiceRef.current=null};
-  voiceRef.current=instance;
-  setVoiceError('');
-  try{instance.start();setVoiceListening(true)}
-  catch{setVoiceListening(false);voiceRef.current=null;setVoiceError('Микрофон недоступен.')}
+  openModule(physicianTaskHref(tool,caseId,language));
  }
 
  async function startTour(){
@@ -303,9 +278,8 @@ export function PhysicianTaskAssistant({analysisMode='clinical',caseId,caseClose
    <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
     <button type="submit" disabled={agentBusy||executionBusy||!text.trim()}>{agentBusy?ct('Отвечает…'):copilotEnabled?ct('Спросить Copilot'):ct('Найти инструмент')}</button>
     {dialogue.length>0&&<button type="button" disabled={agentBusy||executionBusy} onClick={resetDialogue}>{ct('Новый разговор')}</button>}
-    {voiceAvailable&&<button type="button" disabled={agentBusy||executionBusy} onClick={toggleVoice}>{voiceListening?ct('Остановить микрофон'):ct('Ввести голосом')}</button>}
+    <CaseVoiceInput key={caseId??'copilot'} disabled={agentBusy||executionBusy} onText={phrase=>setText(previous=>[previous.trim(),phrase].filter(Boolean).join(' '))}/>
    </div>
-   {voiceError&&<p role="status" style={{fontSize:12,color:'#8a2b17'}}>{ct(voiceError)}</p>}
   </form>
   {agentBusy&&<p role="status" style={{fontSize:12,color:'#456a53'}}>{ct('Подбираю инструменты…')}</p>}
   {caseMatches.length>0&&<div>{caseMatches.map(value=><button type="button" key={value.id} onClick={()=>{if(onOpenCase)void onOpenCase(value.id);else router.push('/workspace?case='+encodeURIComponent(value.id));}}>{value.label}</button>)}</div>}
@@ -328,7 +302,7 @@ export function PhysicianTaskAssistant({analysisMode='clinical',caseId,caseClose
   </div>
   {(request.trim()||agentReply)&&(displayedPlan.intent!=='help'||capabilitiesOpen)&&<section id="opus-copilot-result" aria-label={ct('Предлагаемый маршрут')} aria-live="polite" style={{marginTop:12}}>
    {agentReply?.message&&displayedPlan.intent!=='route'?<p dir="auto" style={{whiteSpace:'pre-line'}}>{agentReply.message}</p>:<div>
-      <p lang="en">{workflow.english}</p>
+      <p lang={language}>{workflow.english}</p>
       {workflow.localized&&<p lang={language} dir="auto" style={{marginTop:4}}>{workflow.localized}</p>}
      </div>}
    {agentReply?.question&&<p dir="auto" style={{fontWeight:600}}>{agentReply.question}</p>}

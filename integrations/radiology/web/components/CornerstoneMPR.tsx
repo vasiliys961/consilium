@@ -5,7 +5,7 @@ import type { Types } from "@cornerstonejs/core";
 import { alignCameraWithPoint, crosshairAfterScroll, insideImageExtent, safeSliceIndex, type Vec3 } from "../lib/mpr-navigation";
 import type { MprQuality } from "../lib/mpr-quality";
 import { orbitCamera } from "../lib/mpr-orbit";
-import { applyVolumeDisplay, buildVolumeTransfer, getVolumeSampling, getVolumeScalarRange, type VolumeDisplayActor, type VolumePalette, type VolumeRenderMode, type VolumeRenderQuality } from "../lib/volume-rendering";
+import { applyVolumeDisplay, buildLungVolumeTransfer, buildVolumeTransfer, getVolumeSampling, getVolumeScalarRange, type VolumeDisplayActor, type VolumePalette, type VolumeRenderMode, type VolumeRenderQuality } from "../lib/volume-rendering";
 import { createAsyncViewportToggle } from "../lib/async-viewport";
 import SegmentationControls, { type MaskDisplay } from "./SegmentationControls";
 import type { SegmentationEvidence } from "../lib/segmentation-evidence";
@@ -17,6 +17,9 @@ import type { DicomSeries } from "../lib/dicom-series";
 import { loadFullCtSlab, type FullCtTicket } from "../lib/full-ct-worker";
 import { verifyResearchCurrentDicom } from "../lib/totalseg-dicom-binding";
 import { assessMprDecodedMemory } from "../lib/mpr-eligibility";
+import { CT_WINDOW_PRESETS, sampledWindowLevel, windowLevelToRange, type WindowLevel } from "../lib/window-level";
+type WindowTarget = "all" | Plane;
+type VolumeContrast = "auto" | "full" | "lung";
 const PLANE_NAMES = ["axial", "coronal", "sagittal"] as const;
 type Plane = typeof PLANE_NAMES[number];
 type Readout = {
@@ -33,10 +36,12 @@ type Runtime = {
     step: (plane: Plane, delta: number) => void;
     pick: (plane: Plane, x: number, y: number) => void;
     reset: () => void;
+    zoomPlane: (plane: Plane, factor: number) => void;
+    setWindow: (target: WindowTarget, value: WindowLevel | "auto" | "source") => void;
     setInterpolation: (mode: "linear" | "nearest") => void;
     set3DActive: (enabled: boolean, target: HTMLDivElement) => Promise<boolean>;
     orbit3D: (horizontal: number, vertical: number) => void;
-    update3D: (mode: VolumeRenderMode, threshold: number, opacity: number, palette: VolumePalette, quality: VolumeRenderQuality, interpolation: "linear" | "nearest") => void;
+    update3D: (mode: VolumeRenderMode, threshold: number, opacity: number, palette: VolumePalette, quality: VolumeRenderQuality, interpolation: "linear" | "nearest", contrast?: VolumeContrast, brightness?: number) => void;
     zoom3D: (factor: number) => void;
     reset3D: () => void;
     importMask: (mask: LabelMask, display: MaskDisplay) => void;
@@ -56,12 +61,13 @@ const captions: Record<Plane, string> = { axial: "АКСИАЛЬНАЯ", coronal
  * All input stays in the browser and is gated by checkMprEligibility upstream.
  * This is NOT a calibrated diagnostic viewer or a measurement instrument.
  */
-export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, show3D, onShow3DChange, onEvidenceChange, onLaa950Change }: {
+export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, show3D, maskToolsRequest = 0, onShow3DChange, onEvidenceChange, onLaa950Change }: {
     files: File[];
     sourceSeries: DicomSeries;
     fullCt?: FullCtTicket;
     quality: MprQuality;
     show3D: boolean;
+    maskToolsRequest?: number;
     onShow3DChange: (enabled: boolean) => void;
     onEvidenceChange?: (evidence: SegmentationEvidence | null) => void;
     onLaa950Change?: (report: Laa950CpuResearch | null) => void;
@@ -71,6 +77,19 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
     const coronal = useRef<HTMLDivElement>(null);
     const sagittal = useRef<HTMLDivElement>(null);
     const volume3d = useRef<HTMLDivElement>(null);
+    const marker3d = useRef<HTMLSpanElement>(null);
+    const [windowTarget, setWindowTarget] = useState<WindowTarget>("all");
+    const [ww, setWw] = useState("");
+    const [wc, setWc] = useState("");
+    const [volumeContrast, setVolumeContrast] = useState<VolumeContrast>("full");
+    const [brightness, setBrightness] = useState(0);
+    const chestCT = sourceSeries.modality === "CT" && sourceSeries.members[0]?.metadata.bodyRegion === "CHEST";
+    const maskTools = useRef<HTMLDetailsElement>(null);
+    useEffect(() => {
+        if (!maskToolsRequest || !maskTools.current) return;
+        maskTools.current.open = true;
+        maskTools.current.scrollIntoView({block:"nearest"});
+    }, [maskToolsRequest]);
     const maskCanvases = useRef<Record<Plane, HTMLCanvasElement | null>>({ axial: null, coronal: null, sagittal: null });
     const drag3d = useRef<{
         x: number;
@@ -93,6 +112,8 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
     const [renderQuality, setRenderQuality] = useState<VolumeRenderQuality>("balanced");
     const [volumeInterpolation, setVolumeInterpolation] = useState<"linear" | "nearest">("linear");
     const [expanded3D, setExpanded3D] = useState(false);
+    const moved3D = useRef(0);
+    const panel3D = useRef<HTMLDivElement>(null);
     const [volumeStats, setVolumeStats] = useState<{
         dimensions: number[];
         decodedMiB: number;
@@ -241,6 +262,23 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
                 const views = Object.fromEntries(PLANE_NAMES.map((p, i) => [p, engine!.getViewport(ids[i]) as Types.IVolumeViewport])) as Record<Plane, Types.IVolumeViewport>;
                 for (const p of PLANE_NAMES)
                     views[p].resetCamera();
+                const sourceWindows = PLANE_NAMES.map(plane => views[plane].getProperties(volumeId).voiRange);
+                let automaticWindow: WindowLevel | null | undefined;
+                function getAutoWindow() {
+                    if (automaticWindow !== undefined) return automaticWindow;
+                    const manager = volume.voxelManager;
+                    const voxels = volume.dimensions.reduce((count, size) => count * size, 1);
+                    const stride = Math.max(1, Math.ceil(voxels / 8192));
+                    const samples: number[] = [];
+                    if (manager?.numberOfComponents === 1) {
+                        for (let index = 0; index < voxels; index += stride) {
+                            const value = manager.getAtIndex(index);
+                            if (typeof value === "number") samples.push(value);
+                        }
+                    }
+                    automaticWindow = sampledWindowLevel(samples);
+                    return automaticWindow;
+                }
                 const initialFocal = views.axial.getCamera().focalPoint;
                 if (!initialFocal || !initialFocal.every(Number.isFinite)) {
                     throw new Error("Не удалось получить начальный центр MPR-объёма.");
@@ -288,6 +326,16 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
                         return;
                     maskFrame = requestAnimationFrame(drawMask);
                 };
+                const updateMarker = () => {
+                    const marker = marker3d.current;
+                    if (!marker) return;
+                    const xy = viewport3d?.worldToCanvas(point);
+                    marker.hidden = !xy?.every(Number.isFinite);
+                    if (!marker.hidden && xy) {
+                        marker.style.left = xy[0] + "px";
+                        marker.style.top = xy[1] + "px";
+                    }
+                };
                 const synchronize = (next: Vec3) => {
                     if (cancelled)
                         return;
@@ -316,6 +364,7 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
                     }
                     setReadouts(nextReadouts);
                     setCrosshairs(nextCrosshairs);
+                    updateMarker();
                     scheduleMask();
                 };
                 const step = (plane: Plane, delta: number) => {
@@ -423,7 +472,7 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
                     number,
                     number
                 ] | null = null;
-                const update3D = (mode: VolumeRenderMode, thresholdPercent: number, opacityPercent: number, displayPalette: VolumePalette, displayQuality: VolumeRenderQuality, displayInterpolation: "linear" | "nearest") => {
+                const update3D = (mode: VolumeRenderMode, thresholdPercent: number, opacityPercent: number, displayPalette: VolumePalette, displayQuality: VolumeRenderQuality, displayInterpolation: "linear" | "nearest", contrast: VolumeContrast = "full", brightnessOffset = 0) => {
                     if (!viewport3d)
                         return;
                     // ImageVolume.imageData is not a vtkImageData scalar buffer in
@@ -431,7 +480,13 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
                     // getRange() avoids expanding/reallocating the entire 3D voxel array.
                     const range = scalarRange ??= getVolumeScalarRange(volume);
                     setIntensityRange(previous => previous ?? range);
-                    const mapping = buildVolumeTransfer(range, mode === "mip" ? 0 : thresholdPercent, mode === "mip" ? 100 : opacityPercent, displayPalette);
+                    const auto = contrast === "auto" ? getAutoWindow() : null;
+                    const window = auto ? windowLevelToRange(auto.width, auto.center) : {lower:range[0],upper:range[1]};
+                    const shift = (window.upper - window.lower) * brightnessOffset / 100;
+                    const mapping = contrast === "lung" && mode === "composite" && range[0] < -700
+                        ? buildLungVolumeTransfer(opacityPercent, displayPalette)
+                        : buildVolumeTransfer([window.lower - shift, window.upper - shift],
+                            mode === "mip" ? 0 : thresholdPercent, mode === "mip" ? 100 : opacityPercent, displayPalette);
                     const actor = viewport3d.getDefaultActor()?.actor as unknown as VolumeDisplayActor;
                     applyVolumeDisplay(actor, mapping, {
                         ...getVolumeSampling(volume.spacing, volume.dimensions, displayQuality),
@@ -439,6 +494,7 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
                         interpolationType: displayInterpolation === "nearest" ? core.Enums.InterpolationType.NEAREST : core.Enums.InterpolationType.LINEAR,
                     });
                     viewport3d.render();
+                    updateMarker();
                 };
                 const zoom3D = (factor: number) => {
                     if (!viewport3d || !Number.isFinite(factor) || factor <= 0)
@@ -446,12 +502,14 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
                     const current = viewport3d.getZoom();
                     viewport3d.setZoom(Math.max(0.25, Math.min(8, current * factor)));
                     viewport3d.render();
+                    updateMarker();
                 };
                 const reset3D = () => {
                     if (!viewport3d)
                         return;
                     viewport3d.resetCamera();
                     viewport3d.render();
+                    updateMarker();
                 };
                 const orbit3D = (horizontal: number, vertical: number) => {
                     if (!viewport3d || !Number.isFinite(horizontal) || !Number.isFinite(vertical))
@@ -466,9 +524,21 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
                     }, horizontal, vertical);
                     viewport3d.setCamera(pose);
                     viewport3d.render();
+                    updateMarker();
                 };
                 ownedRuntime = {
                     step, pick, set3DActive, orbit3D, update3D, zoom3D, reset3D,
+                    setWindow: (target, value) => {
+                        const window = value === "auto" ? chestCT ? CT_WINDOW_PRESETS.lung : getAutoWindow()
+                            : value === "source" ? null : value;
+                        if (value === "auto" && !window) throw Error("Не удалось подобрать окно.");
+                        for (const [index, plane] of PLANE_NAMES.entries()) {
+                            if (target !== "all" && target !== plane) continue;
+                            const range = window ? windowLevelToRange(window.width, window.center) : sourceWindows[index];
+                            if (range) views[plane].setProperties({voiRange:range},volumeId);
+                            views[plane].render();
+                        }
+                    },
                     preparePackage: signal => {
                         const manager = volume.voxelManager;
                         if (cancelled || !manager || manager.numberOfComponents !== 1)
@@ -537,6 +607,16 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
                         synchronize([...world] as Vec3);
                     },
                     setInterpolation: setRenderingInterpolation,
+                    zoomPlane: (plane, factor) => {
+                        if (cancelled) return;
+                        try {
+                            const view = views[plane];
+                            view.setZoom(Math.max(0.5, Math.min(8, view.getZoom() * factor)));
+                            synchronize(point);
+                        } catch (cause) {
+                            setError(cause instanceof Error ? cause.message : String(cause));
+                        }
+                    },
                     reset: () => {
                         for (const p of PLANE_NAMES)
                             views[p].resetCamera();
@@ -556,6 +636,7 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
                         engine.resize(false, false);
                         synchronize(point);
                         viewport3d?.render();
+                        updateMarker();
                     }
                     catch { /* resize during teardown */ }
                 });
@@ -617,19 +698,39 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
         if (!show3D || !threeDReady)
             return;
         try {
-            runtime.current?.update3D(renderMode, threshold, opacity, palette, renderQuality, volumeInterpolation);
+            runtime.current?.update3D(renderMode, threshold, opacity, palette, renderQuality, volumeInterpolation, volumeContrast, brightness);
             setThreeDError("");
         }
         catch (cause: unknown) {
             setThreeDError(cause instanceof Error ? cause.message : String(cause));
         }
-    }, [show3D, threeDReady, renderMode, threshold, opacity, palette, renderQuality, volumeInterpolation]);
+    }, [show3D, threeDReady, renderMode, threshold, opacity, palette, renderQuality, volumeInterpolation, volumeContrast, brightness]);
     useEffect(() => {
         if (!show3D) {
             setExpanded3D(false);
             drag3d.current = null;
+            if (document.fullscreenElement === panel3D.current) void document.exitFullscreen().catch(() => {});
         }
     }, [show3D]);
+    useEffect(() => {
+        const panel = panel3D.current;
+        let wasFullscreen = false;
+        const sync = () => {
+            const isFullscreen = document.fullscreenElement === panel;
+            if (wasFullscreen && !isFullscreen) setExpanded3D(false);
+            wasFullscreen = isFullscreen;
+        };
+        document.addEventListener("fullscreenchange", sync);
+        return () => document.removeEventListener("fullscreenchange", sync);
+    }, []);
+    function expand3D() {
+        setExpanded3D(true);
+        void panel3D.current?.requestFullscreen?.().catch(() => {});
+    }
+    function collapse3D() {
+        setExpanded3D(false);
+        if (document.fullscreenElement === panel3D.current) void document.exitFullscreen().catch(() => {});
+    }
     useEffect(() => {
         if (!expanded3D)
             return;
@@ -657,6 +758,11 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
         if (!ready)
             return;
         event.preventDefault();
+        if (!event.deltaY) return;
+        if (event.shiftKey) {
+            runtime.current?.zoomPlane(plane, event.deltaY < 0 ? 1.15 : 1 / 1.15);
+            return;
+        }
         runtime.current?.step(plane, event.deltaY > 0 ? 1 : -1);
     };
     const onClick = (event: MouseEvent<HTMLDivElement>, plane: Plane) => {
@@ -675,10 +781,37 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
             runtime.current?.step(plane, -1);
         }
     };
+    function applyPlaneWindow(value: WindowLevel | "auto" | "source") {
+        try {
+            runtime.current?.setWindow(windowTarget, value);
+            setError("");
+        } catch (cause) {
+            setError(cause instanceof Error ? cause.message : String(cause));
+        }
+    }
     return <section className="ora-mpr" aria-label={__ui("\u042D\u043A\u0441\u043F\u0435\u0440\u0438\u043C\u0435\u043D\u0442\u0430\u043B\u044C\u043D\u0430\u044F \u043C\u0443\u043B\u044C\u0442\u0438\u043F\u043B\u0430\u043D\u0430\u0440\u043D\u0430\u044F \u0440\u0435\u043A\u043E\u043D\u0441\u0442\u0440\u0443\u043A\u0446\u0438\u044F")}>
-    <div className="ora-mpr-status" role="status"><LocalizedUi value={status}/> <button type="button" disabled={!ready} onClick={() => runtime.current?.reset()}><LocalizedUi value={"\u0426\u0435\u043D\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C"}/></button></div>
+    <div className="ora-mpr-status" role="status">
+      <LocalizedUi value={status}/>
+      <button type="button" disabled={!ready} onClick={() => runtime.current?.reset()}>{__ui("Вписать и центрировать")}</button>
+    </div>
     <LocalizedUi value={error && <div role="alert" className="cs-error"><LocalizedUi value={"\u041E\u0448\u0438\u0431\u043A\u0430 MPR:"}/><LocalizedUi value={error}/><LocalizedUi value={". \u0412\u0435\u0440\u043D\u0438\u0442\u0435\u0441\u044C \u0432 2D-\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440, \u0435\u0441\u043B\u0438 \u043E\u0448\u0438\u0431\u043A\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442\u0441\u044F."}/></div>}/>
-    <div className="ora-mpr-quality">
+    <div className="ora-mpr-3d-toolbar mpr-window-tools">
+      <label>{__ui("Яркость и контраст")} <select value={windowTarget} onChange={event => setWindowTarget(event.target.value as WindowTarget)}>
+        <option value="all">{__ui("Все плоскости")}</option>
+        {PLANE_NAMES.map(plane => <option key={plane} value={plane}>{captions[plane]}</option>)}
+      </select></label>
+      <button type="button" disabled={!ready} onClick={() => applyPlaneWindow("auto")}>{__ui("Автоконтраст")}</button>
+      {chestCT && <button type="button" disabled={!ready} onClick={() => applyPlaneWindow(CT_WINDOW_PRESETS.lung)}>{__ui("Лёгочное окно")}</button>}
+      {sourceSeries.modality === "CT" && <button type="button" disabled={!ready} onClick={() => applyPlaneWindow(CT_WINDOW_PRESETS.soft)}>{__ui("Мягкие ткани")}</button>}
+      <button type="button" disabled={!ready} onClick={() => applyPlaneWindow("source")}>{__ui("Исходное окно")}</button>
+      <details><summary>{__ui("Настроить вручную")}</summary>
+        <label>{__ui("Контраст (WW)")} <input type="number" min="1" value={ww} onChange={event => setWw(event.target.value)}/></label>
+        <label>{__ui("Яркость (WC)")} <input type="number" value={wc} onChange={event => setWc(event.target.value)}/></label>
+        <button type="button" disabled={!ready || !ww || !wc} onClick={() => applyPlaneWindow({width:Number(ww),center:Number(wc)})}>{__ui("Применить")}</button>
+      </details>
+    </div>
+    <details className="ora-mpr-quality">
+      <summary><LocalizedUi value={"Параметры объёмного просмотра"}/></summary>
       <div className="ora-mpr-quality-top">
         <strong><LocalizedUi value={"\u0413\u0435\u043E\u043C\u0435\u0442\u0440\u0438\u044F \u0438\u0441\u0445\u043E\u0434\u043D\u043E\u0439 \u0441\u0435\u0440\u0438\u0438"}/></strong>
         <LocalizedUi value={quality.pixelSpacingMm && quality.sliceSpacingMm !== null ?
@@ -715,7 +848,10 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
         }}><LocalizedUi value={"\u0411\u0435\u0437 \u0441\u0433\u043B\u0430\u0436\u0438\u0432\u0430\u043D\u0438\u044F"}/></button>
       </div>
       <small><LocalizedUi value={interpolation === "linear" ? "Линейная интерполяция сглаживает границы между вокселями." : "Ближайший сосед показывает ступенчатость дискретных данных, но не добавляет деталей."}/></small>
-    </div>
+    </details>
+    <details ref={maskTools}>
+    <summary><LocalizedUi value={"Разметка и сегментация"}/></summary>
+    <p>{__ui("Откройте маску этой серии, затем выберите структуру и прозрачность подсветки.")}</p>
     <SegmentationControls ready={ready} onEvidenceChange={onEvidenceChange} onLaa950Change={onLaa950Change} onQuantifyLaa950={(evidence, confirmed, signal) => {
             if (!runtime.current)
                 throw new Error("Нужен активный локальный MPR.");
@@ -744,29 +880,37 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
                 throw new Error("Выбранная серия уже закрыта.");
             runtime.current.focusPoint(point);
         }}/>
+    </details>
     <div className="ora-mpr-3d-toolbar">
       <button type="button" className={show3D ? "active" : ""} disabled={!ready} aria-pressed={show3D} onClick={() => onShow3DChange(!show3D)}><LocalizedUi value={show3D ? "Скрыть 3D" : "Показать 3D"}/></button>
       <span><LocalizedUi value={"3D: \u043E\u0431\u044A\u0451\u043C\u043D\u044B\u0439 \u0440\u0435\u043D\u0434\u0435\u0440\u0438\u043D\u0433 \u0438\u043B\u0438 MIP \u2014 \u0431\u0435\u0437 \u0441\u0435\u0433\u043C\u0435\u043D\u0442\u0430\u0446\u0438\u0438. \u0418\u0441\u0445\u043E\u0434\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u043D\u0435 \u043C\u0435\u043D\u044F\u044E\u0442\u0441\u044F."}/></span>
     </div>
     <LocalizedUi value={show3D && quality.interpolationRisk === "high" && <p className="ora-mpr-3d-warning" role="note"><LocalizedUi value={"\u0412\u043D\u0438\u043C\u0430\u043D\u0438\u0435: \u0448\u0430\u0433 \u043C\u0435\u0436\u0434\u0443 \u0441\u0440\u0435\u0437\u0430\u043C\u0438"}/><LocalizedUi value={quality.sliceSpacingMm?.toFixed(2)}/><LocalizedUi value={"\u043C\u043C. \u041E\u0431\u044A\u0451\u043C \u0430\u043D\u0438\u0437\u043E\u0442\u0440\u043E\u043F\u043D\u044B\u0439: 3D-\u043F\u0440\u043E\u0435\u043A\u0446\u0438\u044F \u0443\u0441\u043B\u043E\u0432\u043D\u0430\u044F, \u043C\u0435\u043B\u043A\u0438\u0435 \u0441\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u044B \u0438 \u0433\u0440\u0430\u043D\u0438\u0446\u044B \u043C\u043E\u0433\u0443\u0442 \u0438\u0441\u043A\u0430\u0436\u0430\u0442\u044C\u0441\u044F."}/></p>}/>
-      <div className={`ora-mpr-3d-panel ${show3D ? "visible" : ""} ${expanded3D ? "expanded" : ""}`} aria-hidden={!show3D}>
-        <div className="ora-mpr-3d-title"><strong>3D · <LocalizedUi value={renderMode === "composite" ? "Объём" : "MIP"}/></strong><span><LocalizedUi value={threeDBusy ? "Загрузка 3D…" : threeDReady ? "Мышь — поворот · колесо — масштаб" : "Экспериментально"}/></span>
-          <button type="button" disabled={!threeDReady} aria-pressed={expanded3D} onClick={() => setExpanded3D(!expanded3D)}><LocalizedUi value={expanded3D ? "Свернуть · Esc" : "Развернуть 3D"}/></button>
+      <div ref={panel3D} className={`ora-mpr-3d-panel ${show3D ? "visible" : ""} ${expanded3D ? "expanded" : ""}`} aria-hidden={!show3D}>
+        <div className="ora-mpr-3d-title"><strong>3D · <LocalizedUi value={renderMode === "composite" ? "Объём" : "MIP"}/></strong><span><LocalizedUi value={threeDBusy ? "Загрузка 3D…" : threeDReady ? "Мышь — поворот · точка 3D связана с перекрестием" : "Экспериментально"}/></span>
+          <button type="button" aria-pressed={expanded3D} onClick={expanded3D ? collapse3D : expand3D}><LocalizedUi value={expanded3D ? "Свернуть · Esc" : "Развернуть 3D"}/></button>
+        </div>
+        <div className="ora-mpr-3d-actions ora-mpr-palette" role="group" aria-label={__ui("Цвет 3D")}>
+          <button type="button" disabled={!threeDReady} aria-pressed={palette === "neutral"} onClick={() => setPalette("neutral")}>{__ui("Чёрно-белый 3D")}</button>
+          <button type="button" disabled={!threeDReady} aria-pressed={palette === "spectrum"} onClick={() => setPalette("spectrum")}>{__ui("Цветной 3D")}</button>
+          {palette === "spectrum" && <span>{__ui("Цвет соответствует яркости сигнала.")}</span>}
+        </div>
+        <div className="ora-mpr-3d-actions ora-mpr-palette" role="group" aria-label={__ui("Контраст 3D")}>
+          <button type="button" disabled={!threeDReady} aria-pressed={volumeContrast === "auto"} onClick={() => {setVolumeContrast("auto"); setBrightness(0);}}>{__ui("Автоконтраст 3D")}</button>
+          {chestCT && <button type="button" disabled={!threeDReady} aria-pressed={volumeContrast === "lung"} onClick={() => {setRenderMode("composite"); setVolumeContrast("lung");}}>{__ui("Лёгкие 3D")}</button>}
+          <button type="button" disabled={!threeDReady} onClick={() => {setVolumeContrast("full"); setBrightness(0);}}>{__ui("Исходный контраст 3D")}</button>
+          <label>{__ui("Яркость 3D")} <input type="range" min="-25" max="25" value={brightness} disabled={!threeDReady || volumeContrast === "lung"} onChange={event => setBrightness(Number(event.target.value))}/></label>
         </div>
         <div className="ora-mpr-render-controls">
           <div className="ora-mpr-render-modes" role="group" aria-label={__ui("\u0421\u043F\u043E\u0441\u043E\u0431 \u043E\u0442\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u044F 3D")}>
             <button type="button" className={renderMode === "composite" ? "active" : ""} aria-pressed={renderMode === "composite"} disabled={!threeDReady} onClick={() => setRenderMode("composite")}><LocalizedUi value={"\u041E\u0431\u044A\u0451\u043C \u00B7 \u043F\u0440\u043E\u0437\u0440\u0430\u0447\u043D\u043E\u0441\u0442\u044C"}/></button>
-            <button type="button" className={renderMode === "mip" ? "active" : ""} aria-pressed={renderMode === "mip"} disabled={!threeDReady} onClick={() => setRenderMode("mip")}><LocalizedUi value={"MIP \u00B7 \u043C\u0430\u043A\u0441\u0438\u043C\u0443\u043C"}/></button>
+            <button type="button" className={renderMode === "mip" ? "active" : ""} aria-pressed={renderMode === "mip"} disabled={!threeDReady} onClick={() => { if (volumeContrast === "lung") setVolumeContrast("auto"); setRenderMode("mip"); }}><LocalizedUi value={"MIP \u00B7 \u043C\u0430\u043A\u0441\u0438\u043C\u0443\u043C"}/></button>
           </div>
           <label><LocalizedUi value={"\u041F\u043E\u0440\u043E\u0433 \u0438\u043D\u0442\u0435\u043D\u0441\u0438\u0432\u043D\u043E\u0441\u0442\u0438"}/><b><LocalizedUi value={threshold}/>%</b>
-            <input type="range" min="0" max="85" step="1" value={threshold} disabled={!threeDReady || renderMode === "mip"} onChange={event => setThreshold(Number(event.target.value))}/>
+            <input type="range" min="0" max="85" step="1" value={threshold} disabled={!threeDReady || renderMode === "mip" || volumeContrast === "lung"} onChange={event => setThreshold(Number(event.target.value))}/>
           </label>
           <label><LocalizedUi value={"\u041D\u0435\u043F\u0440\u043E\u0437\u0440\u0430\u0447\u043D\u043E\u0441\u0442\u044C"}/><b><LocalizedUi value={opacity}/>%</b>
             <input type="range" min="5" max="100" step="1" value={opacity} disabled={!threeDReady || renderMode === "mip"} onChange={event => setOpacity(Number(event.target.value))}/>
-          </label>
-          <label><LocalizedUi value={"\u0426\u0432\u0435\u0442\u043E\u0432\u0430\u044F \u0448\u043A\u0430\u043B\u0430"}/><select value={palette} disabled={!threeDReady} onChange={event => setPalette(event.target.value as VolumePalette)}>
-              <option value="neutral"><LocalizedUi value={"\u041D\u0435\u0439\u0442\u0440\u0430\u043B\u044C\u043D\u0430\u044F \u00B7 \u0441\u0435\u0440\u044B\u0439"}/></option><option value="cool"><LocalizedUi value={"\u0425\u043E\u043B\u043E\u0434\u043D\u0430\u044F \u00B7 \u0433\u043E\u043B\u0443\u0431\u043E\u0439"}/></option>
-            </select>
           </label>
           <label><LocalizedUi value={"\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E \u0440\u0435\u043D\u0434\u0435\u0440\u0438\u043D\u0433\u0430"}/><select value={renderQuality} disabled={!threeDReady} onChange={event => setRenderQuality(event.target.value as VolumeRenderQuality)}>
               <option value="economy"><LocalizedUi value={"\u042D\u043A\u043E\u043D\u043E\u043C\u043D\u043E\u0435"}/></option><option value="balanced"><LocalizedUi value={"\u0421\u0431\u0430\u043B\u0430\u043D\u0441\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u043E\u0435"}/></option><option value="fine"><LocalizedUi value={"\u0414\u0435\u0442\u0430\u043B\u044C\u043D\u043E\u0435 \u00B7 \u0432\u044B\u0448\u0435 \u043D\u0430\u0433\u0440\u0443\u0437\u043A\u0430"}/></option>
@@ -780,22 +924,29 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
           <p><LocalizedUi value={"\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E \u043C\u0435\u043D\u044F\u0435\u0442 \u0448\u0430\u0433 \u0440\u0430\u0441\u0447\u0451\u0442\u0430 \u043B\u0443\u0447\u0435\u0439, \u0438\u043D\u0442\u0435\u0440\u043F\u043E\u043B\u044F\u0446\u0438\u044F \u2014 \u043E\u0442\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u0435 \u0433\u0440\u0430\u043D\u0438\u0446 \u0432\u043E\u043A\u0441\u0435\u043B\u0435\u0439. \u042D\u0442\u0438 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043D\u0435 \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u044E\u0442 \u043E\u0442\u0441\u0443\u0442\u0441\u0442\u0432\u0443\u044E\u0449\u0438\u0435 \u0441\u0440\u0435\u0437\u044B."}/></p>
           <p><LocalizedUi value={renderMode === "mip" ? "MIP показывает максимальные интенсивности вдоль луча; настройки прозрачности не применяются." : "Интерактивная прозрачность и цветовая шкала. Параметры только отображения, не сегментация тканей."}/></p>
         </div>
+        <div className="ora-mpr-3d-surface">
         <div ref={volume3d} className="ora-mpr-3d-canvas" onPointerDown={(event: PointerEvent<HTMLDivElement>) => {
             if (!threeDReady || event.button !== 0)
                 return;
             event.preventDefault();
+            moved3D.current = 0;
             drag3d.current = { x: event.clientX, y: event.clientY };
             event.currentTarget.setPointerCapture(event.pointerId);
         }} onPointerMove={(event: PointerEvent<HTMLDivElement>) => {
             if (!drag3d.current || !threeDReady)
                 return;
+            moved3D.current += Math.hypot(event.clientX - drag3d.current.x, event.clientY - drag3d.current.y);
             runtime.current?.orbit3D((event.clientX - drag3d.current.x) * 0.4, (event.clientY - drag3d.current.y) * 0.4);
             drag3d.current = { x: event.clientX, y: event.clientY };
         }} onPointerUp={(event: PointerEvent<HTMLDivElement>) => {
+            const expand = threeDReady && !expanded3D && drag3d.current && moved3D.current < 5;
             drag3d.current = null;
             if (event.currentTarget.hasPointerCapture(event.pointerId))
                 event.currentTarget.releasePointerCapture(event.pointerId);
+            if (expand) expand3D();
         }} onPointerCancel={() => { drag3d.current = null; }} onLostPointerCapture={() => { drag3d.current = null; }}/>
+          <span ref={marker3d} hidden className="ora-mpr-3d-point" aria-hidden="true"/>
+        </div>
         <LocalizedUi value={threeDError && <div className="cs-error" role="alert"><LocalizedUi value={"3D \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E:"}/><LocalizedUi value={threeDError}/><LocalizedUi value={". MPR \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u0435\u0442 \u0440\u0430\u0431\u043E\u0442\u0430\u0442\u044C."}/></div>}/>
         <div className="ora-mpr-3d-actions">
           <button type="button" disabled={!threeDReady} onClick={() => runtime.current?.orbit3D(-15, 0)}><LocalizedUi value={"\u21B6 \u041F\u043E\u0432\u0435\u0440\u043D\u0443\u0442\u044C"}/></button>
@@ -812,14 +963,19 @@ export default function CornerstoneMPR({ files, sourceSeries, fullCt, quality, s
             const position = crosshairs[plane];
             const info = readouts[plane];
             return <div className={`ora-mpr-plane ora-mpr-${plane} ${featuredPlane === plane ? "ora-mpr-featured" : ""}`} key={plane}>
-          <div className="ora-mpr-surface" tabIndex={ready ? 0 : -1} aria-label={`${captions[plane]} плоскость: колесо мыши — листать срезы, клик — выбрать точку`} onWheel={event => onWheel(event, plane)} onClick={event => onClick(event, plane)} onKeyDown={event => onKeyDown(event, plane)}>
+          <div className="ora-mpr-surface" tabIndex={ready ? 0 : -1} aria-label={`${captions[plane]} плоскость: колесо — срезы, Shift + колесо — масштаб, клик — выбрать точку`} onWheel={event => onWheel(event, plane)} onClick={event => onClick(event, plane)} onKeyDown={event => onKeyDown(event, plane)}>
             <div className="ora-mpr-canvas" ref={ref}/>
             <canvas className="ora-mpr-mask-overlay" aria-hidden="true" ref={canvas => { maskCanvases.current[plane] = canvas; }}/>
             <span className="ora-mpr-plane-label"><LocalizedUi value={plane.toUpperCase()}/> · <LocalizedUi value={captions[plane]}/></span>
             <LocalizedUi value={ready && position && <div className="ora-mpr-crosshair" aria-hidden="true" style={{ left: position.x, top: position.y }}/>}/>
           </div>
-          <LocalizedUi value={featuredPlane === plane && <div className="ora-mpr-native-label"><LocalizedUi value={quality.nativePlane ? "Плоскость исходной серии · приоритетный просмотр" : "Ориентация исходной серии неизвестна / косая"}/></div>}/>
+          <LocalizedUi value={featuredPlane === plane && <div className="ora-mpr-native-label"><LocalizedUi value={quality.nativePlane ? "Плоскость просмотра ближе всего к исходной серии" : "Ориентация исходной серии неизвестна / косая"}/></div>}/>
           <div className="ora-mpr-controls">
+            <div className="ora-mpr-plane-zoom" role="group" aria-label={`${__ui("Масштаб")}: ${captions[plane]}`}>
+              <b>{__ui("Масштаб")}</b>
+              <button type="button" disabled={!ready} aria-label={`${__ui("Уменьшить")}: ${captions[plane]}`} onClick={() => runtime.current?.zoomPlane(plane, 1 / 1.25)}>−</button>
+              <button type="button" disabled={!ready} aria-label={`${__ui("Увеличить")}: ${captions[plane]}`} onClick={() => runtime.current?.zoomPlane(plane, 1.25)}>+</button>
+            </div>
             <button type="button" aria-label={`Предыдущий срез: ${captions[plane]}`} disabled={!ready || info.index === 0} onClick={() => runtime.current?.step(plane, -1)}>−</button>
             <label htmlFor={`ora-mpr-slider-${plane}`}><LocalizedUi value={"\u0421\u0440\u0435\u0437"}/><LocalizedUi value={info.index + 1}/> / <LocalizedUi value={info.total}/></label>
             <input type="range" id={`ora-mpr-slider-${plane}`} min="0" max={Math.max(0, info.total - 1)} value={info.index} disabled={!ready || info.total < 2} onChange={event => runtime.current?.step(plane, Number(event.target.value) - info.index)}/>

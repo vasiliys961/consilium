@@ -623,7 +623,9 @@ export default function ProtocolPage() {
           const effectiveResolvedModel = data.resolvedModel || finalModel
           setResolvedModel(effectiveResolvedModel)
           const serverUsage = data.usage
-          if (serverUsage && (serverUsage.prompt_tokens || serverUsage.completion_tokens || serverUsage.total_cost)) {
+          if(data.billing) {
+            setCurrentCost(Number(data.billing.debitedUnits||0));
+          } else if (serverUsage && (serverUsage.prompt_tokens || serverUsage.completion_tokens || serverUsage.total_cost)) {
             const usageCost = Number(serverUsage.total_cost || 0)
             setCurrentCost(usageCost > 0 ? usageCost : calculateCost(
               Number(serverUsage.prompt_tokens || 0),
@@ -1838,9 +1840,9 @@ export default function ProtocolPage() {
               </p>
               <label className="mb-3 flex items-start gap-2 text-xs leading-relaxed text-[#5C4636]">
                 <input type="checkbox" checked={ambientAudioConsent} onChange={e=>setAmbientAudioConsent(e.target.checked)}/>
-                Подтверждаю необходимое согласие пациента на запись и передачу исходного аудио внешнему сервису распознавания. Даже без ФИО голос может раскрывать личность; перед передачей требуется проверка приватности. Запись включается только по кнопке.
+                Подтверждаю необходимое согласие пациента на запись и передачу исходного аудио внешнему сервису распознавания. Даже без ФИО голос может раскрывать личность. Это одно согласие для этой беседы или первого выбранного файла. Запись включается только по кнопке.
               </label>
-              {ambientAudioConsent ? <AudioUpload
+              {ambientAudioConsent ? <AudioUpload audioConsentGranted={ambientAudioConsent}
                 variant="cabinet"
                 maxSize={gateway==='openrouter'?24:500}
                 provider={gateway}

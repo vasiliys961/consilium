@@ -1,7 +1,7 @@
 import {radiologyReportLanguage} from '../../../../lib/report-language';
 import {NextRequest,NextResponse} from "next/server";
 import {createHash,timingSafeEqual} from "node:crypto";
-import {callAiGateway} from "../../../../lib/ai-gateway";
+import {AiProviderHttpError,callAiGateway} from "../../../../lib/ai-gateway";
 import {HttpBodyTooLarge} from "../../../../lib/limited-body";
 import {reviewSanitizedSamples,normalizeReviewedCloudPilot,type SanitizedModelReview} from "../../../../lib/sanitized-cloud-review";
 import {createSyntheticTrialLimiter} from "../../../../lib/synthetic-live-research";
@@ -145,8 +145,26 @@ export async function POST(req:NextRequest){
       spatialProvided?v.frameRelativeClnEvidence:null,radiologyReportLanguage(req.cookies.get("concilium-ui-language")?.value),{forceOpus,allowSecondOpinion:!singleReader,primary:checkpoint,onPrimary:savePrimary});
     savePrimary(result);
     return NextResponse.json(result,{headers:HEADERS});
-  }catch{
-    // Never expose model replies, base64 images, user headers, tokens or PHI.
-    return reply(502,"Image privacy contract, source review or remote model result failed");
+  }catch(error){
+    // Expose fixed diagnostic categories only, never exception text or model replies.
+    if(!singleReader)return reply(502,"Image privacy contract, source review or remote model result failed");
+    const checks:Record<string,string>={
+      "Expected one completion":"invalid_completion",
+      "Model response incomplete or refused":"invalid_completion",
+      "Expected JSON text":"invalid_json",
+      "Model JSON exceeds limit":"invalid_json",
+      "Invalid vision JSON":"invalid_json",
+      "Vision result contract mismatch":"frame_contract",
+      "Invalid observation":"frame_contract",
+      "Unanchored observation":"frame_contract",
+      "incomplete_sampled_frame_review":"frame_contract",
+      "Invalid Argon primary synthesis":"report_contract",
+    };
+    const code=error instanceof AiProviderHttpError?"provider_http":error instanceof SyntaxError?"invalid_json":
+      error instanceof Error&&["AbortError","TimeoutError"].includes(error.name)?"timeout":
+      error instanceof Error&&Object.hasOwn(checks,error.message)?checks[error.message]:"unknown";
+    const upstreamStatus=error instanceof AiProviderHttpError?error.status:undefined;
+    console.warn("DICOM_SINGLE_REVIEW_FAILED",JSON.stringify({code,upstreamStatus}));
+    return NextResponse.json({error:code,upstreamStatus},{status:502,headers:HEADERS});
   }finally{release();}
 }

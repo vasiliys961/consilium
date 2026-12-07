@@ -1,3 +1,5 @@
+import {plannedLibraryQuery,type LibrarySearchPlan} from './library-search-intent.ts';
+import {libraryTopicMatches} from './library-query.ts';
 import type {ConductInput} from './conductor.ts';
 import {complete} from './gateway.ts';
 import {MODELS} from './cost.ts';
@@ -14,9 +16,11 @@ export function readLibraryAnswer(raw:string,count:number){
   return {text:data.answer.trim(),used,status:data.status as 'answered'|'insufficient'};
  }catch{return null;}
 }
-export async function answerLibrary(input:ConductInput,env:Record<string,string|undefined>,fetchImpl:typeof fetch=fetch){
+export async function answerLibrary(input:ConductInput,env:Record<string,string|undefined>,fetchImpl:typeof fetch=fetch,searchPlan?:LibrarySearchPlan){
  const excerpts=(input.referenceFiles??[]).filter(file=>file.librarySource&&(file.text?.trim()||file.image)).slice(0,12);
  if(!excerpts.length)throw Error('no_excerpts');
+ const plan=plannedLibraryQuery(input.text??'',searchPlan);
+ if(plan.groups.length&&!excerpts.some(file=>file.image||libraryTopicMatches(file.text??'',plan)))throw Error('unrelated_excerpts');
  const result=await complete(env,{model:MODELS.sol,maxTokens:3000,timeoutMs:60000,retryInvalidResponse:false,
  jsonSchema:{name:'library_answer',schema:{type:'object',additionalProperties:false,required:['answer','status','usedSources'],properties:{answer:{type:'string'},status:{type:'string',enum:['answered','insufficient']},usedSources:{type:'array',items:{type:'integer'}}}}},
  validate:raw=>readLibraryAnswer(raw,excerpts.length)!==null,

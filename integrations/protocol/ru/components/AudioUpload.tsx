@@ -11,6 +11,7 @@ type TranscriptionData={transcript:string;duration:number;cost:number;costKnown:
 
 
 interface AudioUploadProps {
+  audioConsentGranted?: boolean
   onTranscribe: (transcript: string, data?: { duration: number; cost: number }) => void
   accept?: string
   maxSize?: number // в MB
@@ -18,7 +19,13 @@ interface AudioUploadProps {
   variant?: 'default' | 'cabinet'
 }
 
-export default function AudioUpload({ onTranscribe, accept = 'audio/*', maxSize = 2000, provider = 'polza', variant = 'default' }: AudioUploadProps) {
+export default function AudioUpload({ audioConsentGranted=false, onTranscribe, accept = 'audio/*', maxSize = 2000, provider = 'polza', variant = 'default' }: AudioUploadProps) {
+  const consentTicketRef=useRef('');
+  useEffect(()=>{
+    const ticket=crypto.randomUUID();consentTicketRef.current=ticket;
+    if(audioConsentGranted)window.dispatchEvent(new CustomEvent('concilium.audio-consent-granted',{detail:{ticket}}));
+    return()=>{consentTicketRef.current='';window.dispatchEvent(new CustomEvent('concilium.audio-consent-revoked',{detail:{ticket}}));};
+  },[audioConsentGranted]);
   const [dragActive, setDragActive] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [transcribing, setTranscribing] = useState(false)
@@ -89,6 +96,7 @@ export default function AudioUpload({ onTranscribe, accept = 'audio/*', maxSize 
       throw Error('Пожалуйста, выберите аудиофайл.')
     const formData = new FormData()
     formData.append('file', file)
+    if(consentTicketRef.current)formData.append('conciliumAudioConsent',consentTicketRef.current)
     formData.append('provider', provider)
     if(audioSession)formData.append('conciliumAudioSession',audioSession)
     const response = await fetch('/api/transcribe', { method: 'POST', body: formData })

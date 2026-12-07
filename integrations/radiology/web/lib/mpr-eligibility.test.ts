@@ -25,13 +25,13 @@ test('accepts small properly formed series', () => {
 test('rejects huge voxel volumes regardless of compressed size', () => {
   const r = checkMprEligibility(series(150,1024,1024), Array(150).fill(100_000));
   assert.equal(r.eligible,false);
-  assert.match(r.reason,/48 МиБ/);
+  assert.match(r.reason,/192 МиБ/);
 });
 test('rejects excess slice count before loading', () => {
   assert.equal(checkMprEligibility(series(MAX_MPR_FILES+1), Array(MAX_MPR_FILES+1).fill(1000)).eligible,false);
 });
 test('rejects input byte total even if voxel count is small', () => {
-  assert.match(checkMprEligibility(series(12,128,128),Array(12).fill(25*1048576)).reason,/256 МиБ/);
+  assert.match(checkMprEligibility(series(24,128,128),Array(24).fill(25*1048576)).reason,/512 МиБ/);
 });
 test('rejects non-matching, corrupted, or missing input lengths', () => {
   assert.equal(checkMprEligibility(series(12), Array(11).fill(2000)).eligible, false);
@@ -53,17 +53,17 @@ test('32 native 512px CT slices preserve existing research MPR admission',()=>{
   assert.equal(plan.estimatedDecodedMiB,32);
   assert.equal(plan.estimatedWorkingMiB,160);
 });
-test('preflight rejects buffer amplification despite passing the old 48 MiB raw ceiling',()=>{
-  const before=series(72);
-  const result=checkMprEligibility(before,Array(72).fill(1000));
-  assert.ok(512*512*72*2<48*1024*1024);
+test('preflight rejects buffer amplification despite passing the raw ceiling',()=>{
+  const before=series(350);
+  const result=checkMprEligibility(before,Array(350).fill(1000));
+  assert.ok(512*512*350*2<192*1024*1024);
   assert.equal(result.eligible,false);
   assert.match(result.reason,/бюджет/);
 });
 test('runtime guard rejects unexpectedly expanded image decoding before volume creation',()=>{
   const voxels=512*512*32;
   assert.equal(assessMprDecodedMemory(16*1048576,voxels).eligible,true);
-  const expanded=assessMprDecodedMemory(96*1048576,voxels);
+  const expanded=assessMprDecodedMemory(384*1048576,voxels);
   assert.equal(expanded.eligible,false);
   assert.match(expanded.reason,/бюджет/);
   assert.equal(assessMprDecodedMemory(Number.NaN,voxels).eligible,false);
@@ -74,4 +74,10 @@ test('preflight still refuses malformed dimensions before any allocation',()=>{
   const invalid=series(32);
   invalid.members[0].metadata.columns=NaN;
   assert.equal(checkMprEligibility(invalid,Array(32).fill(1000)).eligible,false);
+});
+
+test('MPR admission uses decoded memory as well as slice count', () => {
+  assert.equal(checkMprEligibility(series(300), Array(300).fill(524288)).eligible, true);
+  assert.equal(checkMprEligibility(series(971, 256, 256), Array(971).fill(131072)).eligible, true);
+  assert.equal(checkMprEligibility(series(971), Array(971).fill(524288)).eligible, false);
 });

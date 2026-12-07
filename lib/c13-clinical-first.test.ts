@@ -75,7 +75,7 @@ test('C13: simulated cheap LLM that advertises capabilities is clinically correc
  assert.equal(requests,1);
  assert.equal(response.usedModel,true);
  assert.deepEqual(response.plan.steps.map(x=>x.tool),['clinical']);
- assert.match(response.message,/Suggested next step:|For cough and breathlessness/);
+ assert.match(response.message,/Предлагаемый следующий шаг:|При кашле и одышке/);
  assert.match(response.message,/Клинический разбор|Клинический разбор/);
  assert.match(response.question??'',/SpO₂/);
 });

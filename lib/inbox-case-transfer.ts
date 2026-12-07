@@ -1,4 +1,4 @@
-import {readCases,persistCase,type ClinicalCase} from './casebook.ts';
+import {readCases,persistCase,openNewCase,type ClinicalCase} from './casebook.ts';
 import type {prepareFile} from './case-intake.ts';
 import type {InboxFile} from './file-inbox.ts';
 
@@ -15,4 +15,11 @@ export async function attachInboxFileToCase(caseId:string,file:InboxFile,deps:De
  if(latest.files.some(item=>item.sha256===prepared.sha256))return latest;
  const next={...latest,files:[...latest.files,prepared],updated:new Date().toISOString()};
  await deps.persistCase(next);return next;
+}
+
+export async function createCaseFromInboxFile(file:InboxFile):Promise<ClinicalCase>{
+ if(file.deletedAt)throw Error('Сначала восстановите файл из корзины.');
+ const {prepareFile}=await import('./case-intake.ts');
+ const prepared=await prepareFile(new File([file.blob],file.name,{type:file.type}));
+ return openNewCase(await readCases(),[prepared]);
 }

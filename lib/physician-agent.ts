@@ -10,7 +10,7 @@ import {suggestClinicalDestination} from './copilot-clinical-routing.ts';
 /** C13: server-side LLM conversation; approved text only, no case documents or tools. */
 export const AGENT_MODEL=COPILOT_PRIMARY;
 export const AGENT_TEXT_LIMIT=16000;
-const ALLOWED_TOOLS:readonly PhysicianTool[]=['clinical','specialist','radiology','ecg','ultrasound','genetics','medications','guidelines','protocol','ambient','documents','calculators','references'];
+const ALLOWED_TOOLS:readonly PhysicianTool[]=['clinical','specialist','radiology','ecg','ultrasound','genetics','medications','guidelines','protocol','ambient','documents','calculators','references','hub'];
 const EMPTY_MESSAGE='Опишите задачу врача и уточните, какой инструмент необходимо открыть.';
 
 type AgentJson={reply:string;question:string|null;tools:PhysicianTool[];translatedReply?:string|null;translatedQuestion?:string|null};
@@ -174,7 +174,7 @@ export async function converseWithPhysician(
  const plan:PhysicianTaskPlan={intent:clinicallyPrioritized.tools.length?'route':'welcome',message:clinicallyPrioritized.reply,steps:physicianToolSteps(clinicallyPrioritized.tools)};
  const costKnown=result.inputTokens>0||result.outputTokens>0;
  // If the provider omits the requested translation, display a verified local
- // two-line route instead of mixing English, Russian and the selected UI language.
+ // local route in the selected UI language.
  const specialty=suggestClinicalDestination(extractLatest(text));
  const route=copilotBilingualLines(locale,plan,{
   specialty:plan.steps[0]?.tool==='specialist'?specialty?.label:undefined,
@@ -186,10 +186,10 @@ export async function converseWithPhysician(
  const hasPairedTranslation=Boolean(clinicallyPrioritized.translatedReply?.trim());
  const useLocal=badEnglish||(locale!=='en'&&!hasPairedTranslation);
  const message=useLocal?route:locale==='en'?clinicallyPrioritized.reply:
-   clinicallyPrioritized.reply+'\n'+clinicallyPrioritized.translatedReply;
+   clinicallyPrioritized.translatedReply!;
  const question=useLocal?null:locale==='en'?clinicallyPrioritized.question:
    clinicallyPrioritized.question&&clinicallyPrioritized.translatedQuestion
-    ?clinicallyPrioritized.question+'\n'+clinicallyPrioritized.translatedQuestion
+    ?clinicallyPrioritized.translatedQuestion
     :null;
  return {message,question,plan,usedModel:true,
   model:result.model,estimatedUsd:costKnown?(result.inputTokens*.10+result.outputTokens*.50)/1_000_000:null,warning:null,...(result.billedUsd===undefined?{}:{billedUsd:result.billedUsd})};

@@ -564,9 +564,9 @@ export default function ProtocolPage() {
           const usage = readApiUsage(data)
           const inputTokens = usage?.prompt_tokens || Math.ceil(rawText.length / 4) + 1000
           const outputTokens = usage?.completion_tokens || Math.ceil(String(data.protocol || '').length / 4)
-          const cost = usage?.total_cost || calculateCost(inputTokens, outputTokens, finalModel).totalCostUnits
+          const cost = data.billing ? Number(data.billing.debitedUnits||0) : usage?.total_cost || calculateCost(inputTokens, outputTokens, finalModel).totalCostUnits
           setCostPart('stage1', cost)
-          logProtocolUsage({
+          if(!data.billing)logProtocolUsage({
             model: finalModel,
             inputTokens,
             outputTokens,
@@ -959,7 +959,7 @@ export default function ProtocolPage() {
                 <button onClick={() => setShowConversationRecorder(false)} className="text-gray-500 hover:text-gray-700">✕</button>
               </div>
               <p className="text-[11px] text-gray-500 mb-2">
-                {t.conversationHint}
+                {speechProvider==='openrouter'?t.conversationHint.replace(/AssemblyAI/g,'OpenRouter'):t.conversationHint}
               </p>
               <p className="text-[11px] text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-lg px-3 py-2 mb-2">
                 {speechProvider==='openrouter'?ambientUi(locale,'cost'):t.conversationCostHint.replace('{rate}', String(AUDIO_TRANSCRIPTION_CREDITS_PER_HOUR))}
@@ -975,7 +975,7 @@ export default function ProtocolPage() {
                 <input type="checkbox" checked={ambientAudioConsent} onChange={event=>setAmbientAudioConsent(event.target.checked)}/>
                 {ambientUi(locale,'consent')}
               </label>
-              {speechReady?(ambientAudioConsent?<AudioUpload maxSize={speechProvider==='openrouter'?24:100} openrouterOnly={speechProvider==='openrouter'}
+              {speechReady?(ambientAudioConsent?<AudioUpload audioConsentGranted={ambientAudioConsent} maxSize={speechProvider==='openrouter'?24:100} openrouterOnly={speechProvider==='openrouter'}
                 onTranscribe={(transcript, meta) => {
                   if (meta?.cost) {
                     setCostPart('stt', meta.cost, 'add')

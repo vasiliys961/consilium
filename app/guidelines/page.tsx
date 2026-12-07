@@ -1,10 +1,13 @@
 'use client';
+import {confirmCaseModuleSaved} from '@/lib/case-module-window';
 import Link from 'next/link';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {useEffect,useRef,useState} from 'react';
 import {useGuidelineCaseWorkspace} from '@/app/components/use-guideline-case-workspace';
 import {guidelineResultFromResponse} from '@/lib/guideline-case-return';
+import {saveCaseToolNote} from '@/lib/case-tool-note';
+import {referenceEventId,validReference} from '@/lib/reference-types';
 import {caseTitle} from '@/lib/casebook';
 import {reviewBeforeSending} from '@/lib/privacy-client';
 import {downloadDocx} from '@/lib/download-docx';
@@ -24,13 +27,30 @@ const specialtyChoices:readonly [string,string][]=[
  ['Хирургия','Surgery'],['Анестезиология и реаниматология','Anesthesiology and critical care']
 ];
 export default function ClinicalGuidelines(){
- const {language}=useWorkspaceLanguage();
+ const {language,t:workspaceT}=useWorkspaceLanguage();
  const t=(key:Parameters<typeof guidelineUi>[1])=>guidelineUi(language,key);
- const legacy=(ru:string,en:string)=>language==='ru'?ru:en;
+ const legacy=(ru:string,_en:string)=>workspaceT(ru);
  const workspace=useGuidelineCaseWorkspace(language);
  const {draft,setDraft,cases,selected,current,ready,locked,busy,setBusy,saving,notice,setNotice,handoff,setHandoff,changeCase,flush,acceptResult,saveResult,createFromResult,navigate}=workspace;
  const {query,specialty,mode,answerLanguage,matchInterface,result}=draft;
  const [editing,setEditing]=useState(false);
+ const [savingLink,setSavingLink]=useState(false);
+ async function saveSource(title:string,href:string){
+  if(!selected||locked||savingLink||current?.status==='closed')return;
+  const source=validReference({title,url:href,source:'manual'});
+  if(!source)return;
+  setSavingLink(true);setNotice('');
+  try{
+   await flush();
+   await saveCaseToolNote(selected,await referenceEventId(source),[
+    legacy('Руководство для проверки · выбрано врачом','Guideline for review · selected by the physician'),
+    source.title,source.url,
+   ].join('\n'));
+   confirmCaseModuleSaved(selected);
+   setNotice(legacy('Ссылка добавлена в случай.','Link added to the case.'));
+  }catch{setNotice(legacy('Не удалось добавить ссылку в случай.','Unable to add the link to the case.'));}
+  finally{setSavingLink(false);}
+ }
  const requestRef=useRef<AbortController>();
  const setQuery=(query:string)=>setDraft(old=>({...old,query}));
  const setSpecialty=(specialty:string)=>setDraft(old=>({...old,specialty}));
@@ -89,23 +109,23 @@ export default function ClinicalGuidelines(){
   </select></label>
   {readOnly&&<p role="status">{t('caseClosed')}</p>}
   {handoff&&<section aria-label={legacy('Источники из клинического разбора','Sources from case review')} style={{padding:14,border:'1px solid #c4d1c7',borderRadius:8}}>
-   <h2>{legacy('Тема и источники из предыдущего разбора','Topic and sources from case review')}</h2>
+   <h2>{legacy('Тема из клинического случая','Topic from the clinical case')}</h2>
    <p>{legacy('Тема заполнена локально. Проверьте и обезличьте её перед поиском; ссылки ниже только для просмотра, автоматически в запрос модели не отправляются.','Topic is filled locally. Review and de-identify it before searching; references below are for review only and are not automatically sent to the model.')}</p>
-   {handoff.sources.length>0?<ul>{handoff.sources.map((s,i)=><li key={i}>{s.url?<a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a>:s.title}</li>)}</ul>:<p>{legacy('Сохранённых ссылок нет.','No saved links.')}</p>}
+   {handoff.sources.length>0?<ul>{handoff.sources.map((s,i)=><li key={i}>{s.url?<a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a>:s.title}</li>)}</ul>:null}
    <button type="button" disabled={locked||readOnly} onClick={()=>{setHandoff(null);setQuery('');}}>{legacy('Очистить переданную тему','Clear imported topic')}</button>
   </section>}
   <section style={{padding:20,background:'#fcfdfb',border:'1px solid #c4d1c7',borderRadius:10,margin:'18px 0'}}>
    <label>{t('specialty')}
     <select disabled={!ready||locked||readOnly} value={specialty} onChange={e=>setSpecialty(e.target.value)}>
      <option value="">{t('any')}</option>
-     {specialtyChoices.map(([ru,en])=><option key={ru} value={ru}>{language==='ru'?ru:en}</option>)}
+     {specialtyChoices.map(([ru,en])=><option key={ru} value={ru}>{workspaceT(ru)}</option>)}
     </select>
    </label>
    <label>{t('topic')}
     <textarea rows={3} maxLength={550} disabled={!ready||locked||readOnly} value={query}
      onChange={e=>setQuery(e.target.value)}
      onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();void search();}}}
-     placeholder={language==='ru'?'Например: плеврит, пневмония':language==='en'?'e.g. pleuritis, pneumonia':'Pleuritis / pneumonia / pleuritis'}/>
+     placeholder={workspaceT('Например: плеврит, пневмония')}/>
    </label>
    <label>{t('output')}
     <select disabled={!ready||locked||readOnly} value={answerLanguage} onChange={e=>{setAnswerLanguage(e.target.value as WorkspaceLanguage);setMatchInterface(false);}}>
@@ -130,7 +150,7 @@ export default function ClinicalGuidelines(){
    <button disabled={!ready||locked||readOnly||query.trim().length<3} onClick={()=>void search()}>{busy?t('searching'):t('search')}</button>
    <p><small>{legacy('Перед отправкой — проверка обезличивания. Запросы могут расходовать API-баланс.','Privacy review precedes external model requests, which may incur API charges.')}</small></p>
   </section>
-  {notice&&<p role="status">{notice}</p>}
+  {notice&&<p role="status">{workspaceT(notice)}</p>}
   {result&&<section style={{padding:22,background:'white',border:'1px solid #d2ded6',borderRadius:9}}>
    <h2>{t('result')}</h2><p><strong>{result.topic}</strong></p>
    {!selected&&<button type="button" disabled={locked||!result.text.trim()} onClick={()=>void createFromResult()}>{saving?t('saving'):t('newCase')}</button>}
@@ -139,7 +159,13 @@ export default function ClinicalGuidelines(){
    {editing?<label>{t('edit')}<textarea rows={24} disabled={locked||readOnly} value={result.text} dir={result.language==='ar'?'rtl':'auto'}
     onChange={e=>setDraft(old=>({...old,result:old.result&&({...old.result,text:e.target.value})}))}/></label>:
     <article className="clinical-guideline-markdown" dir={result.language==='ar'?'rtl':'auto'}
-     style={{whiteSpace:'normal',lineHeight:1.75}}><ReactMarkdown remarkPlugins={[remarkGfm]}>{result.text}</ReactMarkdown></article>}
+     style={{whiteSpace:'normal',lineHeight:1.75}}><ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+      a:({href,children})=>{
+       const title=typeof children==='string'?children:href??'';
+       return <><a href={href} target="_blank" rel="noreferrer">{children}</a>{selected&&!readOnly&&validReference({title,url:href,source:'manual'})&&
+        <> <button type="button" disabled={locked||savingLink} onClick={()=>void saveSource(title,href!)}>{legacy('Добавить ссылку в случай','Add link to case')}</button></>}</>;
+      }
+     }}>{result.text}</ReactMarkdown></article>}
    <div style={{display:'flex',flexWrap:'wrap',gap:10,marginTop:20}}>
     <button type="button" disabled={locked||readOnly} onClick={()=>setEditing(prev=>!prev)}>{editing?t('preview'):t('edit')}</button>
     <button type="button" onClick={()=>void downloadDocx(result.topic,result.text,result.language).catch(()=>setNotice('DOCX failed'))}>DOCX</button>

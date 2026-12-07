@@ -45,6 +45,16 @@ async function searchOne(source:ReferenceSource,query:string,fetchImpl:typeof fe
 }
 export async function searchReferences(query:string,source:ReferenceSource|'all',fetchImpl:typeof fetch=fetch,signal?:AbortSignal):Promise<SearchReply>{
  const cleaned=referenceQuery(query),sources=source==='all'?REFERENCE_SOURCES:[source];if(!sources.every(s=>REFERENCE_SOURCES.includes(s)))throw Error('source');
- const results=await Promise.allSettled(sources.map(s=>searchOne(s,cleaned,fetchImpl,signal)));
- return {query:cleaned,results:uniqueReferences(results.flatMap(result=>result.status==='fulfilled'?result.value:[])),failures:sources.filter((_,i)=>results[i].status==='rejected')};
+ const pleurisy=/^плеврит(?:ы)?$/iu.test(cleaned);
+ const clinicalQuery='(pleurisy OR pleuritis OR "pleural effusion")';
+ const results=await Promise.allSettled(sources.map(s=>searchOne(s,
+  pleurisy&&(s==='pubmed'||s==='europepmc')?clinicalQuery:cleaned,fetchImpl,signal)));
+ const references=uniqueReferences(results.flatMap(result=>result.status==='fulfilled'?result.value:[]));
+ if(pleurisy){
+  const topical=(ref:Reference)=>/плеврит|\b(?:pleurisy|pleuritis|pleural effusions?)\b/iu.test(ref.title);
+  return {query:cleaned,results:references.filter(topical).sort((a,b)=>
+   Number(/guideline|clinical practice|рекомендац/iu.test(b.title))-Number(/guideline|clinical practice|рекомендац/iu.test(a.title))),
+   failures:sources.filter((_,i)=>results[i].status==='rejected')};
+ }
+ return {query:cleaned,results:references,failures:sources.filter((_,i)=>results[i].status==='rejected')};
 }

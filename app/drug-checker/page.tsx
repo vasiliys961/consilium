@@ -1,7 +1,10 @@
 'use client';
+import {confirmCaseModuleSaved} from '@/lib/case-module-window';
 
 import Link from 'next/link';
 import {useRef,useState} from 'react';
+import {CaseToolTarget} from '@/app/components/case-tool-target';
+import {saveCaseToolNote} from '@/lib/case-tool-note';
 import {DrugInteractionChecker} from '@/app/components/drug-interaction-checker';
 import {LanguageSwitcher} from '@/app/components/language-switcher';
 import {useWorkspaceLanguage} from '@/app/components/workspace-language';
@@ -16,7 +19,27 @@ export default function StandaloneDrugChecker(){
  const {t,language}=useWorkspaceLanguage();
  const [current,setCurrent]=useState(''),[proposed,setProposed]=useState(''),[context,setContext]=useState('');
  const [result,setResult]=useState<Result|null>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
+ const [caseId,setCaseId]=useState('');
+ const [saving,setSaving]=useState(false);
+ const [savedCase,setSavedCase]=useState('');
+ const reportDraft=useRef<{id:string;regimen:string}>();
  const abort=useRef<AbortController|null>(null);
+ async function attachResult(){
+  const draft=reportDraft.current;
+  if(!draft||!result||!caseId||saving)return;
+  setSaving(true);
+  try{
+   const {report}=result;
+   await saveCaseToolNote(caseId,draft.id,[
+    t('Проверка лекарств · предварительная оценка модели, источники не верифицированы.'),draft.regimen,report.summary,
+    ...report.interactions.map(item=>item.drugs.join(' + ')+': '+[item.mechanism,item.action,item.monitoring].filter(Boolean).join(' ')),
+    ...report.questions,...report.limits,
+   ].join('\n'));
+   confirmCaseModuleSaved(caseId);
+   setSavedCase(caseId);setNotice(t('Проверка сохранена в случае.'));
+  }catch{setNotice(t('Не удалось сохранить проверку в случае.'));}
+  finally{setSaving(false);}
+ }
  function invalidate(){setResult(null);setNotice('');}
  async function review(active:string,next:string,details:Details){
   const request=new AbortController();abort.current=request;setBusy(true);invalidate();
@@ -35,7 +58,10 @@ export default function StandaloneDrugChecker(){
    if(!response.ok)throw Error(t('ИИ-проверка не выполнена. Препараты не признаны совместимыми.'));
    const data=await response.json() as Result;
    if(data.evidence!=='not_source_verified'||!data.report)throw Error(t('Ответ модели не прошёл проверку формата.'));
-   setResult(data);setNotice('');
+   reportDraft.current={id:crypto.randomUUID(),regimen:[active.trim()&&'Текущие препараты: '+active.trim(),
+    next.trim()&&'Предлагаемые препараты: '+next.trim(),details.stopped.trim()&&'Отменяемые препараты: '+details.stopped.trim(),
+    details.alternatives.trim()&&'Альтернативы: '+details.alternatives.trim()].filter(Boolean).join('\n')};
+   setSavedCase('');setResult(data);setNotice('');
   }catch(error){setNotice(request.signal.aborted?t('Проверка остановлена.'):error instanceof Error?error.message:t('Проверка не выполнена.'));}
   finally{setBusy(false);}
  }
@@ -51,9 +77,11 @@ export default function StandaloneDrugChecker(){
    onReview={(active,next,details)=>void review(active,next,details)}
    disabled={busy}/>
   {busy&&<button type="button" onClick={()=>abort.current?.abort()}>{t('Остановить проверку')}</button>}
-  {notice&&<p role="status">{notice}</p>}
+  {notice&&<p role="status">{t(notice)}</p>}
   {result&&<section aria-label={t('Результат предварительной проверки')}>
    <h2>{t('Предварительная ИИ-проверка')}</h2>
+   <CaseToolTarget value={caseId} onChange={setCaseId} disabled={saving}/>
+   <button type="button" disabled={!caseId||saving||savedCase===caseId} onClick={()=>void attachResult()}>{t(savedCase&&savedCase===caseId?'Проверка сохранена':'Добавить проверку в случай')}</button>
    <p><strong>{t('Источники не проверялись автоматически. Это не подтверждение совместимости или отсутствия взаимодействий.')}</strong></p>
    <p>{result.report.summary}</p>
    {result.report.interactions.map((finding,index)=><article key={index} style={{marginBottom:18}}>

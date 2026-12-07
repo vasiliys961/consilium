@@ -1,3 +1,4 @@
+import {withProtocolBilling} from '@/lib/concilium-billing';
 import {nativeAudioGuard} from '@/lib/concilium-privacy';
 import {NextRequest,NextResponse} from 'next/server';
 import {AssemblyAIProvider} from '@/lib/assemblyai';
@@ -7,10 +8,11 @@ import {resolveAssemblyAiLanguage} from '@/lib/i18n/stt-language';
 import {transcribeAmbientOpenRouter,ambientModelSelection} from '@/lib/concilium-openrouter-stt';
 export const runtime='nodejs';
 const openRouterOnly=()=>process.env.CONCILIUM_OPENROUTER_ONLY==='1';
-export async function POST(request:NextRequest){
+async function executeProtocolPost(request:NextRequest){
  const privacyError=await nativeAudioGuard(request);if(privacyError)return privacyError;
  const port=process.env.NEXT_PUBLIC_CONCILIUM_PREVIEW==='1'?'3212':'3112';
- if(![`http://127.0.0.1:${port}`,`http://localhost:${port}`].includes(request.headers.get('origin')??''))
+ const runtimeOrigin=process.env.OPUS_PROTOCOL_BILLING_ORIGIN;
+ if(!(runtimeOrigin?[runtimeOrigin]:[`http://127.0.0.1:${port}`,`http://localhost:${port}`]).includes(request.headers.get('origin')??''))
   return NextResponse.json({success:false,error:'Local protocol origin required'},{status:403});
  const useOpenRouter=openRouterOnly();
  if(useOpenRouter&&!process.env.OPENROUTER_API_KEY)
@@ -39,4 +41,8 @@ export async function POST(request:NextRequest){
   console.warn('CONCILIUM_MODEL '+JSON.stringify({event:'model.failed',runId,durationMs:Date.now()-started}));
   return NextResponse.json({success:false,error:error instanceof Error?error.message:'Audio transcription failed'},{status:502});
  }
+}
+
+export async function POST(request: NextRequest) {
+  return withProtocolBilling(request,'protocol.transcribe',()=>executeProtocolPost(request));
 }

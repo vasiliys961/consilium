@@ -48,8 +48,9 @@ test('C13: cheap explicit OpenRouter LLM turn yields a navigation plan and no ex
  assert.equal(result.model,AGENT_MODEL);
  assert.deepEqual(result.plan.steps.map(s=>s.tool),['ecg','clinical']);
  assert.ok(result.estimatedUsd!==null&&result.estimatedUsd>0);
- assert.equal(result.question,'Is the ECG available?\nЕсть ли запись ЭКГ?');
- assert.match(result.message,/^Open ECG analysis and then Clinical Review\.\nОткройте/);
+ assert.equal(result.question,'Есть ли запись ЭКГ?');
+ assert.match(result.message,/^Откройте/);
+ assert.doesNotMatch(result.message,/Open ECG analysis/);
 });
 test('C13: provider or invalid output has local fallback, no silent retry or invented success',async()=>{
  let calls=0;

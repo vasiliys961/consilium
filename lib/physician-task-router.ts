@@ -2,11 +2,12 @@ import {suggestClinicalDestination} from './copilot-clinical-routing.ts';
 /** C13 lightweight, offline and deterministic assistant for clinical TOOL routing.
  * Not a diagnostic engine: it never launches modules or sends clinical data.
  */
-export type PhysicianTool='radiology'|'ecg'|'ultrasound'|'genetics'|'medications'|'guidelines'|'clinical'|'specialist'|'protocol'|'ambient'|'documents'|'calculators'|'references';
+export type PhysicianTool='radiology'|'ecg'|'ultrasound'|'genetics'|'medications'|'guidelines'|'clinical'|'specialist'|'protocol'|'ambient'|'documents'|'calculators'|'references'|'hub';
 export interface PhysicianStep {tool:PhysicianTool;title:string;reason:string;}
 export interface PhysicianTaskPlan {intent:'welcome'|'help'|'route';steps:PhysicianStep[];message:string;}
 
 const catalog:Record<PhysicianTool,Omit<PhysicianStep,'tool'>>={
+ hub:{title:'Intelligence Hub',reason:'Подключение медицинских сервисов и приборов, перенос результатов в исходный случай.'},
  calculators:{title:'Медицинские калькуляторы',reason:'Локальный расчёт с единицами, источником и сохранением результата в случай.'},
  references:{title:'Поиск источников и коллекция ссылок',reason:'Поиск публикаций, сохранение ссылок и добавление источников в случай без модельного запроса.'},
  radiology:{title:'Opus Radiology',reason:'Просмотр и анализ имеющихся КТ, МРТ или DICOM. Итог проверяет врач и сохраняет в случай.'},
@@ -55,13 +56,13 @@ export const isCopilotHelpQuery=(value:string)=>{
 export function planPhysicianTask(task:string):PhysicianTaskPlan {
  const value=task.trim().slice(0,4000);
  if(!value)return {intent:'welcome',steps:[],message:'Опишите задачу или выберите пример. Помощник предложит инструменты, не выполняя анализ автоматически.'};
- if(/(?:integration\s*hub|интеграционн.*хаб|\bhub\b)/i.test(value))return {intent:'welcome',steps:[],message:'Integration Hub пока недоступен. Выберите действующий инструмент станции.'};
+ if(/(?:biomcp|integration\s*hub|\bintelligence\b|хаб|\bhub\b|подключ.{0,30}(?:прибор|устройств|сервис)|connect.{0,30}(?:device|service))/i.test(value))return {intent:'route',steps:physicianToolSteps(['hub']),message:'Intelligence Hub'};
  if(/(?:удал(?:и|ить|яй).*(?:вс[её]|случа|пациент)|delete.*(?:all|case|patient))/i.test(value))return {intent:'welcome',steps:[],message:'Удаление выполняется в списке случаев. Случаи из корзины можно восстановить.'};
  if(/^(?:open|открой(?:те)?|открыть)\s+(?:opus\s+)?(?:radiology|радиологи[яю]|рентген)[.!?]?$/i.test(value))return {intent:'route',steps:physicianToolSteps(['radiology']),message:'Opus Radiology'};
  if(/калькулятор|calculators?|рассчита[йть].*(?:имт|скф|bmi|gfr|qtc)|计算器|calculadora|calculateur/i.test(value))return {intent:'route',steps:physicianToolSteps(['calculators']),message:'Медицинские калькуляторы'};
  if(/коллекци.*ссыл|link collection|pubmed|europe ?pmc|arxiv|doaj|поиск.*публикац|найди.*стать|文献检索/i.test(value))return {intent:'route',steps:physicianToolSteps(['references']),message:'Поиск источников и коллекция ссылок'};
  if(isCopilotHelpQuery(value))
-  return {intent:'help',steps:(['clinical','specialist','radiology','ecg','medications','guidelines','ambient','protocol','genetics','ultrasound','documents','calculators','references'] as const).map(tool=>({tool,...catalog[tool]})),message:'Могу помочь выбрать инструмент Doctor Opus. Выберите модуль ниже или напишите, что хотите сделать.'};
+  return {intent:'help',steps:(['clinical','specialist','radiology','ecg','medications','guidelines','ambient','protocol','genetics','ultrasound','documents','calculators','references','hub'] as const).map(tool=>({tool,...catalog[tool]})),message:'Могу помочь выбрать инструмент Doctor Opus. Выберите модуль ниже или напишите, что хотите сделать.'};
  const specialty=suggestClinicalDestination(value);
  if(specialty&&!PROTO.test(value)&&!AMBIENT.test(value)){
   const available=[...physicianToolSteps(['specialist','clinical'])];
@@ -107,7 +108,7 @@ export function planPhysicianTask(task:string):PhysicianTaskPlan {
 export function copilotRequestedOpen(task:string):PhysicianTool|null{
  const phrase=task.trim();
  if(!/^(?:открой|открыть|перейди|перейти|покажи|open|go to|abre|abrir|ouvre|ouvrir|ouvrir|abra|abrir|buka|aç|فتح|افتح|खोलें|打开)\s+/i.test(phrase))return null;
- if(!/(?:\b(?:ecg|ekg|ct|mri|radiology|protocol|ambient|ultrasound|genetics|guidelines|documents)\b|экг|кт|мрт|специалист|консультаци|протокол|при[её]м|разбор|консилиум|радиологи|рентген|узи|генетик|лекарств|рекомендаци|документ)/i.test(phrase))
+ if(!/(?:\b(?:hub|ecg|ekg|ct|mri|radiology|protocol|ambient|ultrasound|genetics|guidelines|documents)\b|хаб|экг|кт|мрт|специалист|консультаци|протокол|при[её]м|разбор|консилиум|радиологи|рентген|узи|генетик|лекарств|рекомендаци|документ)/i.test(phrase))
   return null;
  const plan=planPhysicianTask(phrase);
  return plan.intent==='route'&&plan.steps.length===1?plan.steps[0].tool:null;
@@ -117,7 +118,7 @@ export function physicianTaskHref(tool:PhysicianTool,caseId?:string,locale='ru')
  const path:Record<PhysicianTool,string>={
   radiology:'/radiology',ecg:'/ecg',ultrasound:'/ultrasound',genetics:'/genetics',
   medications:'/drug-checker',guidelines:'/guidelines',clinical:'/workspace',specialist:'/consult',
-  protocol:'/protocol/case',ambient:'/protocol/case',documents:'/workbench',calculators:'/calculators',references:'/link-collection'};
+  protocol:'/protocol/case',ambient:'/protocol/case',documents:'/workbench',calculators:'/calculators',references:'/link-collection',hub:'/hub'};
  const params=new URLSearchParams();
  if(caseId)params.set('case',caseId);
  if(tool==='protocol'||tool==='ambient')params.set('locale',locale);

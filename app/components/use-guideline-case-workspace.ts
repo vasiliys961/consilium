@@ -1,4 +1,6 @@
 'use client';
+import {useCaseSessionGuard} from '@/app/components/case-session-guard';
+import {confirmCaseModuleSaved} from '@/lib/case-module-window';
 import {useEffect,useRef,useState,type MouseEvent} from 'react';
 import {useRouter} from 'next/navigation';
 import {readCases,persistGuidelineDraft,persistGuidelineResult,createCaseFromGuideline,type ClinicalCase} from '@/lib/casebook';
@@ -15,6 +17,7 @@ export function useGuidelineCaseWorkspace(language:WorkspaceLanguage){
  const [cases,setCases]=useState<ClinicalCase[]>([]),[selected,setSelected]=useState(''),[ready,setReady]=useState(false);
  const [busy,setBusy]=useState(false),[saving,setSaving]=useState(false),[switching,setSwitching]=useState(false),[notice,setNotice]=useState('');
  const [handoff,setHandoff]=useState<GuidelineTopicHandoff|null>(null);
+ useCaseSessionGuard(selected);
  const standalone=useRef(emptyGuidelineDraft(language)),persisted=useRef('');
  const pending=useRef({caseId:selected,draft});pending.current={caseId:selected,draft};
  const current=cases.find(item=>item.id===selected),locked=busy||saving||switching;
@@ -50,7 +53,9 @@ export function useGuidelineCaseWorkspace(language:WorkspaceLanguage){
    apply(value?.id??'',restored);
    if(id&&!value)setNotice(guidelineUi(language,'caseMissing'));
    if(!reportId&&imported&&(!imported.caseId||imported.caseId===value?.id)){
-    setHandoff(imported);setDraft({...restored,query:imported.topic});persisted.current='';
+    setHandoff(imported);
+    setDraft(url.searchParams.has('lookup')?{...restored,query:imported.topic||restored.query,mode:'online'}:{...restored,query:imported.topic});
+    persisted.current='';
    }
    setReady(true);
   }).catch(()=>setNotice(guidelineUi(language,'draftError')));
@@ -91,7 +96,7 @@ export function useGuidelineCaseWorkspace(language:WorkspaceLanguage){
   const snapshot=pending.current;
   if(locked||!snapshot.caseId||!snapshot.draft.result)return;
   setSaving(true);setNotice('');
-  try{await flush();updateCase(await persistGuidelineResult(snapshot.caseId,snapshot.draft.result));setNotice(guidelineUi(language,'saved'));}
+  try{await flush();updateCase(await persistGuidelineResult(snapshot.caseId,snapshot.draft.result));confirmCaseModuleSaved(snapshot.caseId);setNotice(guidelineUi(language,'saved'));}
   catch{setNotice(guidelineUi(language,'draftError'));}
   finally{setSaving(false);}
  }

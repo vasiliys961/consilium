@@ -11,5 +11,5 @@ export async function preserveWorkspaceBeforeNavigation(
  value:ClinicalCase|null,
  save:(record:ClinicalCase)=>Promise<boolean>=persistCaseAutosave,
 ):Promise<void>{
- if(value&&!(await save(value)))throw Error('workspace_save_conflict');
+ if(value&&value.status==='active'&&!value.deletedAt&&!(await save(value)))throw Error('workspace_save_conflict');
 }

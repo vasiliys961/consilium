@@ -7,6 +7,7 @@ import { preparePrivacy } from './privacy-prepare.ts';
 import { CHAT_TEXT_PURPOSE, cleanChatText } from './privacy-chat.ts';
 import { signPrivacy, verifyPrivacy } from './privacy-ticket.ts';
 import { ANSWER_MARKER, HISTORY_LIMIT, QUESTION_MARKER, consultationTranscript, latestQuestion } from './specialist-profiles.ts';
+import { encodeDataUrl } from '../packages/intake/raster.ts';
 import { wavBase64 } from '../packages/translator/wav.ts';
 
 test('the selected specialty uses only the signed, reviewed conversation', async () => {
@@ -173,4 +174,26 @@ test('C13: matching glossary terms become bounded guidance in the existing speci
  });
  assert.equal(answer.text,'Synthetic reply');
  assert.equal(calls,1);
+});
+
+test('a quick consultation forwards only signed, locally reviewed image attachments', async () => {
+  const image = encodeDataUrl({ kind: 'png', width: 32, height: 32, data: Buffer.alloc(32 * 32 * 4, 255) });
+  const prepared = await preparePrivacy({
+    text: 'Which findings are visible?', locale: 'en', externalSearch: false,
+    files: [{ name: 'photo.png', image }],
+  }, { finalize: true, readWords: async () => [] });
+  assert.ok(prepared.body.files?.[0]?.image);
+  const reviewed = { ...prepared.body, privacy: { consent: true, token: signPrivacy(prepared.body) } };
+  const request = { specialty: 'universal', intent: 'ask', depth: 'brief', reviewed };
+  const parsed = readSpecialistRequest(request);
+  assert.ok('input' in parsed);
+  assert.deepEqual(readSpecialistRequest({ ...request, reviewed: { ...reviewed, files: [] } }),
+    { error: 'privacy_review_required', status: 428 });
+  const reply = await consultSpecialist(parsed.input, { OPENROUTER_API_KEY: 'synthetic-test-key' }, async (_url, init) => {
+    const { messages } = JSON.parse(String(init?.body));
+    assert.equal(messages[1].content[0].type, 'text');
+    assert.deepEqual(messages[1].content[1], { type: 'image_url', image_url: { url: prepared.body.files?.[0]?.image } });
+    return Response.json({ choices: [{ message: { content: 'Synthetic photo reply' }, finish_reason: 'stop' }] });
+  });
+  assert.equal(reply.text, 'Synthetic photo reply');
 });

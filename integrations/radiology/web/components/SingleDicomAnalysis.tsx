@@ -42,11 +42,33 @@ export default function SingleDicomAnalysis({series,files,onOpenSlice}:{series:D
     headers:{'Content-Type':'application/json'},body:JSON.stringify({packet:packets[0],singleReader:true,
      acknowledgeClinicianLawfulDisclosure:true,acknowledgeProviderHealthDataTerms:true,
      acknowledgePixelIdentityReviewed:true,acknowledgeOnePaidCall:true})});
-   if(!response.ok)throw Error('Описание не получено. Повторный платный запрос автоматически не выполняется.');
+   if(!response.ok){
+    const reason:Record<number,string>={
+     400:'Сервер отклонил проверенную копию снимка.',
+     401:'Не удалось подтвердить локальный доступ к анализу.',
+     409:'Эта копия снимка уже была отправлена.',
+     429:'Разбор уже выполняется или достигнут лимит запросов.',
+     502:'Сервер не смог получить или подтвердить ответ модели.',
+     503:'Анализ на сервере недоступен.',
+    };
+    const detail=response.status===502?await response.json().catch(()=>null):null;
+    const diagnostic:Record<string,string>={
+     invalid_completion:'Ответ модели отсутствует, оборван или отклонён.',
+     invalid_json:'Полученный ответ не удалось разобрать как JSON.',
+     frame_contract:'Ответ модели не соответствует проверенному срезу или формату наблюдений.',
+     report_contract:'Описание модели не прошло проверку структуры заключения.',
+     provider_http:'Провайдер модели отклонил запрос.',
+     timeout:'Истекло время ожидания ответа модели.',
+    };
+    const message=typeof detail?.error==='string'&&Object.hasOwn(diagnostic,detail.error)?diagnostic[detail.error]:reason[response.status];
+    const upstream=detail?.error==='provider_http'&&Number.isInteger(detail.upstreamStatus)?' Статус провайдера: '+detail.upstreamStatus+'.':'';
+    failure=(message??'Описание не получено.')+' HTTP '+response.status+'.'+upstream+' Автоматического повторного запроса нет.';
+    throw Error(failure);
+   }
    const result=await response.json() as SanitizedModelReview;c.signal.throwIfAborted();
    if(result.callsAttempted!==1||result.results.length!==1||result.results[0].review.reviewedImageIds.length!==1||
     !result.opusSynthesis?.summary?.trim()||result.sourceFrames?.[0]?.reviewedPixelSha256!==packets[0].frames[0].sha256)
-    throw Error('Не удалось подтвердить описание именно этого изображения. Повторной оплаты нет.');
+    { failure='Не удалось связать полученное описание с проверенной копией снимка. Автоматического повторного запроса нет.'; throw Error(failure); }
    const language=radiologyReportLanguage(result.outputLanguage);
    setReportLanguage(language);setReport(singleImageReport(result.opusSynthesis.summary,language));
   }catch{if(!c.signal.aborted){setNotice(failure);throw Error(failure);}}

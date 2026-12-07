@@ -1,4 +1,5 @@
 "use client";
+import {LocalizedFileInput} from '@/app/components/localized-file-input';
 
 import {PhoneScanGuide} from '@/app/components/phone-scan-guide';
 import {DocumentScanner} from '@/app/components/document-scanner';
@@ -205,15 +206,25 @@ export default function PhoneSendPage() {
 
   return (
     <main className="phone-page">
+      {purpose==='consult' ? <>
+        <h1>{t('Фото для консультации')}</h1>
+        <p role="status">{t(connection)}</p>
+        {token&&<label className="file">{t('Снять фото телефоном')}<LocalizedFileInput type="file" accept="image/*" capture="environment"
+          disabled={sending || pendingId!==null} onChange={event=>{keepFile(event.target.files?.[0]??null);event.target.value='';}}/></label>}
+        {token&&<label className="file">{t('Выбрать фото')}<LocalizedFileInput type="file" accept="image/*"
+          disabled={sending || pendingId!==null} onChange={event=>{keepFile(event.target.files?.[0]??null);event.target.value='';}}/></label>}
+      </> : <>
       <h1>{purpose==='inbox'?t('Передача файлов на компьютер'):copy.phoneTitle}</h1>{purpose==='inbox'&&<p>{t('Файлы поступят в самостоятельную папку приёма. Случай или разбор создавать не нужно.')}</p>}<p role="status">{t(connection)}</p><PhoneScanGuide purpose={purpose==='inbox'?'inbox':'case'}/><DocumentScanner disabled={sending||pendingId!==null} onPdf={token?pdf=>{keepFile(pdf);setStatus(token?'PDF готов. Нажмите «Отправить» для передачи на компьютер.':'PDF готов. Сохраните его кнопкой сканера; для передачи откройте эту страницу по QR компьютера.');}:undefined}/>
+      </>}
       {token&&file&&<section ref={sendPanel} aria-label={t('Готовый файл для отправки')} style={{padding:18,marginBlock:18,border:'2px solid #2b6048',borderRadius:10,background:'#edf5e9'}}><h2>{t('Готово к отправке')}</h2><p>{file.name}</p>{previewUrl&&file.type.startsWith('audio/')&&<audio controls src={previewUrl}/>} {previewUrl&&file.type.startsWith('video/')&&<video controls playsInline src={previewUrl} style={{maxWidth:'100%'}}/>}<button type="button" className="open" disabled={sending||recording||pendingId!==null} onClick={()=>void send()}>{sending?t('Отправляем файл…'):pendingId!==null?t('Ожидаем подтверждения компьютера…'):copy.phoneSend}</button></section>}
-      {status&&<p role="status">{status}</p>}
-      {token ? (
+      {status&&<p role="status">{t(status)}</p>}
+      {purpose==='consult' && !token && <p>{copy.phoneNeed}</p>}
+      {purpose!=='consult' && (token ? (
         <details open={purpose!=='inbox'}>
           <summary>{t('Передать готовый файл, фото или видео')}</summary>
           <label className="file">
             {copy.phonePick}
-            <input
+            <LocalizedFileInput
               type="file"
               disabled={sending||pendingId!==null}
               onChange={(event) => {
@@ -224,7 +235,7 @@ export default function PhoneSendPage() {
           </label>
           <label className="file">
             {copy.phoneCamera}
-            <input
+            <LocalizedFileInput
               type="file"
               accept="image/*"
               disabled={sending||pendingId!==null}
@@ -235,8 +246,8 @@ export default function PhoneSendPage() {
               }}
             />
           </label>
-          <label className="file">{t("Записать или выбрать видео")}<input type="file" disabled={sending||pendingId!==null} accept="video/*" capture="environment" onChange={event=>keepFile(event.target.files?.[0]??null)}/></label>
-          <label className="file">{t("Добавить аудиозапись")}<input type="file" disabled={sending||pendingId!==null} accept="audio/*,.m4a,.mp3,.wav" onChange={event=>keepFile(event.target.files?.[0]??null)}/></label>
+          <label className="file">{t("Записать или выбрать видео")}<LocalizedFileInput type="file" disabled={sending||pendingId!==null} accept="video/*" capture="environment" onChange={event=>keepFile(event.target.files?.[0]??null)}/></label>
+          <label className="file">{t("Добавить аудиозапись")}<LocalizedFileInput type="file" disabled={sending||pendingId!==null} accept="audio/*,.m4a,.mp3,.wav" onChange={event=>keepFile(event.target.files?.[0]??null)}/></label>
           <section><h2>{t('Диктовка текстом')}</h2><p>{t('Нажмите микрофон на клавиатуре iPhone и продиктуйте текст в поле. Проверьте числа перед передачей. Это способ ввода текста, а не аудиозапись приложения.')}</p><textarea aria-label={t('Текст диктовки')} rows={5} value={dictation} onChange={event=>setDictation(event.target.value)}/><button disabled={!dictation.trim()||sending||pendingId!==null} onClick={()=>keepFile(new File([dictation],`dictation-${Date.now()}.txt`,{type:'text/plain'}))}>{t('Подготовить текст для передачи')}</button></section>{purpose!=='inbox'&&<p>{t('Голосовые аудиофрагменты для разбора — до 20 секунд. Более длинную диктовку удобнее передать текстом.')}</p>}{!secure && <p>{t("Прямая аудиозапись требует доверенного HTTPS. По текущей Wi-Fi HTTP-ссылке используйте диктовку текстом или готовую аудиозапись из «Файлов». Кнопка видео снимает именно видео; это отдельный режим.")}</p>}
           <button type="button" className="open" disabled={!secure||pendingId!==null} onClick={() => void toggleRecord()}>
             {recording ? copy.listening : copy.phoneRecord}
@@ -245,7 +256,7 @@ export default function PhoneSendPage() {
         </details>
       ) : (
         <p>{copy.phoneNeed}</p>
-      )}
+      ))}
     </main>
   );
 }

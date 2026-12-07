@@ -1,3 +1,5 @@
+import {CaseSessionControls} from './components/case-session-guard';
+import {CaseModuleConfirmation} from './components/case-module-confirmation';
 import {GuidedTour} from './components/guided-tour';
 import {LocalVault} from './components/local-vault';
 import {PrivacyReview} from './components/privacy-review';
@@ -13,7 +15,7 @@ export const metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ru">
-      <body><LocalVault><PrivacyReview/><ApplicationMode/>{children}<GuidedTour/></LocalVault></body>
+      <body><LocalVault><PrivacyReview/><ApplicationMode/><CaseSessionControls/>{children}<CaseModuleConfirmation/><GuidedTour/></LocalVault></body>
     </html>
   );
 }

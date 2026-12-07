@@ -1,4 +1,6 @@
 'use client';
+import {useCaseSessionGuard} from '@/app/components/case-session-guard';
+import {confirmCaseModuleSaved,keepCaseModuleWindow} from '@/lib/case-module-window';
 
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
@@ -26,6 +28,7 @@ export default function ProtocolModule(){
  const [preview,setPreview]=useState('');
  const [cases,setCases]=useState<ClinicalCase[]>([]);
  const [id,setId]=useState('');
+ useCaseSessionGuard(id);
  const [kind,setKind]=useState<ProtocolKind>('encounter');
  const [locale,setLocale]=useState<WorkspaceLanguage>('ru');
  const [plannedLanguages,setPlannedLanguages]=useState<WorkspaceLanguage[]>([]);
@@ -43,7 +46,7 @@ export default function ProtocolModule(){
  const independent=current?independentProtocolSource(current,kind):undefined;
  const usingSavedSol=mode==='standalone'&&presentation!=='original-analysis'&&Boolean(independent)&&(independent?.locale!==locale||(independent?.presentation??'formal')!==presentation);
  const model=presentation==='original-analysis'?'Без модели':mode==='from-analysis'||usingSavedSol?'Gemini Flash':'GPT-6.1 Sol';
- const ui=(ru:string,en:string)=>language==='ru'?ru:en;
+ const ui=(ru:string,_en:string)=>t(ru);
  function originalFor(value:ClinicalCase|undefined,language:WorkspaceLanguage){
   if(!value)return null;
   const currentId=completedProtocolSourceId(value.analyses);
@@ -179,12 +182,13 @@ export default function ProtocolModule(){
    const updated=await persistStructuredProtocol(id,document,draftKey);
    pending.current=null;setDraftDirty(false);
    setCases(old=>old.map(item=>item.id===id?updated:item));
+   confirmCaseModuleSaved(id);
    setNotice(ui('Протокол сохранён в клиническом случае.','Protocol saved in the clinical case.'));
   }catch{setNotice(ui('Не удалось сохранить протокол. Скачайте DOCX, не закрывая страницу.','Could not save protocol. Download DOCX before leaving this page.'));}
   finally{setSaving(false);}
  }
 
- return <main onClickCapture={event=>{const link=(event.target as HTMLElement).closest('a');if(!link||event.defaultPrevented||link.target==='_blank')return;const url=new URL(link.href,location.href);if(url.origin!==location.origin)return;event.preventDefault();event.stopPropagation();if(busy||saving)return;void preserveDraft().then(ok=>{if(ok)router.push(url.pathname+url.search)});}} className="module-page" style={{maxWidth:1080,margin:'auto',padding:28,fontSize:17,lineHeight:1.65}}>
+ return <main onClickCapture={event=>{const link=(event.target as HTMLElement).closest('a');if(!link||event.defaultPrevented||link.target==='_blank')return;const url=new URL(link.href,location.href);if(url.origin!==location.origin)return;event.preventDefault();event.stopPropagation();if(busy||saving)return;void preserveDraft().then(ok=>{if(ok)router.push(url.pathname.startsWith('/protocol/')?keepCaseModuleWindow(url.pathname+url.search):url.pathname+url.search)});}} className="module-page" style={{maxWidth:1080,margin:'auto',padding:28,fontSize:17,lineHeight:1.65}}>
   <Link href={id?'/workspace?case='+encodeURIComponent(id):'/workspace'}>← {t('Клинические случаи')}</Link>
   <h1>{t('Протокол осмотра и заключение исследования')}</h1>
   <p>{ui('Единый редактор Doctor Opus: два режима подготовки редактируемого медицинского документа.','Doctor Opus protocol editor: two routes to a physician-editable medical note.')}</p>
@@ -259,7 +263,7 @@ export default function ProtocolModule(){
   {cost!==null&&<p>{t('Расчётная стоимость')}: {'$'+cost.toFixed(6)} · {model} ({ui('оценка, не квитанция','estimate, not a receipt')})</p>}
   </details>
   {draftError&&<p role="alert">{ui('Не удалось сохранить черновик. Останьтесь в редакторе и скачайте DOCX перед закрытием.','The draft could not be saved. Stay in the editor and download DOCX before leaving.')}</p>}
-  {notice&&<p role="status">{notice}</p>}
+  {notice&&<p role="status">{t(notice)}</p>}
   {document&&!busy&&<section aria-label={ui('Редактируемый протокол','Editable protocol')}>
    <h2>{presentation==='original-analysis'?ui('Исходный разбор · без переформулирования','Original clinical analysis · unchanged'):t('Черновик · проверьте и отредактируйте')}</h2>
    <small>{WORKSPACE_LANGUAGES.find(item=>item.code===document.locale)?.name??document.locale} · {document.presentation==='original-analysis'?ui('Без модельных запросов','No model calls'):document.generationMode==='from-analysis'||document.generationMode==='from-protocol'?ui('Оформление готового текста','Formatting completed text'):ui('Самостоятельный протокол','Independent protocol')}</small>

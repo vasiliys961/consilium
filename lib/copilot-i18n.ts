@@ -101,7 +101,7 @@ const toolKey:Record<PhysicianTool,string>={
  medications:'Проверка лекарств',guidelines:'Клинические рекомендации',
  clinical:'Клинический разбор',specialist:'Спросить специалиста',
  protocol:'Протокол осмотра',ambient:'Запись беседы в протоколе',
- documents:'Документы и лаборатория',calculators:'Медицинские калькуляторы',references:'Поиск источников и коллекция ссылок',
+ hub:'Intelligence Hub',documents:'Документы и лаборатория',calculators:'Медицинские калькуляторы',references:'Поиск источников и коллекция ссылок',
 };
 export function copilotToolTitle(locale:WorkspaceLanguage,tool:PhysicianTool):string{
  return copilotText(locale,toolKey[tool]);
@@ -135,7 +135,7 @@ export function copilotWorkflowMessage(locale:Locale,plan:PhysicianTaskPlan,opti
   first=en.unknown;second=local.unknown;
  }
  if(options?.urgent){first+=' '+en.urgent;second+=' '+local.urgent;}
- return {english:first,localized:locale==='en'?null:second};
+ return {english:locale==='en'?first:second,localized:null};
 }
 export function copilotBilingualLines(locale:Locale,plan:PhysicianTaskPlan,options?:{urgent?:boolean;specialty?:string}):string{
  const lines=copilotWorkflowMessage(locale,plan,options);

@@ -1,4 +1,5 @@
 'use client';
+import {confirmCaseModuleSaved} from '@/lib/case-module-window';
 import Link from 'next/link';
 import {useRef,useState} from 'react';
 import {CALCULATORS,calculateClinical,calculationNote,type Calculation} from '@/lib/clinical-calculators';
@@ -19,8 +20,8 @@ export default function CalculatorsPage(){
  function choose(id:string){drafts.current.set(selected,{values,result,externalText,externalId});const draft=drafts.current.get(id);setSelected(id);setValues(draft?.values??{});setResult(draft?.result);setExternalText(draft?.externalText??'');setExternalId(draft?.externalId??'');setExternalReviewed(false);setNotice('');setSaved('');document.getElementById('calculator-active')?.scrollIntoView({block:'start',behavior:'smooth'});}
  function edit(id:string,value:string){setValues(old=>({...old,[id]:value}));setResult(undefined);setNotice('');setSaved('');}
  function calculate(){try{setResult(calculateClinical(c.id,values));setSaved('');setNotice('');}catch(e){setResult(undefined);setNotice(e instanceof Error?t(e.message):t('Расчёт не выполнен. Проверьте ввод.'));}}
- async function save(){if(!result||result.calculatorId!==c.id||!caseId)return;setBusy(true);try{await saveCaseToolNote(caseId,'calculator-'+result.id,calculationNote(result,t));setSaved(caseId+':'+result.id);setNotice(t('Расчёт сохранён в случае.'));}catch(e){setNotice(t(e instanceof Error?e.message:'Не удалось сохранить результат.'));}finally{setBusy(false);}}
- async function saveExternal(){if(!caseId||!externalReviewed||!externalText.trim())return;setBusy(true);try{await saveCaseToolNote(caseId,'calculator-external-'+externalId,[t('Внешний расчёт, перенесённый врачом; автоматически не проверен:'),c.name,externalText.trim(),t('Источник:')+' '+c.source,new Date().toISOString()].join('\n'));setSaved(caseId+':'+externalId);setNotice(t('Расчёт сохранён в случае.'));}catch(e){setNotice(t(e instanceof Error?e.message:'Не удалось сохранить результат.'));}finally{setBusy(false);}}
+ async function save(){if(!result||result.calculatorId!==c.id||!caseId)return;setBusy(true);try{await saveCaseToolNote(caseId,'calculator-'+result.id,calculationNote(result,t));confirmCaseModuleSaved(caseId);setSaved(caseId+':'+result.id);setNotice(t('Расчёт сохранён в случае.'));}catch(e){setNotice(t(e instanceof Error?e.message:'Не удалось сохранить результат.'));}finally{setBusy(false);}}
+ async function saveExternal(){if(!caseId||!externalReviewed||!externalText.trim())return;setBusy(true);try{await saveCaseToolNote(caseId,'calculator-external-'+externalId,[t('Внешний расчёт, перенесённый врачом; автоматически не проверен:'),c.name,externalText.trim(),t('Источник:')+' '+c.source,new Date().toISOString()].join('\n'));confirmCaseModuleSaved(caseId);setSaved(caseId+':'+externalId);setNotice(t('Расчёт сохранён в случае.'));}catch(e){setNotice(t(e instanceof Error?e.message:'Не удалось сохранить результат.'));}finally{setBusy(false);}}
  return <main className="module-page clinical-tools" dir={language==='ar'?'rtl':'ltr'}><Link href="/workspace">← {t('Клинические случаи')}</Link><LanguageSwitcher/><h1>{t('Медицинские калькуляторы')}</h1>
  <p>{t('Материнский набор')}: <strong>{UPSTREAM_CALCULATOR_IDS.length}</strong> · {t('Дополнительные')}: {CALCULATORS.length-UPSTREAM_CALCULATOR_IDS.length} · {t('Всего в каталоге')}: <strong>{CALCULATORS.length}</strong></p>
  <p>{t('Локальные расчёты без ИИ и внешней передачи значений. Проверьте исходные данные и применимость выбранной формулы.')}</p>
@@ -38,5 +39,5 @@ export default function CalculatorsPage(){
  <p><button type="button" disabled={busy} onClick={calculate}>{t('Рассчитать')}</button></p>
  {result&&result.calculatorId===c.id&&<section className="calculator-result" aria-label={t('Результат расчёта')}><h3>{t('Результат расчёта')}</h3><strong>{result.displayValue??result.value.toLocaleString(language,{maximumFractionDigits:2})} {t(result.unit)}</strong>{result.interpretation&&<p>{t(result.interpretation)}</p>}<p>{t('Версия формулы')}: {result.version}</p><button type="button" disabled={busy||!caseId||saved===caseId+':'+result.id} onClick={()=>void save()}>{t('Сохранить расчёт в случай')}</button></section>}
  </>}
- <details><summary>{t('Формула и источник')}</summary><p dir="ltr">{c.formula}</p><a href={c.source} target="_blank" rel="noreferrer">{t('Открыть источник')} ↗</a></details><p role="status" aria-live="polite">{notice}</p></section></div></main>;
+ <details><summary>{t('Формула и источник')}</summary><p dir="ltr">{c.formula}</p><a href={c.source} target="_blank" rel="noreferrer">{t('Открыть источник')} ↗</a></details><p role="status" aria-live="polite">{t(notice)}</p></section></div></main>;
 }

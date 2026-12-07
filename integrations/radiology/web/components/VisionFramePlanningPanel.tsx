@@ -24,8 +24,9 @@ import type { ClnVerifiedLocalEvidence } from "../lib/cln-physician-local-review
 import { createClnFrameRelativeEvidence, type ClnFrameRelativeEvidence } from "../lib/cln-frame-relative-evidence";
 import { sameSeriesR231Facts, type CapturedLocalSpecialist } from "../lib/same-series-r231-cloud-evidence";
 import { sameSeriesLaa950ForReview, type CapturedLocalLaa950 } from "../lib/same-series-laa950-review";
-export default function VisionFramePlanningPanel({ series, comparisonSeries = series, activeSeriesKey, fileById, onOpenSlice, onInspectFinding, capturedSpecialist, capturedLaa950, ichRuntime, publicResearchAuthorized = false, originalDetectorEvidence = null, clnVerifiedLocal = null, fromPrimaryAnalysis = false, primaryActionAvailable = false, primaryAnalysisStage = "idle", researchMode = false, }: {
+export default function VisionFramePlanningPanel({ series, comparisonSeries = series, activeSeriesKey, fileById, onOpenSlice, onInspectFinding, capturedSpecialist, capturedLaa950, ichRuntime, publicResearchAuthorized = false, originalDetectorEvidence = null, clnVerifiedLocal = null, fromPrimaryAnalysis = false, primaryActionAvailable = false, primaryAnalysisStage = "idle", researchMode = false, markedIndices, }: {
     series: readonly DicomSeries[];
+    markedIndices?: readonly number[];
     comparisonSeries?: readonly DicomSeries[];
     activeSeriesKey: string | null;
     fileById: ReadonlyMap<string, File>;
@@ -482,7 +483,7 @@ export default function VisionFramePlanningPanel({ series, comparisonSeries = se
     if (!researchMode && fromPrimaryAnalysis && selected && ["CR", "DX"].includes(selected.modality))
         return <PlainImageAnalysis key={"plain-" + selected.key} series={selected} files={fileById} autoStart/>;
     if (!researchMode && fromPrimaryAnalysis && selected && ["CT", "MR"].includes(selected.modality))
-        return <ReviewedSeriesAnalysis key={"reviewed-series-" + selected.key} series={selected} allSeries={comparisonSeries} clnVerifiedLocal={clnVerifiedLocal} files={fileById} onOpenSlice={onOpenSlice} onInspectFinding={onInspectFinding} detectorStage={primaryAnalysisStage} detectorEvidence={originalDetectorEvidence}/>;
+        return <ReviewedSeriesAnalysis key={"reviewed-series-" + selected.key} series={selected} markedIndices={markedIndices} allSeries={comparisonSeries} clnVerifiedLocal={clnVerifiedLocal} files={fileById} onOpenSlice={onOpenSlice} onInspectFinding={onInspectFinding} detectorStage={primaryAnalysisStage} detectorEvidence={originalDetectorEvidence}/>;
     // Ordinary studies use exact-copy OCR/redaction, physician review and an
     // explicit transfer decision. Never send them through public-only auto OCR.
     if (!researchMode || !fromPrimaryAnalysis || !selected || !fullVolumeCost)

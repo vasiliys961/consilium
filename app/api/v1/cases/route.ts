@@ -1,3 +1,4 @@
+import {readCaseRequest} from '@/lib/case-material-limits';
 import {withModelMode} from "@/lib/model-mode";
 import {verifyPrivacy} from '@/lib/privacy-ticket';
 import {geminiRequestEnv}from'@/lib/gemini-pricing';
@@ -55,8 +56,8 @@ async function handlePost(request: Request) {
   let handedOff=false;
   const controller=new AbortController();
   try {
-    const raw = await request.text();
-    if (raw.length > 15_000_000) return reject("payload_too_large",413);
+    const raw = await readCaseRequest(request);
+    if (raw === null) return reject("payload_too_large",413);
     let body: ConductInput;
     try { body = JSON.parse(raw); } catch { return reject("invalid_json",400); }
     if (!validCaseInput(body))return reject("invalid_case",400);
@@ -73,7 +74,7 @@ async function handlePost(request: Request) {
         const beat=setInterval(()=>send('keepalive',{}),15000);
         timer=setTimeout(()=>{controller.abort();writeTerminalEvent(terminalEvent(runId,'run.failed',{reason:'deadline',durationMs:deadline}));send('error',{code:'deadline'});if(!closed){closed=true;output.close();}},deadline);
         const abort=()=>controller.abort();request.signal.addEventListener('abort',abort,{once:true});
-        const work=body.equipment?.name&&body.draft?.summary?Promise.resolve(attachedCase(body,env)).then(response=>response.json()):analyzeCase(body,{env,reviewed:true,runId,signal:controller.signal,streaming:true,onEvent:event=>{writeTerminalEvent(event);send('progress',event);},onPreview:text=>send('preview',{text})});
+        const work=body.equipment?.name&&body.draft?.summary?Promise.resolve(attachedCase(body,env)).then(response=>response.json()):analyzeCase(body,{env,reviewed:true,runId,signal:controller.signal,streaming:true,onEvent:event=>{writeTerminalEvent(event);send('progress',event);},onPreview:(text,id,stage)=>send('preview',{text,id,stage})});
         finished=work.then(result=>{if(!controller.signal.aborted)send('result',result);}).catch(error=>{writeTerminalEvent(terminalEvent(runId,'run.failed',{reason:error instanceof Error?error.name:'unknown'}));send('error',{code:'analysis'});}).finally(()=>{if(timer)clearTimeout(timer);clearInterval(beat);request.signal.removeEventListener('abort',abort);release();if(!closed){closed=true;output.close();}});
       },cancel(){closed=true;controller.abort();}});
       return new Response(stream,{headers:{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache, no-transform','X-Accel-Buffering':'no'}});

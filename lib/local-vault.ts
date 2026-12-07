@@ -1,7 +1,9 @@
+import {assertWorkspaceCurrent} from './workspace-clean.ts';
 import {createVaultKey,checkVaultKey,seal,unseal,validMeta,type Sealed,type VaultMeta} from './vault-crypto.ts';
+import {notifyCaseLifecycle} from './case-session.ts';
 import type {ClinicalCase} from './casebook.ts';
 
-type SealedCase={id:string;sealed:Sealed};
+type SealedCase={id:string;sealed:Sealed;status?:'active'|'closed';deletedAt?:string};
 type StoredCase=ClinicalCase|SealedCase;
 type Revision={id:'revision';value:string};
 let session:{key:CryptoKey;check:string}|null=null;
@@ -16,6 +18,7 @@ export function lockVault(){session=null;}
 
 export function vaultDatabase():Promise<IDBDatabase>{
  return new Promise((resolve,reject)=>{
+  assertWorkspaceCurrent();
   const request=indexedDB.open('concilium-casebook-v1',2);
   request.onupgradeneeded=()=>{
    const db=request.result;
@@ -69,6 +72,7 @@ async function updateStorage(change:(tx:IDBTransaction,meta:VaultMeta|undefined,
  const db=await vaultDatabase();
  try{
   await new Promise<void>((resolve,reject)=>{
+   assertWorkspaceCurrent();
    const tx=db.transaction(['cases','settings'],'readwrite');
    const settings=tx.objectStore('settings');
    tx.oncomplete=()=>resolve();
@@ -78,6 +82,7 @@ async function updateStorage(change:(tx:IDBTransaction,meta:VaultMeta|undefined,
     try{
      const meta=request.result.find(item=>item.id==='vault');
      const revision=request.result.find(item=>item.id==='revision')?.value;
+     assertWorkspaceCurrent();
      change(tx,meta,revision);
      settings.put({id:'revision',value:crypto.randomUUID()});
     }catch(error){tx.abort();reject(error);}
@@ -108,7 +113,7 @@ async function readCase(record:StoredCase,active?:CryptoKey):Promise<ClinicalCas
 }
 
 async function encryptCase(active:CryptoKey,value:ClinicalCase):Promise<SealedCase>{
- return {id:value.id,sealed:await seal(active,value,'case:'+value.id)};
+ return {id:value.id,status:value.status,deletedAt:value.deletedAt,sealed:await seal(active,value,'case:'+value.id)};
 }
 
 export async function createLocalVault(password:string){
@@ -149,18 +154,29 @@ export async function readVaultCaseById(id:string):Promise<ClinicalCase|undefine
  }finally{db.close();}
 }
 
-export async function writeVaultCase(value:ClinicalCase,remove=false){
+export async function writeVaultCase(value:ClinicalCase,remove=false,allowInactive=false){
  const meta=await readMeta();
  const active=meta?unlockedKey(meta):undefined;
  const record=remove?null:active?await encryptCase(active,value):value;
+ let inactive=false;
  await updateStorage((tx,latestMeta)=>{
   if(latestMeta?.check.data!==meta?.check.data)
    throw Error('Защита хранилища изменилась. Откройте эту страницу заново.');
   if(latestMeta&&unlockedKey(latestMeta)!==active)throw Error('Хранилище заблокировано.');
   const store=tx.objectStore('cases');
-  if(record)store.put(record);
-  else store.delete(value.id);
- });
+  if(!record){store.delete(value.id);return;}
+  // Check lifecycle inside the SAME write transaction, after any other tab's commit.
+  const previous=store.get(value.id) as IDBRequest<StoredCase|undefined>;
+  previous.onsuccess=()=>{
+   if(!allowInactive&&previous.result&&(previous.result.deletedAt||previous.result.status==='closed')){
+    inactive=true;tx.abort();return;
+   }
+   store.put(record);
+  };
+ }).catch(error=>{if(inactive)throw Error('case_not_active');throw error;});
+ if(remove||value.deletedAt||value.status==='closed'){
+  notifyCaseLifecycle(remove?{...value,deletedAt:new Date().toISOString()}:value);
+ }
 }
 
 /** Import a single encrypted portable case without ever overwriting an existing ID.

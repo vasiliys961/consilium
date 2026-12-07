@@ -1,3 +1,4 @@
+import {withProtocolBilling} from '@/lib/concilium-billing';
 import {nativeAudioGuard} from '@/lib/concilium-privacy';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSpeechProvider } from '@/lib/speech-provider';
@@ -10,7 +11,7 @@ import { runWithLlmProvider } from '@/lib/llm-provider';
  * Используется Polza STT с модельным fallback:
  * primary: aiesa/transcribe -> fallback: openai/whisper-large-v3.
  */
-export async function POST(request: NextRequest) {
+async function executeProtocolPost(request: NextRequest) {
   const privacyError=await nativeAudioGuard(request);if(privacyError)return privacyError;
   const formData = await request.formData();
   return runWithLlmProvider(formData.get('provider'), () => transcribeAudio(formData));
@@ -111,3 +112,7 @@ async function transcribeAudio(formData: FormData) {
   }
 }
 
+
+export async function POST(request: NextRequest) {
+  return withProtocolBilling(request,'protocol.transcribe',()=>executeProtocolPost(request));
+}

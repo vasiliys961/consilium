@@ -1,3 +1,4 @@
+import {withProtocolBilling} from '@/lib/concilium-billing';
 import {nativePrivacyGuard} from '@/lib/concilium-privacy';
 import { NextRequest, NextResponse } from 'next/server'
 import { MODELS, sendTextRequestWithUsage } from '@/lib/openrouter'
@@ -41,7 +42,7 @@ Original conversation lines (Tn, speaker roles unverified):
 ${numberedTranscript}`
 }
 
-export async function POST(request: NextRequest) {
+async function executeProtocolPost(request: NextRequest) {
   const privacyError=await nativePrivacyGuard(request);if(privacyError)return privacyError;
   try {
     const responseLanguageInstruction = await getForcedLanguageInstructionForRequest()
@@ -91,3 +92,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
+
+export async function POST(request: NextRequest) {
+  return withProtocolBilling(request,'protocol.draft',()=>executeProtocolPost(request));
+}
