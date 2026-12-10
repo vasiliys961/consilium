@@ -13,11 +13,13 @@ test('recoverable cleanup archives cases/documents, keeps keys, blocks stale pag
  const cases=await new Promise<IDBDatabase>((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
  await put(cases,'cases',{id:'old',context:'synthetic only'});await put(cases,'settings',{id:'vault',check:{data:'ciphertext-only'}});
  const library=await open('MedicalLibraryDB');await put(library,'records',{id:'file',blob:new Blob(['synthetic document'])});
+ await put(cases,'settings',{id:'draft:consult',value:{text:'SYNTHETIC DRAFT'}});await put(cases,'settings',{id:'draft:protocol',value:{text:'SYNTHETIC PROTOCOL'}});
  const backupId=await cleanWorkspace(session);
  assert.equal((await values(cases,'cases')).length,0);assert.equal((await values(library,'records')).length,0);assert.equal((await values(cases,'settings')).length,1);
  assert.equal(local.getItem('provider-key'),'keep');assert.equal(session.getItem('preference'),'keep');assert.equal(session.getItem('doctor-opus-consult-case-draft-v1'),null);
  assert.equal((await latestCleanBackup())?.id,backupId);assert.equal(await cleanWorkspace(session),backupId);
- await put(cases,'cases',{id:'new',context:'keep new work'});await restoreCleanBackup();
+ await put(cases,'cases',{id:'new',context:'keep new work'});await put(cases,'settings',{id:'draft:consult',value:{text:'NEW WORK'}});await restoreCleanBackup();
+ assert.equal((await values(cases,'settings')).find(x=>x.id==='draft:consult')?.value.text,'NEW WORK');assert.equal((await values(cases,'settings')).find(x=>x.id==='draft:protocol')?.value.text,'SYNTHETIC PROTOCOL');
  assert.deepEqual((await values(cases,'cases')).map(x=>x.id).sort(),['new','old']);assert.equal(await (await values(library,'records'))[0].blob.text(),'synthetic document');
  Object.defineProperty(globalThis,'window',{value:{},configurable:true});assert.throws(()=>assertWorkspaceCurrent(),/workspace_was_reset/);Reflect.deleteProperty(globalThis,'window');
  cases.close();library.close();

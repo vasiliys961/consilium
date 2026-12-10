@@ -7,10 +7,10 @@ import {NativeProtocolPrint} from '@/app/components/native-protocol-print';
 import {requestedProtocol} from '@/lib/c11-module-overview';
 import {LanguageSwitcher} from '@/app/components/language-switcher';
 import {preferredInterfaceLanguage} from '@/lib/interface-language';
-import {registerVaultFlush} from '@/lib/local-vault';
+import {readVaultDraft,writeVaultDraft,registerVaultFlush} from '@/lib/local-vault';
 import {useEffect,useRef,useState} from 'react';
 import {caseTitle,readCases,openNewCase,persistCase,persistNativeProtocol,protocolSource,type ClinicalCase} from '@/lib/casebook';
-import {protocolDocumentMessage,protocolExportMessage,nativeProtocolText,protocolForEdition,shouldSwitchProtocolLanguage,type ProtocolEdition} from '@/lib/protocol-bridge';
+import {protocolSnapshotMessage,protocolDocumentMessage,protocolExportMessage,nativeProtocolText,protocolForEdition,shouldSwitchProtocolLanguage,type ProtocolEdition} from '@/lib/protocol-bridge';
 import {localOrigin} from '@/lib/local-ports';
 import {useWorkspaceLanguage} from '@/app/components/workspace-language';
 import {WORKSPACE_LANGUAGES,type WorkspaceLanguage} from '@/lib/workspace-i18n';
@@ -54,7 +54,9 @@ export default function OriginalProtocolModule(){
   savedDocument=requestedDocumentId?requestedProtocol(current?.protocols,requestedDocumentId,documentLanguage,edition==='ru'?'ru':'global'):protocolForEdition(current?.protocols,edition,documentLanguage),
   scratch=requestedDocumentId?undefined:current?.protocolScratchByLocale?.[documentLanguage]??(edition==='ru'?current?.protocolScratch?.ru:plannedLanguages.length?undefined:current?.protocolScratch?.en),
   savedProtocol=scratch?.text??nativeProtocolText(savedDocument),active=status?.[edition],origin=active?.origin??localOrigin(edition==='ru'?'protocolRu':'protocolEn');
- const draftKey=`${selected}:${edition}:${documentLanguage}`;
+ const draftKey=`${selected}:${edition}:${documentLanguage}:${requestedDocumentId}`;
+ const [draftReady,setDraftReady]=useState('');
+ useEffect(()=>{if(!casesLoaded)return;let active=true;void readVaultDraft<{source:string;text:string;state?:Record<string,string>}>('protocol:'+draftKey).then(value=>{if(!active)return;if(value)sessionDrafts.current[draftKey]=value;setDraftReady(draftKey);}).catch(()=>setNotice('Could not restore protocol draft / Не удалось восстановить черновик протокола'));return()=>{active=false;};},[casesLoaded,draftKey]);
  useEffect(()=>{
   setSession(crypto.randomUUID());
   const params=new URLSearchParams(location.search);
@@ -71,18 +73,20 @@ export default function OriginalProtocolModule(){
  async function start(){setStarting(true);setNotice('');try{const response=await fetch('/api/integrations/protocol',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({edition})});if(!response.ok){setStarting(false);setNotice(t('Не удалось запустить приложение протокола.'));}}catch{setStarting(false);setNotice(t('Не удалось запустить приложение протокола.'));}}
  useEffect(()=>{if(active?.running){setStarting(false);setHasLoaded(true);}if(active?.installed&&!active.running&&!attempted.current.has(edition)){attempted.current.add(edition);void start();}},[active?.installed,active?.running,edition,session]);
  useEffect(()=>{if(!starting)return;const timer=setTimeout(()=>{setStarting(false);setNotice(t('Запуск занимает больше обычного. Можно повторить попытку.'));},45000);return()=>clearTimeout(timer);},[starting,t]);
- useEffect(()=>{if(!linked||!session||!casesLoaded||deliveredSession.current===session||(requestedDocumentId&&!savedDocument))return;deliveredSession.current=session;frame.current?.contentWindow?.postMessage({type:'concilium.protocol.context',session,text:source,savedSource:sessionDrafts.current[draftKey]?.source??scratch?.source??savedDocument?.sourceSnapshot,protocol:sessionDrafts.current[draftKey]?.text??savedProtocol,state:sessionDrafts.current[draftKey]?.state??scratch?.state??savedDocument?.nativeState,format:sessionDrafts.current[draftKey]?'reasoning-draft':scratch?'reasoning-draft':savedDocument?.format,locale:documentLanguage},origin);},[linked,session,source,savedProtocol,savedDocument,scratch,origin,casesLoaded,draftKey,documentLanguage,requestedDocumentId]);
+ useEffect(()=>{if(draftReady!==draftKey||!linked||!session||!casesLoaded||deliveredSession.current===session||(requestedDocumentId&&!savedDocument))return;deliveredSession.current=session;frame.current?.contentWindow?.postMessage({type:'concilium.protocol.context',session,text:source,savedSource:sessionDrafts.current[draftKey]?.source??scratch?.source??savedDocument?.sourceSnapshot,protocol:sessionDrafts.current[draftKey]?.text??savedProtocol,state:sessionDrafts.current[draftKey]?.state??scratch?.state??savedDocument?.nativeState,format:sessionDrafts.current[draftKey]?'reasoning-draft':scratch?'reasoning-draft':savedDocument?.format,locale:documentLanguage},origin);},[linked,session,source,savedProtocol,savedDocument,scratch,origin,casesLoaded,draftKey,documentLanguage,requestedDocumentId,draftReady]);
  useEffect(()=>{const receive=(event:MessageEvent)=>{
   if(event.origin!==origin||event.source!==frame.current?.contentWindow||event.data?.session!==session)return;
   const exportRequest=protocolExportMessage(event.data,session,documentLanguage);
   if(exportRequest){if(exportRequest.format==='print')setPrintText(exportRequest.text);else void downloadDocx(nativeProtocolExportCopy(documentLanguage).title,exportRequest.text,documentLanguage).catch(()=>setNotice(nativeProtocolExportCopy(documentLanguage).downloadError));return;}
   if(event.data.type==='concilium.protocol.ready'){setLinked(true);if(edition==='en')frame.current?.contentWindow?.postMessage({type:'concilium.protocol.locale',session,locale:documentLanguage},origin);return;}
   if(event.data.type==='concilium.protocol.locale.active')return;
+  const snapshot=protocolSnapshotMessage(event.data,session);
+  if(snapshot){if(draftReady===draftKey){sessionDrafts.current[draftKey]=snapshot;void writeVaultDraft('protocol:'+draftKey,snapshot).catch(()=>setNotice('Protocol draft not saved / Черновик протокола не сохранён'));}return;}
   if(event.data.type==='concilium.protocol.state'){setBusy(event.data.busy===true);return;}
   const document=protocolDocumentMessage(event.data,session,edition);if(!document)return;
   if(!selected){setHandoff({document,edition,locale:documentLanguage});setDestination('');createdDestination.current='';setNotice('');return;}
   void persistNativeProtocol(selected,document,edition,documentLanguage).then(updated=>{confirmCaseModuleSaved(selected);setCases(old=>[updated,...old.filter(c=>c.id!==updated.id)]);setNotice(t('Протокол сохранён в случае.'));}).catch(error=>setNotice(error instanceof Error?error.message:t('Не удалось сохранить протокол. Текст остаётся в отдельном приложении.')));
- };window.addEventListener('message',receive);return()=>window.removeEventListener('message',receive);},[origin,session,selected,edition,documentLanguage,t,language,setLanguage]);
+ };window.addEventListener('message',receive);return()=>window.removeEventListener('message',receive);},[origin,session,selected,edition,documentLanguage,t,language,setLanguage,draftKey,draftReady]);
  useEffect(()=>registerVaultFlush(async()=>{
   if(!linked||!frame.current?.contentWindow)return;
   const snapshot=await new Promise<{source:string;text:string;state?:Record<string,string>}>((resolve,reject)=>{
@@ -91,9 +95,10 @@ export default function OriginalProtocolModule(){
    window.addEventListener('message',receive);frame.current!.contentWindow!.postMessage({type:'concilium.protocol.snapshot.request',session},origin);
   });
   if(!snapshot.source.trim()&&!snapshot.text.trim())return;
-  if(!selected)throw Error('Выберите случай и сохраните черновик перед блокировкой.');
+  await writeVaultDraft('protocol:'+draftKey,snapshot);
+  if(!selected)return;
   const values=await readCases(),value=values.find(c=>c.id===selected);if(!value)throw Error('Случай не найден.');await persistCase({...value,protocolScratchByLocale:{...value.protocolScratchByLocale,[documentLanguage]:{...snapshot,at:new Date().toISOString()}}});
- }),[linked,origin,session,selected,edition,documentLanguage]);
+ }),[linked,origin,session,selected,edition,documentLanguage,draftKey]);
  async function changeLanguage(next:WorkspaceLanguage){
   const nextEdition=next==='ru'?'ru':'en';
   if(busy||!shouldSwitchProtocolLanguage(next,language,edition,documentLanguage))return;
