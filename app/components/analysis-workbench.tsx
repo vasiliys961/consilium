@@ -1,4 +1,9 @@
 "use client";
+import instrumentStyles from './instrument.module.css';
+import {PhoneImport} from './phone-import';
+import {readVaultDraft,writeVaultDraft,registerVaultFlush} from '@/lib/local-vault';
+import {instrumentDraftKey} from '@/lib/instrument-draft';
+import {persistInstrumentResult} from '@/lib/casebook';
 import EcgFormatHelp from './ecg-format-help';
 import {LocalizedFileInput} from '@/app/components/localized-file-input';
 import {confirmCaseModuleSaved} from '@/lib/case-module-window';
@@ -63,6 +68,7 @@ import { traceDicom } from "@/packages/ecg/wave";
 import { downsample, hearReason, hearWindow, wavBase64, wavDurationSeconds } from "@/packages/translator/wav";
 
 type LocalFile = {
+  originalBinary?:string;originalMime?:string;
   processingModule?:'radiology';
   original?:File;
   frames?: Array<{time:number;image:string}>;
@@ -502,6 +508,11 @@ import {readVaultCaseById} from '@/lib/local-vault';
 import {workbenchRequestText} from '@/lib/workbench-context';
 export default function AnalysisWorkbench({fixedProfile,imageModule=false}:{fixedProfile?:ImageProfile;imageModule?:boolean}) {
   const router=useRouter();
+  const compact=Boolean(fixedProfile==='ecg');
+  const instrument=fixedProfile==='ecg'?'ecg':'images';
+  const [draftLoaded,setDraftLoaded]=useState(!compact),[editedDescription,setEditedDescription]=useState(''),[runId,setRunId]=useState('');
+  const draftKey=useRef(''),originSources=useRef<string[]>([]);
+  const sourceBytes=useRef(new Map<string,{binary:string;mime:string}>());
   const [helpOpen,setHelpOpen]=useState(false);
   const [imageProfile,setImageProfile]=useState<ImageProfile>(fixedProfile??"auto");
   const [progress,setProgress]=useState<AnalysisProgressEvent[]>([]);const [preview,setPreview]=useState("");
@@ -514,11 +525,11 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false}:{fixe
   const [radiologyOpen,setRadiologyOpen]=useState(false);
   const importedCase=useRef('');
   const [bridgeNotice, setBridgeNotice] = useState("");
-  useEffect(()=>{void readCases().then(async values=>{setCasebook(values);const id=new URLSearchParams(location.search).get('case');const value=values.find(c=>c.id===id&&c.status==='active');if(!value||importedCase.current===id)return;importedCase.current=id!;setLinkedCase(value.id);const selectedKey=new URLSearchParams(location.search).get('material');
+  useEffect(()=>{if(compact&&!draftLoaded)return;void readCases().then(async values=>{setCasebook(values);const id=new URLSearchParams(location.search).get('case');const value=values.find(c=>c.id===id&&c.status==='active');if(!value||importedCase.current===id)return;importedCase.current=id!;setLinkedCase(value.id);const selectedKey=new URLSearchParams(location.search).get('material');
     const materials=selectedKey?value.files.filter(file=>materialKey(file)===selectedKey&&(fixedProfile!=='ecg'||materialRoute(file)!=='radiology')):fixedProfile==='ecg'?value.files.filter(file=>materialRoute(file)==='ecg'):[];
     if(selectedKey && !materials.length){setBridgeNotice('Выбранный материал больше не доступен в случае.');return;}
     if(imageModule&&materials.length===1&&materials[0].imageProfile)setImageProfile(materials[0].imageProfile);
-    const loaded=(await Promise.all(materials.map(restoreMaterial))).filter((f):f is File=>f!==null);if(loaded.length){const transfer=new DataTransfer();loaded.forEach(f=>transfer.items.add(f));await addFiles(transfer.files);setFiles(previous=>previous.map(file=>{const source=materials.find(f=>f.name===file.name);return source?{...file,sha256:source.sha256??file.sha256,processingModule:source.processingModule,text:source.text??file.text,imageData:source.image??file.imageData}:file;}));}}).catch(()=>setBridgeNotice('Локальные случаи недоступны.'));},[]);
+    originSources.current=materials.map(materialKey);const loaded=(await Promise.all(materials.map(restoreMaterial))).filter((f):f is File=>f!==null);if(loaded.length){const transfer=new DataTransfer();loaded.forEach(f=>transfer.items.add(f));await addFiles(transfer.files);setFiles(previous=>previous.map(file=>{const source=materials.find(f=>f.name===file.name);return source?{...file,sha256:source.sha256??file.sha256,processingModule:source.processingModule,text:source.text??file.text,imageData:source.image??file.imageData}:file;}));}}).catch(()=>setBridgeNotice('Локальные случаи недоступны.'));},[compact,draftLoaded]);
   async function exportMaterials(){return Promise.all(files.map(async file=>{const original=file.original&&(/\.(dcm|dicom|zip)$/i.test(file.name))?await storeOriginal(file.original):null;return {...(original??{}),name:file.name,bytes:file.bytes,sha256:file.sha256,...(file.processingModule?{processingModule:file.processingModule}:{}),...(file.text?{text:file.text}:{}),...(file.imageData?{image:file.imageData}:{}),...(file.binary?{binary:file.binary}:{}),...(file.frames?.length?{frames:file.frames}:{}),imageProfile,...(imageMeasurements[file.id]?.length?{intakeNote:imageMeasurements[file.id].map(item=>`${item.metric}: ${item.value} ${item.unit}; ${item.basis}`).join('\n')}:{})};}));}
   const [transferring,setTransferring]=useState(false);
   const transferInFlight=useRef(false);
@@ -532,6 +543,7 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false}:{fixe
       const target=create?await openNewCase(cases):cases.find(item=>item.id===linkedCase);
       if (!target || target.status==='closed') throw Error('Выберите открытый случай.');
       const materials=await exportMaterials();
+      if(compact){await persistInstrumentResult(target.id,{module:instrument,runId,description:editedDescription,files:materials,result,sourceKeys:target.id===new URLSearchParams(location.search).get('case')?originSources.current:undefined});await persistInstrumentDraft();if(!confirmCaseModuleSaved(target.id))window.location.assign('/workspace?case='+encodeURIComponent(target.id)+'#saved-results');return;}
       const known=new Set(target.files.map(materialKey));
       const now=new Date().toISOString();
       await persistCase({
@@ -604,6 +616,29 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false}:{fixe
   const copy = text(locale);
   const costAudit = result ? summarizeModelCosts(result.cost) : null;
 
+  const instrumentSnapshot=useRef({files,note,result,editedDescription,runId,linkedCase,selectedId,masks,imageMeasurements,originSources:originSources.current});
+  instrumentSnapshot.current={files,note,result,editedDescription,runId,linkedCase,selectedId,masks,imageMeasurements,originSources:originSources.current};
+  const draftWrites=useRef(Promise.resolve());
+  async function persistInstrumentDraft(){
+    if(!compact||!draftLoaded)return;const snapshot=instrumentSnapshot.current;
+    const pending=draftWrites.current.catch(()=>{}).then(async()=>{
+    const packed=await Promise.all(snapshot.files.map(async file=>{let bytes=sourceBytes.current.get(file.sha256);if(!bytes&&file.original){if(file.original.size>64*1024*1024)throw Error('File too large for local draft');bytes={binary:base64Of(new Uint8Array(await file.original.arrayBuffer())),mime:file.original.type};sourceBytes.current.set(file.sha256,bytes);}const {original,url,...rest}=file;return {...rest,originalBinary:bytes?.binary??file.originalBinary,originalMime:bytes?.mime??file.originalMime,url:''};}));
+    await writeVaultDraft(draftKey.current,{...snapshot,files:packed});
+    });draftWrites.current=pending;return pending;
+  }
+  useEffect(()=>{if(!compact)return;let active=true;draftKey.current=instrumentDraftKey(instrument,new URLSearchParams(location.search));
+    void readVaultDraft<typeof instrumentSnapshot.current>(draftKey.current).then(async draft=>{
+      if(!active)return;
+      if(draft){const owner=new URLSearchParams(location.search).get('case');const cases=await readCases();if(owner&&!cases.some(c=>c.id===owner&&!c.deletedAt&&(!draft.originSources?.length||draft.originSources.every(k=>c.files.some(f=>materialKey(f)===k)))))throw Error('Source changed');
+        const restored=draft.files.map(file=>{const original=file.originalBinary?new File([Uint8Array.from(atob(file.originalBinary),c=>c.charCodeAt(0))],file.name,{type:file.originalMime}):undefined;return {...file,original,url:file.imageData??(original?URL.createObjectURL(original):'')};});
+        setFiles(restored);setNote(draft.note);setResult(draft.result);setEditedDescription(draft.editedDescription);setRunId(draft.runId||crypto.randomUUID());setLinkedCase(owner||draft.linkedCase);setSelectedId(draft.selectedId);setMasks(draft.masks??{});setImageMeasurements(draft.imageMeasurements??{});originSources.current=draft.originSources??[];if(owner&&restored.length)importedCase.current=owner;
+      }else setRunId(crypto.randomUUID());
+      if(active)setDraftLoaded(true);
+    }).catch(()=>setBridgeNotice('Не удалось открыть локальный черновик. Вернитесь в случай.'));
+    return()=>{active=false;};
+  },[compact,instrument]);
+  useEffect(()=>{if(compact&&draftLoaded)void persistInstrumentDraft().catch(()=>setBridgeNotice('Черновик не сохранён. Сохраните оригинал на диске.'));},[compact,draftLoaded,files,note,result,editedDescription,runId,linkedCase,selectedId,masks,imageMeasurements]);
+  useEffect(()=>registerVaultFlush(persistInstrumentDraft),[compact,draftLoaded]);
   useEffect(() => () => listenRef.current?.(), []);
 
 
@@ -992,7 +1027,7 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false}:{fixe
         },{onProgress:event=>setProgress(old=>[...old.slice(-20),event]),onPreview:setPreview});if(!body.draft||!body.gateway)throw new Error('Сервис не вернул завершённый результат.');}
     catch(error){setPreview('');setCaseError(true);setCaseErrorMessage(error instanceof Error?error.message:'Разбор не выполнен.');setAnalyzing(false);return;}
     setCaseError(false);
-    setResult(body);
+    setResult(body);if(compact){setEditedDescription(body.draft.studyReports?.length?studyReportsText(body.draft.studyReports):body.draft.summary);setRunId(crypto.randomUUID());}
     setHistory(current => [body, ...current].slice(0, 8));setRevision(0);
     setAnalyzing(false);
     setClip(null);
@@ -1063,6 +1098,29 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false}:{fixe
     return () => { image.removeEventListener("load", draw);observer.disconnect(); };
   }, [inkBoxes, selected?.url]);
 
+  if(compact){
+    if(!draftLoaded)return <main className={instrumentStyles.module}><p role="status">{bridgeNotice?t(bridgeNotice):t('Проверяем локальное хранилище…')}</p></main>;
+    const addOne=async(file:File)=>{const transfer=new DataTransfer();transfer.items.add(file);await addFiles(transfer.files);};
+    const owner=casebook.find(c=>c.id===linkedCase);
+    return <main className={instrumentStyles.module} dir={direction(locale)}><header><h1>{t('ЭКГ')}</h1><LanguageSwitcher disabled={analyzing}/></header>
+      <details><summary>{t('Открыть ЭКГ')}</summary><LocalizedFileInput type="file" multiple disabled={analyzing} aria-label={t('Открыть ЭКГ')} onChange={e=>{void addFiles(e.target.files);e.target.value='';}}/><PhoneImport purpose="inbox" sessionId={draftKey.current} locale={locale} disabled={analyzing} buttonLabel="С телефона" onFile={addOne}/></details>
+      <details><summary>{t('Форматы и справка')}</summary><EcgFormatHelp language={language}/></details>
+      {owner&&<details><summary>{t('Контекст случая')} · {caseTitle(owner,t('Клинический случай'))}</summary><p style={{whiteSpace:'pre-wrap'}}>{owner.context}</p></details>}
+      {bridgeNotice&&<p role="status">{t(bridgeNotice)}</p>}
+      <ul>{files.map(file=><li key={file.id}><button disabled={analyzing} aria-pressed={selectedId===file.id} onClick={()=>setSelectedId(file.id)}>{file.name}</button> <button disabled={analyzing} onClick={()=>{setFiles(values=>values.filter(f=>f.id!==file.id));if(selectedId===file.id)setSelectedId(null);}}>{t('Удалить')}</button></li>)}</ul>
+      <section className={instrumentStyles.viewer}><h2>{t('Просмотр выбранного исследования')}</h2>
+       {ecgTrace?<><canvas ref={ecgRef} role="img" aria-label={t('ЭКГ')}/><p>{ecgTrace.samplingRate?ecgTrace.samplingRate+' Hz':t('Частота дискретизации не указана')} · {ecgTrace.leads.I.length} {t('Отсчётов')}</p>{!ecgTrace.samplingRate&&selected?.text&&/\.csv$/i.test(selected.name)&&<label>{t('Частота дискретизации, Гц')}<input type="number" min={1} max={10000} onBlur={e=>{const hz=Number(e.target.value);if(Number.isFinite(hz)&&hz>0&&hz<=10000)setFiles(values=>values.map(f=>f.id===selected.id?{...f,text:'sampling_rate,'+hz+'\n'+f.text}:f));}}/></label>}</>:selected?.image?<img src={selected.imageData??selected.url} alt={selected.name}/>:selected?.pdf?<iframe title={selected.name} src={selected.url}/>:selected?.video?<video controls src={selected.url}/>:<p>{selected?sheetReason:t('Добавьте файл')}</p>}
+      </section>
+      {ecgTrace?<div className={instrumentStyles.evidence}><section><h2>{t('Цифровые измерения')}</h2>{result?.ecgEvidence?.measurements?<><dl>{Object.entries(result.ecgEvidence.measurements.values??{}).map(([key,value])=><div key={key}><dt>{key==='heart_rate_bpm'?t('ЧСС'):key==='axis_degrees'?'QRS °':key==='st_displacement'?'ST':key.replace(/_ms$/,'').replace(/_bazett/,' Bazett').replace(/_/g,' ').toUpperCase()}</dt><dd>{value===null?t('Не измерено'):value.toLocaleString(locale)} {key.endsWith('_ms')?'ms':key==='heart_rate_bpm'?t('уд/мин'):''}</dd></div>)}</dl><p>{t('Проверьте измерения. Амплитуда указана в единицах исходного сигнала, не в миллиметрах.')}</p><details><summary>{t('Технический статус')}</summary><p>{result.ecgEvidence.measurements.method}</p><p>{result.ecgEvidence.measurements.note}</p></details></>:<p>{t('Измерения ещё не получены.')}</p>}</section><section><h2>{t('Подсказки ECGFounder')}</h2><p>{t('Оценки классификатора не являются диагнозом или вероятностью болезни.')}</p>{result?.ecgEvidence?.cleared.map(item=><p key={item.label}>{item.label} · {item.score.toFixed(3)}</p>)}{result?.ecgEvidence?.reason&&<><p>{t('ECGFounder не оценил запись. Проверьте технический статус.')}</p><details><summary>{t('Технический статус')}</summary><p>{result.ecgEvidence.reason}</p></details></>}</section></div>:<p>{t('Визуальное описание не является цифровыми измерениями.')}</p>}
+      <label>{t('Ваш вопрос к материалам')}<textarea rows={3} disabled={analyzing} value={note} onChange={e=>setNote(e.target.value)}/></label>
+      <button disabled={analyzing||!files.length} onClick={()=>void openCase()}>{analyzing?t('Разбираем материалы…'):t('Получить описание')}</button>
+      {analyzing&&<AnalysisProgress events={progress} preview={preview}/>} {caseError&&<p role="alert">{t(caseErrorMessage)}</p>}
+      <h2>{t('Результат')}</h2><label>{t('Предварительное описание')}<textarea rows={10} maxLength={100000} disabled={analyzing} value={editedDescription} onChange={e=>setEditedDescription(e.target.value)}/></label>
+      {result?.draft.studyReports?.flatMap(r=>r.limitations).map((limit,i)=><p key={i}>{limit}</p>)}
+      <details><summary>{t('Сохранить результат в случай')}</summary><select aria-label={t('Сохранить результат в случай')} value={linkedCase} disabled={analyzing||transferring} onChange={e=>setLinkedCase(e.target.value)}><option value="">{t('Работать отдельно')}</option>{casebook.filter(c=>c.status==='active'&&!c.deletedAt).map(c=><option key={c.id} value={c.id}>{caseTitle(c,t('Клинический случай'))}</option>)}</select><button disabled={!linkedCase||!editedDescription.trim()||transferring||analyzing} onClick={()=>void transferToCase()}>{t('Сохранить и вернуться')}</button></details>
+      <button disabled={!editedDescription.trim()} onClick={()=>void downloadDocx(t('Заключение ЭКГ'),editedDescription,locale)}>{t('Скачать описание DOCX')}</button>
+    </main>;
+  }
   return (
     <main className="case">
       <header className="bar">

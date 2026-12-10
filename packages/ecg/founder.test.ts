@@ -58,10 +58,10 @@ test("a short recording never reaches the network", async () => {
 
 test('digital measurements reach the report even when classifier weights are unavailable', async () => {
  const measured = await assessTracing({name:'strip.csv',text:tenSeconds()},'en',{
-  names:[],run:async()=>JSON.stringify({ok:false,code:'weights',measurements:{available:true,method:'Synthetic delineation',lines:[{name:'HR',value:'60 bpm'}],description:'Synthetic tracing',note:'Check fiducials'}}),
+  names:[],run:async()=>JSON.stringify({ok:false,code:'weights',measurements:{available:true,method:'Synthetic delineation',heart_rate_bpm:60,pq_ms:140,lines:[{name:'HR',value:'60 bpm'}],description:'Synthetic tracing',note:'Check fiducials'}}),
  });
  assert.equal(measured?.status,'not_assessed');
- assert.equal(measured?.measurements?.lines[0].value,'60 bpm');
+ assert.equal(measured?.measurements?.lines[0].value,'60 bpm');assert.equal(measured?.measurements?.values?.heart_rate_bpm,60);assert.equal(measured?.measurements?.values?.pq_ms,140);
  assert.match(networkObservation(measured!),/HR: 60 bpm/);
  assert.match(networkObservation(measured!),/No detector class is confirmed/);
 });

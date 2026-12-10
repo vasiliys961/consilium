@@ -8,7 +8,7 @@ import {CURRENT_MEDICATIONS_HEADING} from './drug-interaction-rules.ts';
 import {studyReportsText} from './study-report.ts';
 import type { CaseFile, CaseResult } from './conductor';
 import { ecgEvidenceText, radiologyEvidenceText, type RadiologyModuleReport } from './module-evidence.ts';
-export type Event = { id: string; at: string; kind: 'note' | 'decision' | 'question'; text: string; editedAt?:string; revisions?:Array<{at:string;text:string}> };
+export type Event = { moduleResult?:{module:'ecg'|'images'|'ultrasound'|'sonopus';sources:Array<{key:string;name:string}>}; id: string; at: string; kind: 'note' | 'decision' | 'question'; text: string; editedAt?:string; revisions?:Array<{at:string;text:string}> };
 type VisualEvidence = { key: string; readings: NonNullable<CaseResult['visualReadings']>; items?: Array<{fileKey:string; reading:NonNullable<CaseResult['visualReadings']>[number]}> };
 export type AnalysisKind = 'question' | 'analysis' | 'management' | 'council' | 'summary';
 export type Analysis = { requestOptionsKey?: string; question?:string; kind?:AnalysisKind; clinicalContext?:string; newFacts?:string; dynamics?:{startedAt:string;files:string[]}; reusedSources?:string[]; inputSignature?: string; materialsKey?: string; visualEvidence?: VisualEvidence; id: string; at: string; context: string; result: CaseResult };
@@ -661,6 +661,22 @@ export async function persistConsultationHandoff(caseId:string,question:string,r
   }
   const materials=new Map(current.files.map(f=>[materialKey(f),f]));for(const f of files)materials.set(materialKey(f),f);
   const updated={...current,question:current.question||question,events,files:[...materials.values()],updated:at};
+  await writeVaultCase(updated);return updated;
+ });
+}
+
+/** Explicit native-tool save, source-bound and idempotent; never overwrites the physician question. */
+export async function persistInstrumentResult(caseId:string,input:{module:'ecg'|'images'|'ultrasound'|'sonopus';runId:string;description:string;files:CaseFile[];result?:CaseResult|null;sourceKeys?:string[]}){
+ if(!input.description.trim()||input.description.length>100000)throw Error('A reviewed description is required');
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([input.runId,input.description,input.files.map(materialKey)])));
+ const id='instrument-'+input.module+'-'+Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+ return serialCaseWrite(caseId,async()=>{
+  const current=await readVaultCaseById(caseId);if(!current||current.status!=='active'||current.deletedAt)throw Error('case_not_active');
+  if(input.sourceKeys?.some(key=>!current.files.some(f=>materialKey(f)===key)))throw Error('Source material changed; reopen the case');
+  if(current.events.some(e=>e.id===id))return current;
+  const files=[...current.files];for(const file of input.files){const index=files.findIndex(f=>materialKey(f)===materialKey(file)||!f.sha256&&f.name===file.name&&f.text===file.text);if(index<0)files.push(file);else files[index]={...files[index],...file};}
+  const at=new Date().toISOString();const event:Event={id,at,kind:'note',text:input.description,moduleResult:{module:input.module,sources:input.files.map(f=>({key:materialKey(f),name:f.name}))}};
+  const updated={...current,files,events:[...current.events,event],analyses:input.result?[{id,at,kind:'analysis' as const,question:input.module,context:input.description,result:input.result},...current.analyses]:current.analyses,updated:at};
   await writeVaultCase(updated);return updated;
  });
 }

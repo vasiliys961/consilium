@@ -17,7 +17,7 @@ export interface NetworkClass {
 }
 
 export interface TracingAssessment {
-  measurements?: { method: string; description: string; lines: Array<{ name: string; value: string }>; note: string };
+  measurements?: { values?:Record<string,number|null>; method: string; description: string; lines: Array<{ name: string; value: string }>; note: string };
   source: string;
   status: "read" | "not_assessed";
   cleared: NetworkClass[];
@@ -221,7 +221,7 @@ export async function assessTracing(
       reason: say(locale, "The ECG network did not answer in time.", "Сеть ЭКГ не ответила вовремя."),
     };
   }
-  let parsed: { ok?: boolean; code?: string; scores?: Array<{ label?: unknown; score?: unknown }>; measurements?: { available?: boolean; method?: string; description?: string; lines?: Array<{name?:unknown;value?:unknown}>; note?: string } };
+  let parsed: { ok?: boolean; code?: string; scores?: Array<{ label?: unknown; score?: unknown }>; measurements?: { [key:string]:unknown; available?: boolean; method?: string; description?: string; lines?: Array<{name?:unknown;value?:unknown}>; note?: string } };
   try {
     parsed = JSON.parse(raw) as typeof parsed;
   } catch {
@@ -236,6 +236,7 @@ export async function assessTracing(
   }
   const measured = parsed.measurements;
   const measurements = measured?.available === true && Array.isArray(measured.lines) ? {
+    values:Object.fromEntries(['heart_rate_bpm','rr_ms','axis_degrees','p_ms','pq_ms','qrs_ms','qt_ms','qtc_bazett_ms','st_displacement'].map(key=>[key,typeof measured[key]==='number'&&Number.isFinite(measured[key])?measured[key] as number:null])),
     method: String(measured.method ?? '').slice(0, 180),
     description: String(measured.description ?? '').slice(0, 2200),
     note: String(measured.note ?? '').slice(0, 1800),
