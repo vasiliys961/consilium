@@ -33,3 +33,6 @@ export function workspaceSaveError(message:string){return /^workspace_(changed_d
 export function workspaceNeedsSave(value:ClinicalCase|null,flushed:string){
  return Boolean(value&&value.status==='active'&&!value.deletedAt&&JSON.stringify([value.id,value.updated,value.workspaceDraft])!==flushed);
 }
+
+/** A late initial read must never replace a case selected or created meanwhile. */
+export function workspaceLoadStillCurrent(requestedPath:string,currentPath:string){return requestedPath===currentPath;}

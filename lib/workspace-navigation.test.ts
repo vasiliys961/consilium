@@ -53,3 +53,12 @@ test('a durable nonempty question draft does not trigger a leave warning; newer 
  assert.equal(workspaceNeedsSave({...value,workspaceDraft:{...value.workspaceDraft,note:'New unsaved fact'}},flushed),true);
  assert.equal(workspaceNeedsSave(null,''),false);
 });
+
+test('a late initial list cannot clear a newly created case URL',async()=>{
+ const {workspaceLoadStillCurrent}=await import('./workspace-navigation.ts');
+ let path='/workspace',selected='';const requested=path;let resolve!:()=>void;const delayed=new Promise<void>(done=>resolve=done);
+ const load=delayed.then(()=>{if(workspaceLoadStillCurrent(requested,path)){selected='';path='/workspace';}});
+ selected='new-synthetic';path='/workspace?case='+selected;resolve();await load;
+ assert.equal(selected,'new-synthetic');assert.equal(path,'/workspace?case=new-synthetic');
+ assert.equal(workspaceLoadStillCurrent(path,path),true);
+});

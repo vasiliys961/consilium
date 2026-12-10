@@ -1,7 +1,7 @@
 'use client';
 import {setCaseTrashed} from '@/lib/casebook';
 import {caseModuleWindowHref,onCaseModuleSaved} from '@/lib/case-module-window';
-import {preserveStableWorkspace,workspaceSaveError,workspaceNeedsSave,workspaceEditorDraft} from '@/lib/workspace-navigation';
+import {preserveStableWorkspace,workspaceSaveError,workspaceNeedsSave,workspaceLoadStillCurrent,workspaceEditorDraft} from '@/lib/workspace-navigation';
 import {retrieveLibraryEvidence} from '@/lib/library-retrieval';
 import{materialKey,materialRoute,moduleHref}from'@/lib/material-routing';
 import {saveCaseToolNote} from '@/lib/case-tool-note';
@@ -94,6 +94,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     const [showTrash,setShowTrash]=useState(false);
     const [editingEvent,setEditingEvent]=useState<string>();
     const [saving,setSaving]=useState(false);
+    const [workspaceLoaded,setWorkspaceLoaded]=useState(false);
     const [cases, setCases] = useState<ClinicalCase[]>([]);
     const [current, setCurrent] = useState<ClinicalCase | null>(null);
     useCaseSessionGuard(current?.id,true);
@@ -172,14 +173,15 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     }
     useEffect(() => {
         let active = true;
-        if(storageAvailable)readCases(true).then(async saved => {
-            if (!active) return;
+        const requestedPath=window.location.pathname+window.location.search;
+        const query=new URLSearchParams(window.location.search);
+        if(storageAvailable){setWorkspaceLoaded(false);void readCases(true).then(async saved => {
+            if (!active||!workspaceLoadStillCurrent(requestedPath,window.location.pathname+window.location.search)) return;
             setCases(saved);
             if (!home) {
-                const query = new URLSearchParams(window.location.search);
                 if (query.get('new') === '1') {
                     const value = await openNewCase(saved);
-                    if (active) {
+                    if (active&&workspaceLoadStillCurrent(requestedPath,window.location.pathname+window.location.search)) {
                       setCurrent(value);window.history.replaceState(window.history.state,'',`/workspace?case=${encodeURIComponent(value.id)}`);
                       const transfer=consumeSpecialistCaseDraft(value.id);
                       if(transfer){setCaseQuestion(transfer.question);setTab('analysis');}
@@ -202,7 +204,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
                     }
                 }
             }
-        }).catch(() => { if (active) setNotice('Не удалось открыть локальное хранилище. Экспортируйте случай перед закрытием.'); });
+        }).catch(() => { if (active) setNotice('Не удалось открыть локальное хранилище. Экспортируйте случай перед закрытием.'); }).finally(()=>{if(active)setWorkspaceLoaded(true);});}
         fetch('/api/status').then(r => r.json()).then(v => { if (active) setConfigured(v.configured); }).catch(() => { if (active) setConfigured(false); });
         return () => { active = false; };
     }, [home,storageAvailable]);
@@ -256,13 +258,14 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         setSaving(true);
         try{
         await flushDraft();
-        const value=await openNewCase(cases);setCurrent(value);setCases(await readCases(true));window.history.replaceState(window.history.state,'',`/workspace?case=${encodeURIComponent(value.id)}`);
+        const value=await openNewCase(cases);setCurrent(value);window.history.replaceState(window.history.state,'',`/workspace?case=${encodeURIComponent(value.id)}`);
         setTab('context');setProtocolOffer(null);
         setSection('cases');
         setNotice('');
         setDirty(false);
         setEventDrafts(EMPTY_EVENT_DRAFTS);setEditingEvent(undefined);
         setCaseQuestion('');
+        setCases(await readCases(true));
         window.scrollTo({top:0,behavior:'instant'});
         }catch{setNotice('Не удалось сохранить изменения. Останьтесь в случае и повторите сохранение.');}
         finally{setSaving(false);}
@@ -376,7 +379,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         setUploading(false);
         return added.length>0;
     }
-    const canAnalyze = Boolean(current && !current.deletedAt && current.status==='active' && configured && !busy && !uploading);
+    const canAnalyze = Boolean(current && !current.deletedAt && current.status==='active' && configured && workspaceLoaded && !saving && !busy && !uploading);
     async function analyze(snapshot = current, requestedTask = task, withCouncil = false, kind:AnalysisKind = 'analysis', explicitQuestion?:string, dynamics?:Analysis['dynamics']) {
         if (!snapshot || !canAnalyze || analysisRequest.current)
             return;
@@ -559,6 +562,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         }finally{setSaving(false);}
     };
     const noticeBox = notice && <div role="status" className={styles.notice}>{t(notice)}<button aria-label={t("Закрыть уведомление")} onClick={() => setNotice('')}>×</button></div>;
+    if(storageAvailable&&!workspaceLoaded)return <main><p role="status">{t('Проверяем локальное хранилище…')}</p></main>;
     return <div className={styles.shell} onClickCapture={event=>{const link=(event.target as HTMLElement).closest('a');if(!link||event.defaultPrevented||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||link.target==='_blank')return;const url=new URL(link.href,location.href);if(url.origin!==location.origin||url.pathname==='/workspace')return;
        if(url.pathname==='/'){event.preventDefault();event.stopPropagation();void navigateWithCase('/');return;}
        if(['/workbench','/radiology','/ecg','/images','/ultrasound','/sonopus','/genetics','/protocol','/drug-checker','/drug-labels','/guidelines','/library','/scanner','/calculators','/link-collection','/hub','/translator','/consult','/billing'].some(path=>url.pathname===path||url.pathname.startsWith(path+'/'))){
