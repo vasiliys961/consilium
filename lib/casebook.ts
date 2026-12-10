@@ -647,7 +647,7 @@ export function decisionDocument(value:ClinicalCase):string{
 }
 
 /** Explicit consult transfer: question, unverified replies and original materials stay separate. */
-export async function persistConsultationHandoff(caseId:string,question:string,replies:readonly {question:string;text:string}[],files:readonly CaseFile[]){
+export async function persistConsultationHandoff(caseId:string,question:string,replies:readonly {question:string;text:string;model?:string;sources?:readonly {title:string;url:string|null;year?:string|null}[]}[],files:readonly CaseFile[]){
  const digest=async(text:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('');
  const questionId='consult-question-'+await digest(question);
  const entries=await Promise.all(replies.map(async reply=>({id:'consult-'+await digest(JSON.stringify(reply)),reply})));
@@ -657,7 +657,7 @@ export async function persistConsultationHandoff(caseId:string,question:string,r
   if(question&&current.question&&question!==current.question&&!events.some(e=>e.id===questionId))events.push({id:questionId,at,kind:'question',text:question});
   for(const {id,reply}of entries){
    if(!events.some(e=>e.id===id+'-question'))events.push({id:id+'-question',at,kind:'question',text:reply.question});
-   if(!events.some(e=>e.id===id))events.push({id,at,kind:'note',text:'Specialist reply · not verified by a physician\n'+reply.text});
+   if(!events.some(e=>e.id===id))events.push({id,at,kind:'note',text:['Specialist reply · not verified by a physician',reply.model?`Model: ${reply.model}`:'',reply.model==='anthropic/claude-haiku-5.5'?'Training response · Haiku · physician review required':'',reply.text,...(reply.sources??[]).map((source,index)=>`[${index+1}] ${source.title}${source.year?' · '+source.year:''}${source.url?.startsWith('https://')?'\n'+source.url:''}`)].filter(Boolean).join('\n')});
   }
   const materials=new Map(current.files.map(f=>[materialKey(f),f]));for(const f of files)materials.set(materialKey(f),f);
   const updated={...current,question:current.question||question,events,files:[...materials.values()],updated:at};

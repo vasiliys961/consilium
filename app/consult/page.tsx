@@ -1,4 +1,5 @@
 'use client';
+import {MODELS} from '@/lib/cost';
 import {readVaultDraft,writeVaultDraft,registerVaultFlush} from '@/lib/local-vault';
 import {useCaseSessionGuard} from '@/app/components/case-session-guard';
 
@@ -51,12 +52,13 @@ function ReplyContent({ reply }: { reply: ConsultReply }) {
   const { t } = useWorkspaceLanguage();
   return <>
     <AnswerMarkdown text={reply.text} />
+    <p className={styles.hint} role="note">{t(reply.model===MODELS.haiku?'Учебный режим · Haiku 5.5. Те же сценарии станции; мнения консилиума — перспективы одной модели. Результат требует проверки врачом.':'Результат — черновик. Проверяйте диагнозы, дозы, противопоказания и ссылки.')}</p>
     <small>
       {CONSULT_MODELS.find(item => item.id === reply.model)?.label ?? reply.model}
       {reply.depth && ` · ${t(reply.depth === 'brief' ? 'Кратко' : 'Развёрнуто')}`}
       {reply.usageComplete && ` · ≈ $${reply.cost.toFixed(4)}`}
     </small>
-    {!!reply.sources.length && <details className={styles.sources}>
+    {!!reply.sources.length && <details open className={styles.sources}>
       <summary>{t('Источники для проверки')} · {reply.sources.length}</summary>
       <ol>
         {reply.sources.map(source => <li key={source.pmid ?? source.url ?? source.title}>
@@ -67,7 +69,7 @@ function ReplyContent({ reply }: { reply: ConsultReply }) {
         </li>)}
       </ol>
     </details>}
-    {reply.searched && !reply.sources.length && <p className={styles.hint}>{t('В ответе нет материалов академического поиска.')}</p>}
+    {!reply.sources.length && <p className={styles.hint}>{t('В ответе нет материалов академического поиска.')}</p>}
   </>;
 }
 

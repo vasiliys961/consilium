@@ -54,3 +54,11 @@ test('Encrypted backup includes independent drafts, preserves local work on rest
 test('Rapid draft writes retain the last submitted edit',async()=>{await Promise.all([writeVaultDraft('ordered',{n:1}),writeVaultDraft('ordered',{n:2}),writeVaultDraft('ordered',{n:3})]);assert.equal((await readVaultDraft<{n:number}>('ordered'))?.n,3);});
 
 test('an older instrument tab cannot overwrite a newer draft, including encrypted records',async()=>{const name='instrument-version-check';const initial=await readVaultDraftVersioned(name);const version=await writeVaultDraftVersioned(name,{text:'new draft'},initial.revision);await assert.rejects(writeVaultDraftVersioned(name,{text:'stale tab'},initial.revision),/draft_changed_in_another_tab/);const current=await readVaultDraftVersioned<{text:string}>(name);assert.equal(current.revision,version);assert.equal(current.value?.text,'new draft');});
+
+
+test('consult handoff retains training provenance and retrieved source links without duplicating the reply',async()=>{
+ const c=newCase();await persistCase(c);
+ const replies=[{question:'SYNTHETIC source check',text:'Provisional answer [1].',model:'anthropic/claude-haiku-5.5',sources:[{title:'Verified synthetic guideline record',url:'https://example.org/guideline',year:'2026'},{title:'Unsafe reference',url:'javascript:alert(1)',year:null}]}];
+ await persistConsultationHandoff(c.id,'SYNTHETIC source check',replies,[]);await persistConsultationHandoff(c.id,'SYNTHETIC source check',replies,[]);
+ const saved=(await readVaultCaseById(c.id))!;const notes=saved.events.filter(e=>e.kind==='note');assert.equal(notes.length,1);assert.match(notes[0].text,/Training response/);assert.match(notes[0].text,/https:\/\/example.org\/guideline/);assert.match(notes[0].text,/2026/);assert.doesNotMatch(notes[0].text,/javascript:/);assert.equal(saved.question,'SYNTHETIC source check');
+});
