@@ -616,5 +616,7 @@
   "Ссылка не означает, что документ прочитан.": "A link does not mean the document has been read.",
   "Найти документ и ссылку": "Find a document and link",
   "Обсудить содержание": "Discuss the content",
-  "Сохранение вернёт результат в выбранный случай.": "Saving returns the result to the selected case."
+  "Сохранение вернёт результат в выбранный случай.": "Saving returns the result to the selected case.",
+  "Для быстрого вопроса, протокола и самостоятельного инструмента случай не нужен. Для сложного разбора откройте клинический случай. Copilot находится в разделе помощи.": "A quick question, note or independent tool works without a case. Open a clinical case for a complex review. Copilot is in Help.",
+  "Copilot находится в разделе помощи /help: он объясняет действия станции и помогает выбрать инструмент. Клинические запросы запускает врач.": "Copilot is in Help at /help. It explains station actions and helps choose a tool. The clinician starts clinical requests."
 }

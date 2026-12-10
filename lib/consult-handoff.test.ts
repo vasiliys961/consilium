@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
 import {newCase,persistCase,persistConsultationHandoff,caseAnalysisInput} from './casebook.ts';
-import {readVaultCaseById,readVaultDraft,writeVaultDraft,createLocalVault,lockVault,openLocalVault,vaultDatabase} from './local-vault.ts';
+import {readVaultCaseById,readVaultDraft,writeVaultDraft,createLocalVault,lockVault,openLocalVault,vaultDatabase,exportVault,restoreVault} from './local-vault.ts';
 test('Consultation transfer separates question, replies and selected material, and deduplicates retries',async()=>{
  const c=newCase();await persistCase(c);
  const file={name:'synthetic.txt',text:'Fixture only',sha256:'a'.repeat(64)};
@@ -38,3 +38,17 @@ test('Unchecked study and excerpt are excluded from the actual analysis input',(
 });
 
 test('Transfer into an existing case preserves its question and records the new question separately',async()=>{const c=newCase();c.question='Original question';await persistCase(c);await persistConsultationHandoff(c.id,'New consult question',[],[]);const saved=(await readVaultCaseById(c.id))!;assert.equal(saved.question,'Original question');assert.ok(saved.events.some(e=>e.kind==='question'&&e.text==='New consult question'));});
+
+test('Encrypted backup includes independent drafts, preserves local work on restore and encrypts existing plaintext drafts',async()=>{
+ await writeVaultDraft('backup-only',{text:'SYNTHETIC BACKUP DRAFT'});
+ const backup=await exportVault();assert.ok(!backup.includes('SYNTHETIC BACKUP DRAFT'));
+ lockVault();await new Promise<void>((resolve,reject)=>{const request=indexedDB.deleteDatabase('concilium-casebook-v1');request.onsuccess=()=>resolve();request.onerror=()=>reject(request.error);});
+ await writeVaultDraft('consult-test',{question:'SYNTHETIC LOCAL WORK'});
+ await restoreVault(backup,'synthetic-test-password-123');
+ assert.equal((await readVaultDraft<{text:string}>('backup-only'))?.text,'SYNTHETIC BACKUP DRAFT');
+ assert.equal((await readVaultDraft<{question:string}>('consult-test'))?.question,'SYNTHETIC LOCAL WORK');
+ const db=await vaultDatabase();const raw=await new Promise<unknown>(resolve=>{const q=db.transaction('settings').objectStore('settings').getAll();q.onsuccess=()=>resolve(q.result);});db.close();assert.ok(!JSON.stringify(raw).includes('SYNTHETIC LOCAL WORK'));
+ lockVault();await openLocalVault('synthetic-test-password-123');
+ assert.equal((await readVaultDraft<{question:string}>('consult-test'))?.question,'SYNTHETIC LOCAL WORK');
+});
+test('Rapid draft writes retain the last submitted edit',async()=>{await Promise.all([writeVaultDraft('ordered',{n:1}),writeVaultDraft('ordered',{n:2}),writeVaultDraft('ordered',{n:3})]);assert.equal((await readVaultDraft<{n:number}>('ordered'))?.n,3);});

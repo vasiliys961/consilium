@@ -11,9 +11,9 @@ export function PhysicianHelp({open,onClose}:{open:boolean;onClose:()=>void}){
  return <dialog ref={ref} className={styles.dialog} aria-labelledby="physician-help-title" onCancel={event=>{event.preventDefault();onClose();}}>
   <header className={styles.dialogHeader}><div><h2 id="physician-help-title">{t('Инструкция для врача')}</h2><small>{t('Как задать вопрос, добавить файлы и получить ответ')}</small></div><button autoFocus type="button" onClick={onClose}>{t('Вернуться к работе')}</button></header>
   <div className={styles.body}>
-   <p className={styles.intro}>{t('Doctor Opus объединяет вводные, материалы, обсуждение, документы и решение врача в одном случае. Copilot находится на главной странице; внутри случая используйте его разделы и действия.')}</p>
+   <p className={styles.intro}>{t('Для быстрого вопроса, протокола и самостоятельного инструмента случай не нужен. Для сложного разбора откройте клинический случай. Copilot находится в разделе помощи.')}</p>
    <section className={styles.section}><h3>{t('Первый случай за четыре шага')}</h3><ol className={styles.steps}>{FIRST_CASE_STEPS.map((step,i)=><li key={step.title}><strong><span className={styles.stepNumber}>{i+1}</span>{t(step.title)}</strong><p>{t(step.detail)}</p></li>)}</ol></section>
-   <section className={styles.section}><h3>{t('Opus Copilot')}</h3><p>{t('Copilot на главной странице помогает выбрать инструмент и пройти текстовую экскурсию. Внутри открытого случая Copilot не показывается. Клинические запросы запускает врач.')}</p></section>
+   <section className={styles.section}><h3>{t('Opus Copilot')}</h3><p>{t('Copilot находится в разделе помощи /help: он объясняет действия станции и помогает выбрать инструмент. Клинические запросы запускает врач.')}</p></section>
    {STATION_HELP.map(item=><details className={styles.details} key={item.title}><summary>{t(item.title)}</summary><p>{t(item.detail)}</p></details>)}
    <section className={styles.section}><h3>{t('Как выбрать задачу')}</h3>{TASK_GUIDE.map(task=><article className={styles.task} key={task.title}><strong>{t(task.title)}</strong><p>{t(task.detail)}</p><span className={styles.example}>{t(task.example)}</span></article>)}</section>
    <section className={styles.section}><h3>{t('Файлы, телефон и литература')}</h3>

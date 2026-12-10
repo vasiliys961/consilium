@@ -657,7 +657,7 @@ export async function persistConsultationHandoff(caseId:string,question:string,r
   if(question&&current.question&&question!==current.question&&!events.some(e=>e.id===questionId))events.push({id:questionId,at,kind:'question',text:question});
   for(const {id,reply}of entries){
    if(!events.some(e=>e.id===id+'-question'))events.push({id:id+'-question',at,kind:'question',text:reply.question});
-   if(!events.some(e=>e.id===id))events.push({id,at,kind:'note',text:'Specialist reply · unverified / Ответ специалиста · не проверен врачом\n'+reply.text});
+   if(!events.some(e=>e.id===id))events.push({id,at,kind:'note',text:'Specialist reply · not verified by a physician\n'+reply.text});
   }
   const materials=new Map(current.files.map(f=>[materialKey(f),f]));for(const f of files)materials.set(materialKey(f),f);
   const updated={...current,question:current.question||question,events,files:[...materials.values()],updated:at};

@@ -169,7 +169,7 @@ export default function ConsultPage() {
   useEffect(()=>{let active=true;void readVaultDraft<typeof draftRef.current>('consult').then(value=>{
     if(!active)return;if(value){setDrafts(old=>({...value.drafts,...old}));setDialogues(old=>({...value.dialogues,...old}));setAttachments(old=>old.length?old:value.attachments??[]);if(SPECIALIST_PROFILES.some(p=>p.id===value.specialty))setSpecialty(value.specialty);}setDraftLoaded(true);
   }).catch(()=>setError('Could not restore local draft / Не удалось восстановить локальный черновик'));return()=>{active=false;};},[]);
-  useEffect(()=>{if(!draftLoaded)return;const timer=setTimeout(()=>{void writeVaultDraft('consult',draftRef.current).catch(()=>setError('Draft not saved / Черновик не сохранён'));},350);return()=>clearTimeout(timer);},[draftLoaded,drafts,dialogues,attachments,specialty]);
+  useEffect(()=>{if(!draftLoaded)return;void writeVaultDraft('consult',draftRef.current).catch(()=>setError('Draft not saved / Черновик не сохранён'));},[draftLoaded,drafts,dialogues,attachments,specialty]);
   useEffect(()=>registerVaultFlush(async()=>{if(draftLoaded)await writeVaultDraft('consult',draftRef.current);}),[draftLoaded]);
   async function execute(next: Action) {
     if (controller.current || recording.current || photoPreparing.current || configured === false) return;

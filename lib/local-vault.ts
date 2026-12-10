@@ -200,10 +200,10 @@ export async function insertVaultCaseIfAbsent(value:ClinicalCase):Promise<void>{
 
 export async function exportVault():Promise<string>{
  await flushVault();
- const {meta,records}=await readSnapshot();
+ const {meta,records,drafts}=await readSnapshot(true);
  if(!meta)throw Error('Сначала включите защиту хранилища.');
  unlockedKey(meta);
- return JSON.stringify({schema:'concilium-encrypted-backup/v1',meta,records});
+ return JSON.stringify({schema:'concilium-encrypted-backup/v1',meta,records,drafts});
 }
 
 export async function restoreVault(text:string,password:string):Promise<number>{
@@ -219,8 +219,17 @@ export async function restoreVault(text:string,password:string):Promise<number>{
    throw Error('Повреждённый случай.');
   values.push(value);
  }
+ const incomingDrafts:StoredDraft[]=[];
+ if(backup.drafts!==undefined){
+  if(!Array.isArray(backup.drafts)||backup.drafts.length>1000)throw Error('Invalid backup drafts');
+  const ids=new Set<string>();
+  for(const record of backup.drafts){
+   if(typeof record?.id!=='string'||!record.id.startsWith('draft:')||!record.sealed||ids.has(record.id))throw Error('Invalid backup draft');
+   ids.add(record.id);incomingDrafts.push({id:record.id,value:await unseal(incomingKey,record.sealed,record.id)});
+  }
+ }
  await flushVault();
- const snapshot=await readSnapshot();
+ const snapshot=await readSnapshot(true);
  const active=snapshot.meta?unlockedKey(snapshot.meta):incomingKey;
  const meta=snapshot.meta??backup.meta;
  const existing=new Set(snapshot.records.map(value=>value.id));
@@ -231,7 +240,12 @@ export async function restoreVault(text:string,password:string):Promise<number>{
   return encryptCase(active,{...value,id});
  }));
  const preserved=snapshot.meta?[]:await Promise.all(snapshot.records.map(async value=>encryptCase(active,await readCase(value))));
- await commit(snapshot,meta,[...preserved,...records],active);
+ const existingDrafts=new Set(snapshot.drafts.map(d=>d.id));
+ const drafts=await Promise.all([
+  ...(snapshot.meta?[]:snapshot.drafts),
+  ...incomingDrafts.filter(d=>!existingDrafts.has(d.id)),
+ ].map(async d=>({id:d.id,sealed:await seal(active,d.value,d.id)})));
+ await commit(snapshot,meta,[...preserved,...records],active,drafts);
  session={key:active,check:meta.check.data};
  return records.length;
 }
@@ -247,7 +261,15 @@ export async function readVaultDraft<T>(name:string):Promise<T|undefined>{
   if(meta)throw Error('Draft is not encrypted');return record.value as T;
  }finally{db.close();}
 }
-export async function writeVaultDraft(name:string,value:unknown){
+const draftWrites=new Map<string,Promise<void>>();
+export function writeVaultDraft(name:string,value:unknown):Promise<void>{
+ const snapshot=structuredClone(value);
+ const pending=(draftWrites.get(name)??Promise.resolve()).catch(()=>{}).then(()=>storeVaultDraft(name,snapshot));
+ draftWrites.set(name,pending);
+ void pending.finally(()=>{if(draftWrites.get(name)===pending)draftWrites.delete(name);}).catch(()=>{});
+ return pending;
+}
+async function storeVaultDraft(name:string,value:unknown){
  const id='draft:'+name;const meta=await readMeta();const key=meta?unlockedKey(meta):undefined;
  const record:StoredDraft=key?{id,sealed:await seal(key,value,id)}:{id,value};
  await updateStorage((tx,latestMeta)=>{
