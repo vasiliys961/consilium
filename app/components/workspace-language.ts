@@ -3,7 +3,7 @@ import {useCallback,useEffect,useState} from 'react';
 import {workspaceText,type WorkspaceLanguage} from '@/lib/workspace-i18n';
 import {interfaceLanguage,preferredInterfaceLanguage} from '@/lib/interface-language';
 export function useWorkspaceLanguage(){
- const [language,setLanguage]=useState<WorkspaceLanguage>('ru');
+ const [language,setLanguage]=useState<WorkspaceLanguage>('en');
  const [ready,setReady]=useState(false);
  useEffect(()=>{
   let saved:string|null=null;try{saved=localStorage.getItem('concilium-ui-language');}catch{}

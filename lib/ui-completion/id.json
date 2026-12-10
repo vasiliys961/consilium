@@ -851,5 +851,7 @@
   "Не измерено": "Belum diukur",
   "Проверьте измерения. Амплитуда указана в единицах исходного сигнала, не в миллиметрах.": "Periksa pengukuran. Amplitudo memakai satuan sinyal asli, bukan milimeter.",
   "Технический статус": "Status teknis",
-  "ECGFounder не оценил запись. Проверьте технический статус.": "ECGFounder belum menilai rekaman ini. Periksa status teknis."
+  "ECGFounder не оценил запись. Проверьте технический статус.": "ECGFounder belum menilai rekaman ini. Periksa status teknis.",
+  "С телефона": "Dari ponsel",
+  "Видео": "Video"
 }

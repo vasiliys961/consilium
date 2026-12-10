@@ -672,5 +672,7 @@
   "Не измерено": "Not measured",
   "Проверьте измерения. Амплитуда указана в единицах исходного сигнала, не в миллиметрах.": "Verify the measurements. Amplitude uses the original signal units, not millimetres.",
   "Технический статус": "Technical status",
-  "ECGFounder не оценил запись. Проверьте технический статус.": "ECGFounder did not assess this recording. Check the technical status."
+  "ECGFounder не оценил запись. Проверьте технический статус.": "ECGFounder did not assess this recording. Check the technical status.",
+  "С телефона": "From phone",
+  "Видео": "Video"
 }

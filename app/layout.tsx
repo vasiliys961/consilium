@@ -15,7 +15,7 @@ export const metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ru">
+    <html lang="en">
       <body><LocalVault><PrivacyReview/><ApplicationMode/><CaseSessionControls/><ModuleNavigation/>{children}<CaseModuleConfirmation/><GuidedTour/></LocalVault></body>
     </html>
   );

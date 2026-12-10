@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {stationProtocolHref} from './station-entry.ts';
@@ -17,7 +18,15 @@ test('New station controls and file status are localized instead of leaking Engl
   for(const key of uiKeys){
    const text=workspaceText(code,key);assert.ok(text);
    if(code!=='ru')assert.notEqual(text,key,code+': '+key);
-   if(code!=='ru'&&code!=='en'&&key!=='уд/мин')assert.notEqual(text,workspaceText('en',key),code+': '+key);
+   if(code!=='ru'&&code!=='en'&&!['уд/мин','Видео'].includes(key))assert.notEqual(text,workspaceText('en',key),code+': '+key);
   }
  }
+});
+
+test('Expanded ECG controls and help have no untranslated Russian UI in the English reference',()=>{
+ const full=readFileSync(new URL('../app/components/analysis-workbench.tsx',import.meta.url),'utf8');
+ const compact=full.slice(full.indexOf("  if(compact){\n    if(!draftLoaded)"),full.indexOf('  return (\n    <main className="case">'));
+ const sources=[compact,readFileSync(new URL('../app/components/ecg-format-help.tsx',import.meta.url),'utf8')];
+ const keys=new Set(sources.flatMap(s=>[...s.matchAll(/t\('([^']+)'\)/g),...s.matchAll(/buttonLabel="([^"]+)"/g)].map(m=>m[1])));
+ for(const key of keys)assert.doesNotMatch(workspaceText('en',key),/[А-Яа-яЁё]/,key);
 });

@@ -848,5 +848,7 @@
   "Не измерено": "Ölçülmedi",
   "Проверьте измерения. Амплитуда указана в единицах исходного сигнала, не в миллиметрах.": "Ölçümleri doğrulayın. Genlik milimetre değil, asıl sinyalin birimlerindedir.",
   "Технический статус": "Teknik durum",
-  "ECGFounder не оценил запись. Проверьте технический статус.": "ECGFounder bu kaydı değerlendirmedi. Teknik durumu kontrol edin."
+  "ECGFounder не оценил запись. Проверьте технический статус.": "ECGFounder bu kaydı değerlendirmedi. Teknik durumu kontrol edin.",
+  "С телефона": "Telefondan",
+  "Видео": "Video"
 }
