@@ -136,7 +136,7 @@ export async function consultSpecialist(
   }
   const simple = plan?.complexity === 'simple' && !DECISION_REQUEST.test(latestQuestion(input.transcript));
   const depth = input.depth === 'auto' ? simple ? 'brief' : 'detailed' : input.depth;
-  const model = input.model === 'auto' ? depth === 'brief' ? MODELS.sonnet : MODELS.opus : input.model;
+  const model = input.draft!==null ? MODELS.opus : MODELS.sonnet;
   const userText = [input.transcript, input.draft ? REVIEW_MARKER + input.draft : '',
     sources.length ? '\n\nRetrieved source material:\n' + sourcePacket(sources) : '\n\nNo retrieved source material.'].join('');
   onStage?.('answering');

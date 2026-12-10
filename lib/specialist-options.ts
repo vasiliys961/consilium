@@ -1,4 +1,4 @@
-import { MODELS } from './cost.ts';
+import {priceUsd,MODELS} from './cost.ts';
 import type { Citation } from './literature.ts';
 
 export const CONSULT_MODELS = [
@@ -21,6 +21,7 @@ export type ConsultReply = {
 export const REVIEW_MARKER = '\n\n[DRAFT TO REVIEW]\n';
 export const REVIEW_LIMIT = 64_000;
 
-export function reviewModelFor(model: string): Exclude<ConsultModel, 'auto'> {
-  return model === MODELS.opus ? MODELS.sol : MODELS.opus;
-}
+/** Deepening is an explicit Opus action, never a consequence of answer length. */
+export function reviewModelFor(_model:string):Exclude<ConsultModel,'auto'>{return MODELS.opus;}
+export function specialistAnswerModel(review:boolean){return review?MODELS.opus:MODELS.sonnet;}
+export function deepeningEstimate(chars:number,search:boolean){const tokens=Math.ceil(Math.max(0,chars)/3)+12000;return priceUsd(MODELS.opus,tokens,6500)+(search?priceUsd(MODELS.sonnet,tokens,1800):0);}

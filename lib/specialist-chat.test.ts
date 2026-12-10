@@ -120,7 +120,7 @@ test('a short clinical follow-up keeps its topic, uses a detailed model and pass
   const stages: string[] = [];
   const draft = await consultSpecialist(parsed.input, env, async (_url, init) => {
     const { model, messages } = JSON.parse(String(init?.body));
-    assert.equal(model, MODELS.opus);
+    assert.equal(model, MODELS.sonnet);
     assert.match(messages[0].content, /first-line treatment from escalation/);
     assert.match(messages[0].content, /skin and joint disease, major organ involvement and nephritis/);
     assert.match(messages[1].content, /Evidence packet for a synthetic routing test/);
@@ -138,7 +138,7 @@ test('a short clinical follow-up keeps its topic, uses a detailed model and pass
   assert.ok('input' in verification);
   const checked = await consultSpecialist(verification.input, env, async (_url, init) => {
     const { model, messages } = JSON.parse(String(init?.body));
-    assert.equal(model, MODELS.sol);
+    assert.equal(model, MODELS.opus);
     assert.match(messages[1].content, /Тестовый ответ/);
     assert.match(messages[1].content, /Evidence packet for a synthetic routing test/);
     return response(review);
@@ -196,4 +196,14 @@ test('a quick consultation forwards only signed, locally reviewed image attachme
     return Response.json({ choices: [{ message: { content: 'Synthetic photo reply' }, finish_reason: 'stop' }] });
   });
   assert.equal(reply.text, 'Synthetic photo reply');
+});
+
+test('answer length never selects an expensive model; only explicit review uses Opus',async()=>{
+ const {specialistAnswerModel}=await import('./specialist-options.ts');
+ assert.equal(specialistAnswerModel(false),MODELS.sonnet);assert.equal(specialistAnswerModel(true),MODELS.opus);
+ for(const depth of ['brief','detailed'] as const){
+  const payload={text:QUESTION_MARKER+'Synthetic route check',locale:'en'};const parsed=readSpecialistRequest({specialty:'universal',depth,model:MODELS.opus,reviewed:{...payload,privacy:{consent:true,token:signPrivacy(payload)}}});
+  assert.ok('input' in parsed);const seen:string[]=[];
+  await consultSpecialist(parsed.input,{OPENROUTER_API_KEY:'synthetic'},async(_url,init)=>{seen.push(JSON.parse(String(init?.body)).model);return Response.json({choices:[{finish_reason:'stop',message:{content:'Synthetic route result'}}]});});assert.deepEqual(seen,[MODELS.sonnet]);
+ }
 });

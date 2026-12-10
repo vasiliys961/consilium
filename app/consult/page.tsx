@@ -23,7 +23,7 @@ import { LOCALES, parseLocale, type Locale } from '@/lib/locale';
 import { cleanChatText } from '@/lib/privacy-chat';
 import { prepareChatSend, reviewBeforeSending } from '@/lib/privacy-client';
 import {
-  CONSULT_MODELS, REVIEW_MARKER, reviewModelFor, type ConsultDepth, type ConsultModel, type ConsultReply, type ConsultStage,
+  CONSULT_MODELS, REVIEW_MARKER, reviewModelFor, deepeningEstimate, type ConsultDepth, type ConsultModel, type ConsultReply, type ConsultStage,
 } from '@/lib/specialist-options';
 import {
   ANSWER_MARKER, QUESTION_LIMIT, QUESTION_MARKER, SPECIALIST_PROFILES, consultationTranscript,
@@ -78,7 +78,7 @@ export default function ConsultPage() {
   const [specialty, setSpecialty] = useState<SpecialistId>('universal');
   const [answerLanguage, setAnswerLanguage] = useState<Locale>();
   const [model, setModel] = useState<ConsultModel>('auto');
-  const [depth, setDepth] = useState<ConsultDepth>('auto');
+  const [depth, setDepth] = useState<ConsultDepth>('brief');
   const [academic, setAcademic] = useState(true);
   const [dialogues, setDialogues] = useState<Partial<Record<SpecialistId, Dialogue>>>({});
   const [drafts, setDrafts] = useState<Partial<Record<SpecialistId, string>>>({});
@@ -353,6 +353,7 @@ export default function ConsultPage() {
     }
   }
 
+  if(!draftLoaded)return <main className={styles.shell}><p role="status">{error||t('Проверяем локальное хранилище…')}</p></main>;
   return <main className={styles.shell}>
     <header className={styles.header}>
       <nav aria-label={t('РАБОЧЕЕ ПРОСТРАНСТВО')}>
@@ -383,15 +384,9 @@ export default function ConsultPage() {
             {LOCALES.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
           </select>
         </label>
-        {training?<p aria-label={t('Модель ответа')}>{t('Учебная версия · Haiku 5.5')}</p>:<label>{t('Модель ответа')}
-          <select value={model} disabled={busy} onChange={event => setModel(event.target.value as ConsultModel)}>
-            <option value="auto">{t('По сложности вопроса')}</option>
-            {CONSULT_MODELS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-          </select>
-        </label>}
+        <p aria-label={t('Модель ответа')}>{training?t('Учебная версия · Haiku 5.5'):'Claude Sonnet 5.5'}</p>
         <label>{t('Формат ответа')}
           <select value={depth} disabled={busy} onChange={event => setDepth(event.target.value as ConsultDepth)}>
-            <option value="auto">{t('По сложности вопроса')}</option>
             <option value="brief">{t('Кратко')}</option>
             <option value="detailed">{t('Развёрнуто')}</option>
           </select>
@@ -427,7 +422,8 @@ export default function ConsultPage() {
               {preview ? <AnswerMarkdown text={preview} streaming /> : <p role="status">{t(stageText)}</p>}
             </section> : <button type="button" className={styles.verifyButton} disabled={busy}
               onClick={() => void execute({ kind: 'verify', index })}>
-              {t('Проверить ответ')} · {training?'Haiku 5.5':CONSULT_MODELS.find(item => item.id === reviewModelFor(turn.model))?.label}
+              {t('Углубить разбор')} · {training?'Haiku 5.5':'Opus 5.5'}
+              {!training&&<small style={{display:'block'}}>{t('Оценка расхода OpenRouter, не квитанция')}: ≈ ${deepeningEstimate(turn.transcript.length+turn.text.length,academic).toFixed(3)}</small>}
             </button>}
           </article>
         </div>)}

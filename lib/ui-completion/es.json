@@ -800,5 +800,10 @@
   "Использовать для следующего разбора": "Usar en el próximo análisis",
   "Текст извлечён локально": "Texto extraído localmente",
   "Снимок прикреплён · проверьте перед отправкой": "Imagen adjunta · revisar antes de enviar",
-  "Текст не извлечён. Для скана PDF нужен OCR, здесь он недоступен.": "No se extrajo texto. Los PDF escaneados requieren OCR, que no está disponible aquí."
+  "Текст не извлечён. Для скана PDF нужен OCR, здесь он недоступен.": "No se extrajo texto. Los PDF escaneados requieren OCR, que no está disponible aquí.",
+  "На главную": "Inicio",
+  "Вернуться в случай": "Volver al caso",
+  "Навигация инструмента": "Navegación de la herramienta",
+  "Углубить разбор": "Profundizar el análisis",
+  "Оценка расхода OpenRouter, не квитанция": "Coste estimado de OpenRouter, no un recibo"
 }
