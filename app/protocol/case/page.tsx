@@ -105,7 +105,7 @@ export default function OriginalProtocolModule(){
    });
   }
   setDocumentLanguage(next);setLanguage(next);setEdition(nextEdition);
-  const page=new URL(location.href);page.searchParams.set('locale',next);history.replaceState(history.state,'',page.pathname+page.search);
+  const page=new URL(location.href);page.searchParams.set('locale',next);page.searchParams.set('edition',nextEdition);history.replaceState(history.state,'',page.pathname+page.search);
   setStarting(false);resetSession(next);
  }
  function resetSession(nextLanguage:WorkspaceLanguage=documentLanguage){setRequestedDocumentId('');setInitialLanguage(nextLanguage);setHasLoaded(false);setSession(crypto.randomUUID());setLinked(false);setBusy(false);setNotice('');}

@@ -39,6 +39,7 @@ export type Modality =
 export type GatewayProvider = "polza" | "openrouter" | "unconfigured";
 
 export interface CaseFile {
+  includeInAnalysis?:boolean;
   processingModule?:'radiology';
   librarySource?: {documentId:string;chunkId:string;title:string;page:number};
   clientId?: string;

@@ -603,5 +603,18 @@
   "По этому вопросу могу предложить специалиста: ": "For this issue, I can suggest a specialist: ",
   ". Можно также открыть клинический разбор.": ". You can also open a clinical review.",
   "При кашле с одышкой сначала оцените срочность: SpO₂, ЧДД, пульс, АД, температуру, давность симптомов и боль в груди. При выраженной дыхательной недостаточности, гипоксемии или нестабильности требуется срочная очная оценка. Каковы SpO₂, ЧДД и начало симптомов? После этого можно открыть клинический разбор.": "For cough with shortness of breath, first assess urgency: SpO₂, RR, pulse, BP, temperature, symptom duration, and chest pain. Severe respiratory failure, hypoxemia, or instability requires urgent in-person evaluation. What are the SpO₂, RR, and symptom onset? After that, you can open a clinical review.",
-  "Предлагаю последовательность по вашему запросу. Это навигация, а не диагностическое заключение. Каждый инструмент запускается только по вашему нажатию.": "Here is a suggested workflow based on your request. This is navigation, not a diagnostic conclusion. Each tool is launched only when you click it."
+  "Предлагаю последовательность по вашему запросу. Это навигация, а не диагностическое заключение. Каждый инструмент запускается только по вашему нажатию.": "Here is a suggested workflow based on your request. This is navigation, not a diagnostic conclusion. Each tool is launched only when you click it.",
+  "Добавить файл": "Add file",
+  "Материалы и источники": "Materials and sources",
+  "Исследования и документы": "Studies and documents",
+  "Добавить материал или источник": "Add material or source",
+  "Только ссылка": "Link only",
+  "Фрагмент прикреплён": "Excerpt attached",
+  "Будет использован в разборе": "Selected for analysis",
+  "Выбрано для переноса в случай": "Selected for transfer to a case",
+  "Книги, руководства и ссылки": "Books, guidelines and links",
+  "Ссылка не означает, что документ прочитан.": "A link does not mean the document has been read.",
+  "Найти документ и ссылку": "Find a document and link",
+  "Обсудить содержание": "Discuss the content",
+  "Сохранение вернёт результат в выбранный случай.": "Saving returns the result to the selected case."
 }

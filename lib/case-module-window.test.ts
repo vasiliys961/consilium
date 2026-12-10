@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {CASE_MODULE_SAVED,caseModuleWindowHref,closeCaseModuleWindow,confirmCaseModuleSaved,keepCaseModuleWindow} from './case-module-window.ts';
 
-test('only a saved result for the originating case announces a return, and closing takes a separate action', t=>{
+test('only a saved result for the originating case returns directly to the same case; standalone visits are untouched', t=>{
  const windowMock=new EventTarget();
  const calls:string[]=[];
  const location={
   origin:'http://localhost:3207',
   search:'?case=case-one&returnCase=case-one',
   replace(url:string){calls.push(url);},
+  assign(url:string){calls.push(url);},
  };
  Object.assign(windowMock,{location,closed:false,close(){calls.push('close');},setTimeout(callback:()=>void){callback();}});
  const broadcast=Object.getOwnPropertyDescriptor(globalThis,'BroadcastChannel')!;
@@ -25,7 +26,7 @@ test('only a saved result for the originating case announces a return, and closi
  assert.equal(keepCaseModuleWindow('/protocol/structured?case=case-one'),'/protocol/structured?case=case-one&returnCase=case-one');
  assert.equal(confirmCaseModuleSaved('case-two'),false);
  assert.equal(confirmCaseModuleSaved('case-one'),true);
- assert.deepEqual(calls,['saved','case-one']);
+ assert.deepEqual(calls,['saved','/workspace?case=case-one#saved-results']);
  closeCaseModuleWindow('case-one');
- assert.deepEqual(calls,['saved','case-one','close','/workspace?case=case-one']);
+ assert.deepEqual(calls,['saved','/workspace?case=case-one#saved-results','close','/workspace?case=case-one']);
 });

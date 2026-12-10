@@ -16,7 +16,7 @@ export function materialRoute(file:CaseFile):'radiology'|'ecg'|'ultrasound'|'lab
  return 'general';
 }
 export function materialKey(file:CaseFile){return file.sha256||file.name;}
-export function moduleHref(module:string,caseId:string){return `/${module}?case=${encodeURIComponent(caseId)}`;}
+export function moduleHref(module:string,caseId:string){return `/${module}?case=${encodeURIComponent(caseId)}&returnCase=${encodeURIComponent(caseId)}`;}
 export async function restoreMaterial(file:CaseFile):Promise<File|null>{
  if(file.binary)return new File([Uint8Array.from(atob(file.binary),c=>c.charCodeAt(0))],file.name,{type:/\.(dcm|dicom)$/i.test(file.name)?'application/dicom':'application/octet-stream'});
  if(file.image){const blob=await fetch(file.image).then(r=>r.blob());return new File([blob],file.name,{type:blob.type});}

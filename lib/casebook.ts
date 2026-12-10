@@ -128,6 +128,7 @@ export function newDynamicsFiles(value:ClinicalCase):CaseFile[]{
   return value.files.filter(file=>!names.has(file.name));
 }
 export function caseAnalysisInput(value: ClinicalCase, rereadImages = false) {
+  value={...value,files:value.files.filter(f=>f.includeInAnalysis!==false),library:value.library?.filter(f=>f.includeInAnalysis!==false)};
   const moduleHandled=(file:CaseFile)=>(value.moduleReports??[]).some(report=>radiologyReportIsCurrent(value, report) && Boolean(sourceHash(file.sha256) && report.fileKeys.some(key=>sourceHash(key)===sourceHash(file.sha256))));
   const images = value.files.filter(file => file.image && !file.text && !file.frames?.length&&!moduleHandled(file)&&materialRoute(file)!=='radiology');
   const key = JSON.stringify(['medical-image-routing-v1',value.imageProfile ?? 'auto', images.map(file => [file.name, file.sha256, file.imageProfile, file.masks])]);
@@ -615,7 +616,7 @@ export function exportCase(value: ClinicalCase): string {
   ].join('\n\n');
 }
 
-export function caseSignature(value:ClinicalCase):string{return JSON.stringify({context:value.context,question:value.question,imageProfile:value.imageProfile,files:value.files.map(f=>[f.name,f.sha256,f.imageProfile,f.masks,f.intakeNote]),library:value.library?.map(f=>[f.name,f.sha256]),currentMedications:value.currentMedications,drugLabels:value.drugLabels?.length?value.drugLabels.map(item=>item.setId):undefined,moduleReports:value.moduleReports?.map(r=>[r.id,r.fileKeys,r.text]),followUp:value.events});}
+export function caseSignature(value:ClinicalCase):string{return JSON.stringify({context:value.context,question:value.question,imageProfile:value.imageProfile,files:value.files.map(f=>[f.name,f.sha256,f.imageProfile,f.masks,f.intakeNote,f.includeInAnalysis]),library:value.library?.map(f=>[f.name,f.sha256,f.includeInAnalysis]),currentMedications:value.currentMedications,drugLabels:value.drugLabels?.length?value.drugLabels.map(item=>item.setId):undefined,moduleReports:value.moduleReports?.map(r=>[r.id,r.fileKeys,r.text]),followUp:value.events});}
 
 export function protocolSource(value:ClinicalCase):string{const latest=value.analyses[0];
  const prior=latest?.result.clinicalDraft==='unavailable'?value.analyses.find(a=>a.result.clinicalDraft==='generated'):undefined;
@@ -643,4 +644,23 @@ export function finishClinicalCase(value:ClinicalCase,decision:string,editingId?
 export function decisionDocument(value:ClinicalCase):string{
  const decision=value.events.slice().reverse().find(event=>event.kind==='decision');
  return [`# Решение врача · ${caseTitle(value,'Клинический случай')}`,`Код случая: ${value.id}`,`Статус: ${value.status==='closed'?'Завершён':'В работе'}`,decision?`Записано: ${decision.at}${decision.editedAt?' · Изменено: '+decision.editedAt:''}\n\n${decision.text}`:'Решение врача ещё не записано.'].join('\n\n');
+}
+
+/** Explicit consult transfer: question, unverified replies and original materials stay separate. */
+export async function persistConsultationHandoff(caseId:string,question:string,replies:readonly {question:string;text:string}[],files:readonly CaseFile[]){
+ const digest=async(text:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('');
+ const questionId='consult-question-'+await digest(question);
+ const entries=await Promise.all(replies.map(async reply=>({id:'consult-'+await digest(JSON.stringify(reply)),reply})));
+ return serialCaseWrite(caseId,async()=>{
+  const current=await readVaultCaseById(caseId);if(!current||current.status!=='active'||current.deletedAt)throw Error('case_not_active');
+  const at=new Date().toISOString();const events=[...current.events];
+  if(question&&current.question&&question!==current.question&&!events.some(e=>e.id===questionId))events.push({id:questionId,at,kind:'question',text:question});
+  for(const {id,reply}of entries){
+   if(!events.some(e=>e.id===id+'-question'))events.push({id:id+'-question',at,kind:'question',text:reply.question});
+   if(!events.some(e=>e.id===id))events.push({id,at,kind:'note',text:'Specialist reply · unverified / Ответ специалиста · не проверен врачом\n'+reply.text});
+  }
+  const materials=new Map(current.files.map(f=>[materialKey(f),f]));for(const f of files)materials.set(materialKey(f),f);
+  const updated={...current,question:current.question||question,events,files:[...materials.values()],updated:at};
+  await writeVaultCase(updated);return updated;
+ });
 }

@@ -29,7 +29,7 @@ export function confirmCaseModuleSaved(caseId:string){
   channel.postMessage('saved');
   channel.close();
  }
- window.dispatchEvent(new CustomEvent(CASE_MODULE_SAVED,{detail:caseId}));
+ window.location.assign('/workspace?case='+encodeURIComponent(caseId)+'#saved-results');
  return true;
 }
 
