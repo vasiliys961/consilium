@@ -628,5 +628,19 @@
   "Вернуться в случай": "Return to case",
   "Навигация инструмента": "Tool navigation",
   "Углубить разбор": "Deepen analysis",
-  "Оценка расхода OpenRouter, не квитанция": "Estimated OpenRouter cost, not a receipt"
+  "Оценка расхода OpenRouter, не квитанция": "Estimated OpenRouter cost, not a receipt",
+  "Локальная диктовка Whisper": "Local Whisper dictation",
+  "Whisper работает на этом устройстве. Аудио не отправляется в облако. После остановки текст добавится в вопрос; отправка ответа отдельна.": "Whisper runs on this device. Audio stays local. Stopping inserts editable text into the question; sending is a separate action.",
+  "Остановить диктовку": "Stop dictation",
+  "Загружаем локальную модель…": "Loading the local model…",
+  "Распознаём на устройстве…": "Transcribing on this device…",
+  "Ожидаем разрешение микрофона…": "Waiting for microphone permission…",
+  "Диктовать локально": "Dictate locally",
+  "Локальная диктовка недоступна в этом браузере. Используйте ручной ввод.": "Local dictation is unavailable in this browser. Type your question.",
+  "Идёт запись · до 60 секунд": "Recording · up to 60 seconds",
+  "Локальная диктовка не выполнена. Проверьте разрешение и локальную модель или введите текст вручную. Облачного повтора нет.": "Local dictation failed. Check microphone permission and the local model, or type your text. There is no cloud fallback.",
+  "Задайте вопрос. При необходимости добавьте файлы, выберите нужные и проверьте перед отправкой. Случай не обязателен.": "Write a question. Add files if needed, select what to use and review before sending. A case is optional.",
+  "Откройте редактор на языке интерфейса. Введите текст или продиктуйте, проверьте и сохраните. Неизвестные данные остаются неизвестными.": "Open the editor in your interface language. Write or dictate, review and save. Unknown findings remain unknown.",
+  "Для сложного разбора соберите в случае исследования, фрагменты источников, результаты и динамику. Ссылка сама по себе не подтверждает содержание источника.": "Use a case for a complex review: studies, source excerpts, results and follow-up. Links alone do not establish source content.",
+  "Инструмент из случая сохраняет его ID. После сохранения вы вернётесь к результатам того же случая. Самостоятельную работу можно перенести позже.": "A tool opened from a case keeps its ID. Saving returns to that case and its saved results. Standalone work may be transferred later."
 }

@@ -2,7 +2,8 @@
 import {readVaultDraft,writeVaultDraft,registerVaultFlush} from '@/lib/local-vault';
 import {useCaseSessionGuard} from '@/app/components/case-session-guard';
 
-import {CaseVoiceInput} from '@/app/components/case-voice-input';
+import {LocalWhisperInput} from '@/app/components/local-whisper-input';
+import {insertLocalDictation} from '@/lib/local-dictation';
 import {PhoneImport} from '@/app/components/phone-import';
 import {prepareImage} from '@/lib/media-intake';
 import {LanguageSwitcher} from '@/app/components/language-switcher';
@@ -110,6 +111,8 @@ export default function ConsultPage() {
   const photoInput = useRef<HTMLInputElement>(null);
   const photoPreparing = useRef(false);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [localVoiceBusy,setLocalVoiceBusy]=useState(false);
+  const localSpeechTarget=useRef({specialty,original:'',cursor:0});
   const [attachmentBusy,setAttachmentBusy]=useState(false);
   const [casePromptDismissed,setCasePromptDismissed]=useState<Partial<Record<SpecialistId,boolean>>>({});
 
@@ -123,7 +126,7 @@ export default function ConsultPage() {
   const dialogue = dialogues[specialty] ?? EMPTY_DIALOGUE;
   const offerCase= !casePromptDismissed[specialty]&&suggestClinicalCase(question,dialogue.turns.length,Boolean(attachmentPreview)||Boolean(preparedDocuments[specialty]));
   const profile = SPECIALIST_PROFILES.find(item => item.id === specialty)!;
-  const busy = Boolean(action || mic || photoBusy || attachmentBusy);
+  const busy = Boolean(action || mic || photoBusy || attachmentBusy || localVoiceBusy);
   const attachedPhotos = [...(photos[specialty] ?? []),...chosenAttachments.flatMap(a=>a.file?.image?[a.file.image]:[])];
   const original = question.trim() ? consultationTranscript(dialogue.transcript, [question,...chosenAttachments.flatMap(a=>a.file?.text?['Document excerpt · '+a.name+'\n'+a.file.text.slice(0,6000)]:[])].join('\n\n')) : '';
   const edited = editedCopy?.original === original ? editedCopy.text : undefined;
@@ -512,17 +515,11 @@ export default function ConsultPage() {
         {academic && <p className={styles.hint}>{t('При академическом поиске в Europe PMC отправляется короткая тема, выделенная из текста.')}</p>}
         {configured === false && <p role="status">{t('Для ответа подключите модель в настройках локального сервера.')}</p>}
         {error && <p role="alert">{t(error)}</p>}
-        {clip && <div className={styles.recording}>
-          <audio controls src={`data:audio/wav;base64,${clip}`} />
-          <button type="button" disabled={busy || configured === false} onClick={() => void execute({ kind: 'transcribe' })}>
-            {t(action?.kind === 'transcribe' && working ? 'Расшифровываем запись…' : 'Расшифровать запись')}
-          </button>
-        </div>}
         <div className={styles.actions}>
           <button className={styles.primary} disabled={busy || !outgoingQuestion || configured === false}>
             {t(action?.kind === 'ask' && working ? 'Готовим ответ…' : 'Задать вопрос')}
           </button>
-          <CaseVoiceInput key={specialty} disabled={busy||configured===false} onText={text=>setDrafts(current=>({...current,[specialty]:[current[specialty]?.trim(),text].filter(Boolean).join('\n').slice(0,QUESTION_LIMIT)}))}/>
+          <LocalWhisperInput key={specialty} disabled={busy} onBusy={setLocalVoiceBusy} onBeforeStart={()=>{localSpeechTarget.current={specialty,original:question,cursor:promptInput.current?.selectionStart??question.length};}} onText={text=>{const target=localSpeechTarget.current;setDrafts(current=>({...current,[target.specialty]:insertLocalDictation(current[target.specialty]??'',text,target.original,target.cursor).slice(0,QUESTION_LIMIT)}));}}/>
           {working && <button type="button" onClick={() => controller.current?.abort()}>{t('Остановить ответ')}</button>}
         </div>
       </form>

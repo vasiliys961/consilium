@@ -22,7 +22,8 @@
     "test:hub": "node --require ./scripts/openrouter-only.cjs --experimental-strip-types --test packages/intelligence-hub/*.test.ts lib/hub-integration.test.ts lib/hub-workstation.test.ts lib/hub-connections.test.ts",
     "setup:hub:biomcp": "python3 scripts/hub/setup-biomcp.py",
     "build:hub:bridge": "python3 scripts/hub/build-universal.py",
-    "test:hub:bridge": "dotnet run --project native/hub-universal/Tests/HubBridge.Tests.csproj"
+    "test:hub:bridge": "dotnet run --project native/hub-universal/Tests/HubBridge.Tests.csproj",
+    "setup:dictation": "node --require ./scripts/openrouter-only.cjs scripts/setup-local-whisper.mjs"
   },
   "dependencies": {
     "@noble/hashes": "2.4.0",

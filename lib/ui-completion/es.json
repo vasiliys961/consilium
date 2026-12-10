@@ -805,5 +805,21 @@
   "Вернуться в случай": "Volver al caso",
   "Навигация инструмента": "Navegación de la herramienta",
   "Углубить разбор": "Profundizar el análisis",
-  "Оценка расхода OpenRouter, не квитанция": "Coste estimado de OpenRouter, no un recibo"
+  "Оценка расхода OpenRouter, не квитанция": "Coste estimado de OpenRouter, no un recibo",
+  "Локальная диктовка Whisper": "Dictado local con Whisper",
+  "Диктовать локально": "Dictar localmente",
+  "Остановить диктовку": "Detener dictado",
+  "Загружаем локальную модель…": "Cargando el modelo local…",
+  "Распознаём на устройстве…": "Transcribiendo en este dispositivo…",
+  "Ожидаем разрешение микрофона…": "Esperando permiso del micrófono…",
+  "Идёт запись · до 60 секунд": "Grabando · hasta 60 segundos",
+  "Локальная диктовка недоступна в этом браузере. Используйте ручной ввод.": "El dictado local no está disponible en este navegador. Escriba el texto manualmente.",
+  "Whisper работает на этом устройстве. Аудио не отправляется в облако. После остановки текст добавится в вопрос; отправка ответа отдельна.": "Whisper se ejecuta en este dispositivo. El audio no se envía a la nube. Al detener, el texto se añade a la pregunta; el envío es una acción separada.",
+  "Локальная диктовка не выполнена. Проверьте разрешение и локальную модель или введите текст вручную. Облачного повтора нет.": "El dictado local falló. Compruebe el permiso y el modelo local o escriba manualmente. No se recurre a la nube.",
+  "Для быстрого вопроса, протокола и самостоятельного инструмента случай не нужен. Для сложного разбора откройте клинический случай. Copilot находится в разделе помощи.": "Una pregunta rápida, una nota o una herramienta independiente no requieren un caso. Abra un caso para una revisión compleja. Copilot está en Ayuda.",
+  "Copilot находится в разделе помощи /help: он объясняет действия станции и помогает выбрать инструмент. Клинические запросы запускает врач.": "Copilot está en Ayuda, en /help: explica las acciones y ayuda a elegir herramientas. El médico inicia las consultas clínicas.",
+  "Задайте вопрос. При необходимости добавьте файлы, выберите нужные и проверьте перед отправкой. Случай не обязателен.": "Escriba una pregunta. Si hace falta, añada archivos, seleccione cuáles usar y revíselos antes de enviar. El caso es opcional.",
+  "Откройте редактор на языке интерфейса. Введите текст или продиктуйте, проверьте и сохраните. Неизвестные данные остаются неизвестными.": "Abra el editor en el idioma de la interfaz. Escriba o dicte, revise y guarde. Los datos desconocidos siguen siendo desconocidos.",
+  "Для сложного разбора соберите в случае исследования, фрагменты источников, результаты и динамику. Ссылка сама по себе не подтверждает содержание источника.": "Para una revisión compleja reúna estudios, fragmentos de fuentes, resultados y seguimiento en un caso. Un enlace no confirma el contenido.",
+  "Инструмент из случая сохраняет его ID. После сохранения вы вернётесь к результатам того же случая. Самостоятельную работу можно перенести позже.": "La herramienta abierta desde un caso conserva su ID. Al guardar vuelve a los resultados de ese caso. El trabajo independiente puede transferirse después."
 }
