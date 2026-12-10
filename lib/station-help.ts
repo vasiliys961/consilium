@@ -21,3 +21,12 @@ export const STATION_HELP = [
     "detail": "PDF из сканера внутри случая можно сразу добавить в его материалы. В самостоятельном сканере выберите активный случай и нажмите «Добавить в выбранный случай». Исходный файл остаётся в папке приёма; скачивание на диск необязательно."
   }
 ] as const;
+
+/** Owner-approved instructional assets only. Empty registry produces no video block. */
+export const approvedTaskVideos:ReadonlyArray<{task:'question'|'protocol'|'case'|'return';title:string;src:string}>=[];
+export const stationHelpTasks=[
+ {id:'question',title:'Спросить специалиста',href:'/consult',en:'Write a question. Add files if needed, select what to use and review before sending. A case is optional.',ru:'Задайте вопрос. При необходимости добавьте файлы, выберите нужные и проверьте перед отправкой. Случай не обязателен.'},
+ {id:'protocol',title:'Протокол осмотра',href:'/protocol',en:'Open the editor in your interface language. Write or dictate, review and save. Unknown findings remain unknown.',ru:'Откройте редактор на языке интерфейса. Введите текст или продиктуйте, проверьте и сохраните. Неизвестные данные остаются неизвестными.'},
+ {id:'case',title:'Клинические случаи',href:'/workspace',en:'Use a case for a complex review: studies, source excerpts, results and follow-up. Links alone do not establish source content.',ru:'Для сложного разбора соберите в случае исследования, фрагменты источников, результаты и динамику. Ссылка сама по себе не подтверждает содержание источника.'},
+ {id:'return',title:'Сохранить результат в случай',href:'/workspace',en:'A tool opened from a case keeps its ID. Saving returns to that case and its saved results. Standalone work may be transferred later.',ru:'Инструмент из случая сохраняет его ID. После сохранения вы вернётесь к результатам того же случая. Самостоятельную работу можно перенести позже.'},
+] as const;
