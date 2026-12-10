@@ -3403,5 +3403,9 @@
   "OCR отметил возможные надписи. Скройте персональные данные или подтвердите, что отмеченные надписи не идентифицируют пациента.": "OCR olası metinleri işaretledi. Kişisel verileri gizleyin veya işaretlenen metnin hastayı tanımlamadığını onaylayın.",
   "Запрос уже отправлен; автоматического повтора нет": "İstek zaten gönderildi; otomatik yeniden deneme yok",
   "Ответ модели ссылается на другой снимок или не подтверждает проверенный кадр. HTTP 502. Автоматического повторного запроса нет.": "Model başka bir görüntüye atıfta bulunuyor veya incelenen kareyi doğrulamıyor. HTTP 502. Otomatik yeniden deneme yok.",
-  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "Model gözlemlerinin biçimi doğrulamadan geçemedi. Açıklama kaydedilmedi. HTTP 502. Otomatik yeniden deneme yok."
+  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "Model gözlemlerinin biçimi doğrulamadan geçemedi. Açıklama kaydedilmedi. HTTP 502. Otomatik yeniden deneme yok.",
+  "Проекция добавлена. Откройте ещё одну рентгенограмму — она встанет рядом.": "Projeksiyon eklendi. Yan yana karşılaştırmak için başka bir radyografi açın.",
+  "В сравнении {0} проекция. Следующую можно открыть отдельно.": "Karşılaştırılan projeksiyonlar: {0}. Bir başkasını ayrı açabilirsiniz.",
+  "В сравнении {0} проекции. Следующую можно открыть отдельно.": "Karşılaştırılan projeksiyonlar: {0}. Bir başkasını ayrı açabilirsiniz.",
+  "В сравнении {0} проекций. Следующую можно открыть отдельно.": "Karşılaştırılan projeksiyonlar: {0}. Bir başkasını ayrı açabilirsiniz."
 }

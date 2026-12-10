@@ -3403,5 +3403,9 @@
   "OCR отметил возможные надписи. Скройте персональные данные или подтвердите, что отмеченные надписи не идентифицируют пациента.": "OCR menandai kemungkinan teks. Sembunyikan data pribadi atau konfirmasikan bahwa teks yang ditandai tidak mengidentifikasi pasien.",
   "Запрос уже отправлен; автоматического повтора нет": "Permintaan sudah dikirim; tidak ada percobaan ulang otomatis",
   "Ответ модели ссылается на другой снимок или не подтверждает проверенный кадр. HTTP 502. Автоматического повторного запроса нет.": "Model merujuk ke gambar lain atau tidak mengonfirmasi bingkai yang ditinjau. HTTP 502. Tidak ada percobaan ulang otomatis.",
-  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "Format pengamatan model gagal divalidasi. Deskripsi tidak disimpan. HTTP 502. Tidak ada percobaan ulang otomatis."
+  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "Format pengamatan model gagal divalidasi. Deskripsi tidak disimpan. HTTP 502. Tidak ada percobaan ulang otomatis.",
+  "Проекция добавлена. Откройте ещё одну рентгенограмму — она встанет рядом.": "Proyeksi ditambahkan. Buka radiograf lain untuk membandingkan berdampingan.",
+  "В сравнении {0} проекция. Следующую можно открыть отдельно.": "Proyeksi pembanding: {0}. Anda dapat membuka yang lain secara terpisah.",
+  "В сравнении {0} проекции. Следующую можно открыть отдельно.": "Proyeksi pembanding: {0}. Anda dapat membuka yang lain secara terpisah.",
+  "В сравнении {0} проекций. Следующую можно открыть отдельно.": "Proyeksi pembanding: {0}. Anda dapat membuka yang lain secara terpisah."
 }

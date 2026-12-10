@@ -3403,5 +3403,9 @@
   "OCR отметил возможные надписи. Скройте персональные данные или подтвердите, что отмеченные надписи не идентифицируют пациента.": "O OCR marcou possíveis textos. Oculte os dados pessoais ou confirme que o texto marcado não identifica o paciente.",
   "Запрос уже отправлен; автоматического повтора нет": "Solicitação já enviada; sem nova tentativa automática",
   "Ответ модели ссылается на другой снимок или не подтверждает проверенный кадр. HTTP 502. Автоматического повторного запроса нет.": "O modelo se refere a outra imagem ou não confirma o quadro revisado. HTTP 502. Sem nova tentativa automática.",
-  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "O formato das observações do modelo falhou na validação. A descrição não foi salva. HTTP 502. Sem nova tentativa automática."
+  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "O formato das observações do modelo falhou na validação. A descrição não foi salva. HTTP 502. Sem nova tentativa automática.",
+  "Проекция добавлена. Откройте ещё одну рентгенограмму — она встанет рядом.": "Projeção adicionada. Abra outra radiografia para comparar lado a lado.",
+  "В сравнении {0} проекция. Следующую можно открыть отдельно.": "Projeções em comparação: {0}. Você pode abrir outra separadamente.",
+  "В сравнении {0} проекции. Следующую можно открыть отдельно.": "Projeções em comparação: {0}. Você pode abrir outra separadamente.",
+  "В сравнении {0} проекций. Следующую можно открыть отдельно.": "Projeções em comparação: {0}. Você pode abrir outra separadamente."
 }

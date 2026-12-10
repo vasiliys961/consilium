@@ -3420,5 +3420,9 @@
   "OCR отметил возможные надписи. Скройте персональные данные или подтвердите, что отмеченные надписи не идентифицируют пациента.": "OCR marked possible text. Hide personal data or confirm that the marked text does not identify the patient.",
   "Запрос уже отправлен; автоматического повтора нет": "Request already sent; no automatic retry",
   "Ответ модели ссылается на другой снимок или не подтверждает проверенный кадр. HTTP 502. Автоматического повторного запроса нет.": "The model refers to another image or does not confirm the reviewed frame. HTTP 502. No automatic retry.",
-  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "The model observation format failed validation. The description was not saved. HTTP 502. No automatic retry."
+  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "The model observation format failed validation. The description was not saved. HTTP 502. No automatic retry.",
+  "Проекция добавлена. Откройте ещё одну рентгенограмму — она встанет рядом.": "Projection added. Open another radiograph to compare it beside this one.",
+  "В сравнении {0} проекция. Следующую можно открыть отдельно.": "Comparison projections: {0}. You can open another one separately.",
+  "В сравнении {0} проекции. Следующую можно открыть отдельно.": "Comparison projections: {0}. You can open another one separately.",
+  "В сравнении {0} проекций. Следующую можно открыть отдельно.": "Comparison projections: {0}. You can open another one separately."
 }
