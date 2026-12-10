@@ -876,5 +876,13 @@
   "Выбрать окно аппарата": "Choisir la fenêtre de l’appareil",
   "Добавить кадр": "Ajouter une image",
   "Остановить захват": "Arrêter la capture",
-  "Видеовход недоступен.": "Entrée vidéo indisponible."
+  "Видеовход недоступен.": "Entrée vidéo indisponible.",
+  "Данные изменились во время сохранения. Последние правки остаются на экране. Повторите действие.": "Les données ont changé pendant l’enregistrement. Vos dernières modifications restent à l’écran. Réessayez.",
+  "Локальное имя · не отправляется": "Nom local · non envoyé",
+  "Имя отправляемой копии": "Nom de la copie envoyée",
+  "В выбранной книге не найден подходящий фрагмент. Книга не будет использована в этом разборе.": "Aucun extrait pertinent trouvé dans le livre sélectionné. Ce livre ne sera pas utilisé dans cette analyse.",
+  "Учебный консилиум: до 5 платных вызовов одной Haiku. Это разные перспективы одной модели, не независимые мнения.": "Concertation pédagogique : jusqu’à 5 appels payants à une seule Haiku. Ce sont les perspectives d’un modèle, pas des avis indépendants.",
+  "Демо-баланс Consilium · списания отключены": "Solde démo Consilium · débits désactivés",
+  "Анализ через OpenRouter платный.": "L’analyse via OpenRouter est payante.",
+  "Страница PDF": "Page PDF"
 }

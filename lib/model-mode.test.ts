@@ -30,3 +30,12 @@ test('guideline workflow in training uses Haiku and does not claim a Sonar live 
  const response=await handler(new Request('http://localhost',{headers:{cookie:'consilium-training=1'}}));
  const result=await response.json();assert.deepEqual(seen,[MODELS.haiku]);assert.equal(result.model,MODELS.haiku);assert.equal(result.searchMode,'standard');assert.match(result.text,/Учебный режим/);
 });
+
+test('training council runs all five perspectives through Haiku only',async()=>{
+ const {runConsilium}=await import('./consilium.ts');const seen:string[]=[];
+ const handler=withModelMode(async()=>Response.json(await runConsilium({OPENROUTER_API_KEY:'synthetic-mock',CONCILIUM_TRAINING_MODE:'1'}, {note:'SYNTHETIC teaching case',locale:'en',draft:'Unsigned synthetic fixture',citations:[]},async(_url,init)=>{
+  seen.push(JSON.parse(String(init?.body)).model);
+  return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify({text:'Synthetic model perspective; not clinical evidence',source:null})}}],usage:{prompt_tokens:12,completion_tokens:8}});
+ })));
+ const response=await handler(new Request('http://localhost',{headers:{cookie:'consilium-training=1'}}));const voices=await response.json();assert.equal(voices.length,5);assert.equal(seen.length,5);assert.deepEqual([...new Set(seen)],[MODELS.haiku]);assert.ok(voices.every((voice:{model:string})=>voice.model===MODELS.haiku));
+});

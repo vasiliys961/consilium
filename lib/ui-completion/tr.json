@@ -869,5 +869,13 @@
   "Выбрать окно аппарата": "Cihaz penceresini seç",
   "Добавить кадр": "Kare ekle",
   "Остановить захват": "Yakalamayı durdur",
-  "Видеовход недоступен.": "Video girişi kullanılamıyor."
+  "Видеовход недоступен.": "Video girişi kullanılamıyor.",
+  "Данные изменились во время сохранения. Последние правки остаются на экране. Повторите действие.": "Kaydederken veriler değişti. Son düzenlemeleriniz ekranda duruyor. İşlemi yeniden deneyin.",
+  "Локальное имя · не отправляется": "Yerel ad · gönderilmez",
+  "Имя отправляемой копии": "Gönderilen kopyanın adı",
+  "В выбранной книге не найден подходящий фрагмент. Книга не будет использована в этом разборе.": "Seçilen kitapta uygun alıntı bulunamadı. Kitap bu analizde kullanılmayacak.",
+  "Учебный консилиум: до 5 платных вызовов одной Haiku. Это разные перспективы одной модели, не независимые мнения.": "Eğitim konseyi: tek Haiku modeline en fazla 5 ücretli çağrı. Bunlar bağımsız görüşler değil, tek modelin bakış açılarıdır.",
+  "Демо-баланс Consilium · списания отключены": "Consilium demo bakiyesi · kesintiler kapalı",
+  "Анализ через OpenRouter платный.": "OpenRouter üzerinden analiz ücretlidir.",
+  "Страница PDF": "PDF sayfası"
 }

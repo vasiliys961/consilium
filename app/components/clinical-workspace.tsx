@@ -1,7 +1,7 @@
 'use client';
 import {setCaseTrashed} from '@/lib/casebook';
 import {caseModuleWindowHref,onCaseModuleSaved} from '@/lib/case-module-window';
-import {preserveWorkspaceBeforeNavigation,workspaceEditorDraft} from '@/lib/workspace-navigation';
+import {preserveStableWorkspace,workspaceSaveError,workspaceEditorDraft} from '@/lib/workspace-navigation';
 import {retrieveLibraryEvidence} from '@/lib/library-retrieval';
 import{materialKey,materialRoute,moduleHref}from'@/lib/material-routing';
 import {saveCaseToolNote} from '@/lib/case-tool-note';
@@ -227,12 +227,8 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     const latestDraft=useRef(draftSnapshot);latestDraft.current=draftSnapshot;
     const flushed=useRef<string>('');
     const flushDraft=async()=>{
+      await preserveStableWorkspace(()=>latestDraft.current);
       const value=latestDraft.current;
-      const signature=JSON.stringify(value);
-      await preserveWorkspaceBeforeNavigation(value);
-      // If the doctor typed while storage was busy, stay on this screen rather
-      // than leave the newest words behind.
-      if(JSON.stringify(latestDraft.current)!==signature)throw Error('workspace_changed_during_save');
       if(value)flushed.current=JSON.stringify([value.id,value.updated,value.workspaceDraft]);
     };
     useEffect(()=>registerVaultFlush(flushDraft),[]);
@@ -400,7 +396,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         const request = new AbortController();
         analysisRequest.current = request;
         setAtlasReference(undefined);setAtlasMessage('');setRunStage('Подготавливаем материалы…');
-        setProtocolOffer(null);setBusy(true);setProgress([]);setFragments({});setRunCase(snapshot.id);setTab('analysis');
+        setProtocolOffer(null);setBusy(true);setProgress([]);setFragments({});setRunCase(snapshot.id);
         setNotice('');
         try {
             const input = caseAnalysisInput(snapshot, imageSecondOpinion);
@@ -415,6 +411,8 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
             // Preserve all visible facts even when the doctor uses the original
             // case question instead of entering a separate follow-up question.
             await flushDraft();
+            setTab('analysis');
+            if(pendingQuestion&&kind!=='summary')setCaseQuestion(pendingQuestion);
             if(pendingQuestion){
                 // Record the pending request in the editable draft. The staged
                 // question event stays in memory until a complete response arrives.
@@ -451,7 +449,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
               return;
             }
             setRunStage('Проверьте данные в окне перед отправкой…');
-            const value = await requestAnalysis({ analysisMode:training?'training':'clinical',clinicalModel,imageProfile:snapshot.imageProfile,caseId: snapshot.id, text: requestText, files: input.files, referenceFiles: [...(snapshot.library??[]),...libraryFiles], drugLabels:snapshot.drugLabels, externalSearch, locale: answerLocale, sourceLocale: language, consilium:withCouncil,councilSpecialty:withCouncil?councilSpecialty:'auto',councilFallback:withCouncil&&councilFallback,secondOpinion:imageSecondOpinion, ...(requestedTask !== 'auto' ? { task:requestedTask } : {}), retain: false },{signal:request.signal,onProgress:event=>{
+            const value = await requestAnalysis({ analysisMode:training?'training':'clinical',clinicalModel,imageProfile:snapshot.imageProfile,caseId: snapshot.id, text: requestText, files: input.files, referenceFiles: [...(snapshot.library??[]),...libraryFiles], drugLabels:snapshot.drugLabels, externalSearch, locale: answerLocale, sourceLocale: language, consilium:withCouncil,councilSpecialty:withCouncil?councilSpecialty:'auto',councilFallback:withCouncil&&councilFallback,secondOpinion:imageSecondOpinion, ...(requestedTask !== 'auto' ? { task:requestedTask } : {}), retain: false },{reviewNotices:libraryOptions.enabled&&libraryOptions.documentId&&![...(snapshot.library??[]),...libraryFiles].some(file=>file.librarySource?.documentId===libraryOptions.documentId)?['В выбранной книге не найден подходящий фрагмент. Книга не будет использована в этом разборе.']:[],signal:request.signal,onProgress:event=>{
                 if(event.event==='stage.started'){
                     setProgress(old=>[...old,event]);
                     setRunStage(stageLabel(String(event.stage??'')));
@@ -483,7 +481,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
             // Previews are unverified partial tokens and never become a case result.
             // The doctor question remains in the editor (and was preserved locally).
 
-            setNotice(request.signal.aborted ? 'Разбор остановлен. Вопрос сохранён для повторного запуска.' : e instanceof Error ? e.message : t("Нет соединения с сервисом."));
+            setNotice(request.signal.aborted ? 'Разбор остановлен. Вопрос сохранён для повторного запуска.' : e instanceof Error ? workspaceSaveError(e.message) : t("Нет соединения с сервисом."));
         }
         finally {
             analysisRequest.current = undefined;
@@ -530,13 +528,12 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     const previousQuestion=current?.events.slice().reverse().find(event=>event.kind==='question')?.text;
     const councilQuestion=(current?.analyses[0]?.kind==='summary'?'':previousQuestion)||current?.question||'Разберите клинические данные случая и предложите следующий шаг.';
     function askCase(kind:'question'|'council'|'summary') {
-        if(!current||!canAnalyze||(training&&kind==='council'))return;
+        if(!current||!canAnalyze)return;
         const doctorQuestion=(caseQuestion||(!current.analyses.length?current.question:'')).trim();
         const summary='Резюме всей дискуссии: сопоставьте результаты, новые данные и разногласия. Укажите выводы, следующий шаг и оставшиеся вопросы. Подготовьте проект решения врача.';
         const question=kind==='summary'?summary:
           doctorQuestion&&goal==='workup'&&!doctorQuestion.endsWith(goalQuestion)?doctorQuestion+'\n'+goalQuestion:doctorQuestion||goalQuestion||(kind==='council'?councilQuestion:'');
         if(!question&&!eventDrafts.note.trim()&&!current.files.length)return;
-        if(kind!=='summary')setCaseQuestion(question);
         void analyze(current,kind==='summary'?'management':task,kind==='council',kind,question);
     }
     const changeCase = async (value: ClinicalCase | null) => {
@@ -681,10 +678,10 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         <small>{t(training?'В учебном режиме модельные этапы выполняет Haiku.':'Sonnet или Opus формирует заключение. Исследования при необходимости читают отдельные модели.')}</small>
         <div className={styles.actions}>
           <button className={styles.primary} disabled={!canAnalyze||!(caseQuestion.trim()||(!current.analyses.length&&current.question.trim())||goalQuestion||eventDrafts.note.trim()||current.files.length)} onClick={()=>askCase('question')}>{t(current.analyses.length?'Продолжить разбор':'Обычный разбор')}</button>
-          <button disabled={!canAnalyze||training||(!caseQuestion.trim()&&!current.question.trim()&&!goalQuestion&&!eventDrafts.note.trim()&&!current.context.trim()&&!current.files.length&&!current.analyses.length)} onClick={()=>askCase('council')}>{t('Консилиум')}</button>
+          <button disabled={!canAnalyze||(!caseQuestion.trim()&&!current.question.trim()&&!goalQuestion&&!eventDrafts.note.trim()&&!current.context.trim()&&!current.files.length&&!current.analyses.length)} onClick={()=>askCase('council')}>{t('Консилиум')}</button>
           {busy&&<button onClick={()=>analysisRequest.current?.abort()}>{t('Остановить разбор')}</button>}
         </div>
-        <p className={styles.muted}>{t(busy?'Дождитесь завершения текущего разбора или остановите его.':training?'Консилиум доступен в клиническом режиме.':'Консилиум подключает несколько моделей к тому же вопросу. До 5 платных вызовов, стоимость зависит от объёма запроса.')}{!training&&priorCouncilUsd!==null&&' · '+t(priorCouncilBilled?'Начислено за предыдущий запуск':'Оценка предыдущего запуска')+': $'+priorCouncilUsd.toFixed(4)}</p>
+        <p className={styles.muted}>{t(busy?'Дождитесь завершения текущего разбора или остановите его.':training?'Учебный консилиум: до 5 платных вызовов одной Haiku. Это разные перспективы одной модели, не независимые мнения.':'Консилиум подключает несколько моделей к тому же вопросу. До 5 платных вызовов, стоимость зависит от объёма запроса.')}{!training&&priorCouncilUsd!==null&&' · '+t(priorCouncilBilled?'Начислено за предыдущий запуск':'Оценка предыдущего запуска')+': $'+priorCouncilUsd.toFixed(4)}</p>
         {!training&&<details style={{marginTop:8}} data-testid="council-model-technical"><summary>{t("Роли и модели консилиума")}</summary><p className={styles.muted} style={{fontSize:14,margin:'6px 0'}} data-testid="council-model-roster">
           {t('План консилиума (до запуска, без оплаты): гипотезы — ')+councilSpecialtyLabel(councilPlan.lead,language)+t(' / Gemini 4 Argon; обследования — ')+councilSpecialtyLabel(councilPlan.secondary,language)+t(' / GPT-6.1 Sol; критик — Claude Opus 5.5; безопасность лекарств — Claude Sonnet 5.5; итог — Claude Opus 5.5. Модель Gemini может измениться по тарифной политике. Реальные модели после ответа указаны в отчёте.')}
         </p></details>}

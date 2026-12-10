@@ -80,10 +80,11 @@ export function isCaseResultEnvelope(value:unknown):value is CaseResult {
   && typeof v.cost?.totalUsd==='number'&&Number.isFinite(v.cost.totalUsd);
 }
 
-export async function requestAnalysis(body:ConductInput,options:Parameters<typeof requestStreamedJson>[2]={}){
- const reviewed=await reviewBeforeSending(body,undefined,options.signal);
+export async function requestAnalysis(body:ConductInput,options:Parameters<typeof requestStreamedJson>[2]&{reviewNotices?:string[]}={}){
+ const {reviewNotices,...streamOptions}=options;
+ const reviewed=await reviewBeforeSending(body,undefined,options.signal,reviewNotices);
  options.signal?.throwIfAborted();
- const result=await requestStreamedJson<unknown>('/api/v1/cases',reviewed,options);
+ const result=await requestStreamedJson<unknown>('/api/v1/cases',reviewed,streamOptions);
  if(!isCaseResultEnvelope(result))throw new Error('Сервис вернул неполный результат разбора. Черновик не сохранён как заключение.');
  return result;
 }

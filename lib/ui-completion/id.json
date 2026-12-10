@@ -872,5 +872,13 @@
   "Выбрать окно аппарата": "Pilih jendela perangkat",
   "Добавить кадр": "Tambah bingkai",
   "Остановить захват": "Hentikan tangkapan",
-  "Видеовход недоступен.": "Masukan video tidak tersedia."
+  "Видеовход недоступен.": "Masukan video tidak tersedia.",
+  "Данные изменились во время сохранения. Последние правки остаются на экране. Повторите действие.": "Data berubah saat disimpan. Perubahan terbaru tetap di layar. Coba lagi.",
+  "Локальное имя · не отправляется": "Nama lokal · tidak dikirim",
+  "Имя отправляемой копии": "Nama salinan yang dikirim",
+  "В выбранной книге не найден подходящий фрагмент. Книга не будет использована в этом разборе.": "Tidak ditemukan kutipan relevan di buku terpilih. Buku tidak akan dipakai dalam analisis ini.",
+  "Учебный консилиум: до 5 платных вызовов одной Haiku. Это разные перспективы одной модели, не независимые мнения.": "Dewan pelatihan: hingga 5 panggilan berbayar ke satu Haiku. Ini sudut pandang satu model, bukan pendapat independen.",
+  "Демо-баланс Consilium · списания отключены": "Saldo demo Consilium · pemotongan dinonaktifkan",
+  "Анализ через OpenRouter платный.": "Analisis melalui OpenRouter berbayar.",
+  "Страница PDF": "Halaman PDF"
 }

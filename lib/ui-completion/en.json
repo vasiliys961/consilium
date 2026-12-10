@@ -693,5 +693,13 @@
   "Выбрать окно аппарата": "Select device window",
   "Добавить кадр": "Add frame",
   "Остановить захват": "Stop capture",
-  "Видеовход недоступен.": "Video input is unavailable."
+  "Видеовход недоступен.": "Video input is unavailable.",
+  "Данные изменились во время сохранения. Последние правки остаются на экране. Повторите действие.": "Data changed while saving. Your latest edits remain on screen. Try the action again.",
+  "Локальное имя · не отправляется": "Local filename · not sent",
+  "Имя отправляемой копии": "Outgoing copy filename",
+  "В выбранной книге не найден подходящий фрагмент. Книга не будет использована в этом разборе.": "No relevant excerpt was found in the selected book. The book will not be used in this analysis.",
+  "Учебный консилиум: до 5 платных вызовов одной Haiku. Это разные перспективы одной модели, не независимые мнения.": "Training council: up to 5 paid calls to one Haiku model. These are perspectives from one model, not independent opinions.",
+  "Демо-баланс Consilium · списания отключены": "Consilium demo balance · debits disabled",
+  "Анализ через OpenRouter платный.": "Analysis through OpenRouter is paid.",
+  "Страница PDF": "PDF page"
 }

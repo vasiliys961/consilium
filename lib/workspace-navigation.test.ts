@@ -34,3 +34,15 @@ test('workspace navigation propagates storage failure; caller must stay on the c
  assert.equal(value.workspaceDraft.question,'Retain on screen');
  await preserveWorkspaceBeforeNavigation(null,async()=>{throw Error('No selected case must not write');});
 });
+
+test('view-only changes settle durably; edits to clinical data stop the pending action without overwriting them',async()=>{
+ const {preserveStableWorkspace,workspaceSaveError}=await import('./workspace-navigation.ts');
+ let value={...newCase(),workspaceDraft:{question:'Original question',note:'',decision:'',tab:'context'}};
+ const saved:string[]=[];
+ await preserveStableWorkspace(()=>value,async record=>{saved.push(record.workspaceDraft!.tab);if(saved.length===1)value={...value,workspaceDraft:{...value.workspaceDraft,tab:'analysis'}};return true;});
+ assert.deepEqual(saved,['context','analysis']);
+ let changed=false;
+ await assert.rejects(preserveStableWorkspace(()=>value,async()=>{if(!changed){changed=true;value={...value,context:'New clinical facts typed during save'};}return true;}),/workspace_changed_during_save/);
+ assert.equal(value.context,'New clinical facts typed during save');
+ assert.doesNotMatch(workspaceSaveError('workspace_changed_during_save'),/workspace_/);
+});
