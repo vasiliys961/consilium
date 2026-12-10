@@ -853,5 +853,9 @@
   "Технический статус": "Estado técnico",
   "ECGFounder не оценил запись. Проверьте технический статус.": "O ECGFounder não avaliou este registro. Verifique o estado técnico.",
   "С телефона": "Do celular",
-  "Видео": "Vídeo"
+  "Видео": "Vídeo",
+  "Открыть изображение": "Abrir imagem",
+  "Описать изображение": "Descrever imagem",
+  "Выберите известный профиль. Автоматическое определение может ошибаться.": "Selecione o perfil conhecido. A detecção automática pode falhar.",
+  "Вернуться к изображениям": "Voltar às imagens"
 }

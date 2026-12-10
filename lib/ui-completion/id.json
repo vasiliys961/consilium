@@ -853,5 +853,9 @@
   "Технический статус": "Status teknis",
   "ECGFounder не оценил запись. Проверьте технический статус.": "ECGFounder belum menilai rekaman ini. Periksa status teknis.",
   "С телефона": "Dari ponsel",
-  "Видео": "Video"
+  "Видео": "Video",
+  "Открыть изображение": "Buka gambar",
+  "Описать изображение": "Deskripsikan gambar",
+  "Выберите известный профиль. Автоматическое определение может ошибаться.": "Pilih profil yang diketahui. Deteksi otomatis dapat keliru.",
+  "Вернуться к изображениям": "Kembali ke gambar"
 }

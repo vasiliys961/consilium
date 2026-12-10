@@ -850,5 +850,9 @@
   "Технический статус": "Teknik durum",
   "ECGFounder не оценил запись. Проверьте технический статус.": "ECGFounder bu kaydı değerlendirmedi. Teknik durumu kontrol edin.",
   "С телефона": "Telefondan",
-  "Видео": "Video"
+  "Видео": "Video",
+  "Открыть изображение": "Görüntü aç",
+  "Описать изображение": "Görüntüyü betimle",
+  "Выберите известный профиль. Автоматическое определение может ошибаться.": "Bilinen profili seçin. Otomatik algılama yanılabilir.",
+  "Вернуться к изображениям": "Görüntülere dön"
 }
