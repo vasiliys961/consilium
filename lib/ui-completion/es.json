@@ -856,5 +856,20 @@
   "Открыть изображение": "Abrir imagen",
   "Описать изображение": "Describir imagen",
   "Выберите известный профиль. Автоматическое определение может ошибаться.": "Seleccione el perfil conocido. La detección automática puede fallar.",
-  "Вернуться к изображениям": "Volver a imágenes"
+  "Вернуться к изображениям": "Volver a imágenes",
+  "УЗИ с аппарата · SonOpus": "Ecografía desde el equipo · SonOpus",
+  "Просмотр и ручной выбор кадров бесплатны. Видео целиком не отправляется. Удалите ненужные кадры перед анализом.": "La vista previa y la selección manual de fotogramas son gratuitas. No se envía el vídeo completo. Quite los fotogramas no deseados antes del análisis.",
+  "Для SonOpus добавляйте выбранные кадры PNG, JPEG или WEBP. Клипы откройте в УЗИ.": "Añada a SonOpus fotogramas PNG, JPEG o WEBP seleccionados. Abra los clips en Ecografía.",
+  "Оценка перед анализом": "Estimación antes del análisis",
+  "Единицы Consilium": "Unidades de Consilium",
+  "Тестовый баланс Consilium: 100 единиц. Реального списания нет.": "Saldo de prueba de Consilium: 100 unidades. Sin cargo real.",
+  "Остаток по оценке": "Saldo restante estimado",
+  "Это ориентировочная оценка всех шагов, не квитанция и не лимит расходов. Явный анализ использует платный OpenRouter. Ручной выбор кадров не вызывает модель.": "La estimación incluye todos los pasos; no es un recibo ni un límite de gasto. El análisis explícito utiliza OpenRouter de pago. La selección manual no llama a un modelo.",
+  "Видеовход УЗИ": "Entrada de vídeo de ecografía",
+  "Выберите окно приложения аппарата или доступный видеовход. В разбор попадут только кадры, которые вы добавите.": "Seleccione la ventana de la aplicación del equipo o una entrada de vídeo disponible. Solo se analizarán los fotogramas que añada.",
+  "Подключить видеовход": "Conectar entrada de vídeo",
+  "Выбрать окно аппарата": "Seleccionar ventana del equipo",
+  "Добавить кадр": "Añadir fotograma",
+  "Остановить захват": "Detener captura",
+  "Видеовход недоступен.": "Entrada de vídeo no disponible."
 }

@@ -861,5 +861,20 @@
   "Открыть изображение": "Ouvrir une image",
   "Описать изображение": "Décrire l’image",
   "Выберите известный профиль. Автоматическое определение может ошибаться.": "Sélectionnez le profil connu. La détection automatique peut se tromper.",
-  "Вернуться к изображениям": "Revenir aux images"
+  "Вернуться к изображениям": "Revenir aux images",
+  "УЗИ с аппарата · SonOpus": "Échographie depuis l’appareil · SonOpus",
+  "Просмотр и ручной выбор кадров бесплатны. Видео целиком не отправляется. Удалите ненужные кадры перед анализом.": "L’aperçu et la sélection manuelle sont gratuits. La vidéo entière n’est pas envoyée. Retirez les images inutiles avant l’analyse.",
+  "Для SonOpus добавляйте выбранные кадры PNG, JPEG или WEBP. Клипы откройте в УЗИ.": "Ajoutez à SonOpus les images PNG, JPEG ou WEBP sélectionnées. Ouvrez les clips dans Échographie.",
+  "Оценка перед анализом": "Estimation avant analyse",
+  "Единицы Consilium": "Unités Consilium",
+  "Тестовый баланс Consilium: 100 единиц. Реального списания нет.": "Solde test Consilium : 100 unités. Aucun débit réel.",
+  "Остаток по оценке": "Solde restant estimé",
+  "Это ориентировочная оценка всех шагов, не квитанция и не лимит расходов. Явный анализ использует платный OpenRouter. Ручной выбор кадров не вызывает модель.": "Cette estimation couvre toutes les étapes ; ce n’est ni un reçu ni un plafond. L’analyse explicite utilise OpenRouter payant. La sélection manuelle n’appelle aucun modèle.",
+  "Видеовход УЗИ": "Entrée vidéo échographique",
+  "Выберите окно приложения аппарата или доступный видеовход. В разбор попадут только кадры, которые вы добавите.": "Sélectionnez la fenêtre de l’application de l’appareil ou une entrée vidéo disponible. Seules les images ajoutées seront analysées.",
+  "Подключить видеовход": "Connecter l’entrée vidéo",
+  "Выбрать окно аппарата": "Choisir la fenêtre de l’appareil",
+  "Добавить кадр": "Ajouter une image",
+  "Остановить захват": "Arrêter la capture",
+  "Видеовход недоступен.": "Entrée vidéo indisponible."
 }

@@ -854,5 +854,20 @@
   "Открыть изображение": "Görüntü aç",
   "Описать изображение": "Görüntüyü betimle",
   "Выберите известный профиль. Автоматическое определение может ошибаться.": "Bilinen profili seçin. Otomatik algılama yanılabilir.",
-  "Вернуться к изображениям": "Görüntülere dön"
+  "Вернуться к изображениям": "Görüntülere dön",
+  "УЗИ с аппарата · SonOpus": "Cihazdan ultrason · SonOpus",
+  "Просмотр и ручной выбор кадров бесплатны. Видео целиком не отправляется. Удалите ненужные кадры перед анализом.": "Önizleme ve elle kare seçimi ücretsizdir. Videonun tamamı gönderilmez. Analizden önce gereksiz kareleri kaldırın.",
+  "Для SonOpus добавляйте выбранные кадры PNG, JPEG или WEBP. Клипы откройте в УЗИ.": "SonOpus’a seçili PNG, JPEG veya WEBP kareleri ekleyin. Klipleri Ultrason’da açın.",
+  "Оценка перед анализом": "Analiz öncesi tahmin",
+  "Единицы Consilium": "Consilium birimleri",
+  "Тестовый баланс Consilium: 100 единиц. Реального списания нет.": "Consilium test bakiyesi: 100 birim. Gerçek kesinti yok.",
+  "Остаток по оценке": "Tahmini kalan bakiye",
+  "Это ориентировочная оценка всех шагов, не квитанция и не лимит расходов. Явный анализ использует платный OpenRouter. Ручной выбор кадров не вызывает модель.": "Tahmin tüm adımları kapsar; makbuz veya harcama sınırı değildir. Açıkça başlatılan analiz ücretli OpenRouter kullanır. Elle seçim model çağırmaz.",
+  "Видеовход УЗИ": "Ultrason video girişi",
+  "Выберите окно приложения аппарата или доступный видеовход. В разбор попадут только кадры, которые вы добавите.": "Cihaz uygulamasının penceresini veya kullanılabilir video girişini seçin. Yalnızca eklediğiniz kareler analiz edilir.",
+  "Подключить видеовход": "Video girişini bağla",
+  "Выбрать окно аппарата": "Cihaz penceresini seç",
+  "Добавить кадр": "Kare ekle",
+  "Остановить захват": "Yakalamayı durdur",
+  "Видеовход недоступен.": "Video girişi kullanılamıyor."
 }

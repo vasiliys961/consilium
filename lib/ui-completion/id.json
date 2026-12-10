@@ -857,5 +857,20 @@
   "Открыть изображение": "Buka gambar",
   "Описать изображение": "Deskripsikan gambar",
   "Выберите известный профиль. Автоматическое определение может ошибаться.": "Pilih profil yang diketahui. Deteksi otomatis dapat keliru.",
-  "Вернуться к изображениям": "Kembali ke gambar"
+  "Вернуться к изображениям": "Kembali ke gambar",
+  "УЗИ с аппарата · SonOpus": "USG dari perangkat · SonOpus",
+  "Просмотр и ручной выбор кадров бесплатны. Видео целиком не отправляется. Удалите ненужные кадры перед анализом.": "Pratinjau dan pemilihan bingkai manual gratis. Video lengkap tidak dikirim. Hapus bingkai yang tidak diinginkan sebelum analisis.",
+  "Для SonOpus добавляйте выбранные кадры PNG, JPEG или WEBP. Клипы откройте в УЗИ.": "Tambahkan bingkai PNG, JPEG atau WEBP terpilih ke SonOpus. Buka klip di USG.",
+  "Оценка перед анализом": "Perkiraan sebelum analisis",
+  "Единицы Consilium": "Unit Consilium",
+  "Тестовый баланс Consilium: 100 единиц. Реального списания нет.": "Saldo uji Consilium: 100 unit. Tanpa pemotongan nyata.",
+  "Остаток по оценке": "Perkiraan sisa saldo",
+  "Это ориентировочная оценка всех шагов, не квитанция и не лимит расходов. Явный анализ использует платный OpenRouter. Ручной выбор кадров не вызывает модель.": "Perkiraan mencakup semua tahap; bukan kuitansi atau batas biaya. Analisis eksplisit memakai OpenRouter berbayar. Pemilihan manual tidak memanggil model.",
+  "Видеовход УЗИ": "Masukan video USG",
+  "Выберите окно приложения аппарата или доступный видеовход. В разбор попадут только кадры, которые вы добавите.": "Pilih jendela aplikasi perangkat atau masukan video yang tersedia. Hanya bingkai yang ditambahkan akan dianalisis.",
+  "Подключить видеовход": "Hubungkan masukan video",
+  "Выбрать окно аппарата": "Pilih jendela perangkat",
+  "Добавить кадр": "Tambah bingkai",
+  "Остановить захват": "Hentikan tangkapan",
+  "Видеовход недоступен.": "Masukan video tidak tersedia."
 }

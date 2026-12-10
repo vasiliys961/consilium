@@ -1,0 +1,4 @@
+'use client';
+import {sonopusEstimate} from '@/lib/sonopus-estimate';
+import {useWorkspaceLanguage} from './workspace-language';
+export function SonopusEstimate({frames,chars,secondOpinion}:{frames:number;chars:number;secondOpinion:boolean}){const {t,language}=useWorkspaceLanguage(),quote=sonopusEstimate(frames,chars,secondOpinion);return <aside aria-label={t('Оценка перед анализом')}><p>{t('Оценка перед анализом')}: {quote.frames} · ≈ ${quote.usd.toFixed(3)} OpenRouter · ≈ {quote.units.toLocaleString(language,{maximumFractionDigits:2})} {t('Единицы Consilium')}</p><p>{t('Тестовый баланс Consilium: 100 единиц. Реального списания нет.')} {t('Остаток по оценке')}: {(100-quote.units).toLocaleString(language,{maximumFractionDigits:2})}</p><p>{t('Это ориентировочная оценка всех шагов, не квитанция и не лимит расходов. Явный анализ использует платный OpenRouter. Ручной выбор кадров не вызывает модель.')}</p></aside>}

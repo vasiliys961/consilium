@@ -504,12 +504,13 @@ async function sha256Of(file: File) {
 }
 
 import {useCaseSessionGuard} from './case-session-guard';
+import {SonopusEstimate} from './sonopus-estimate';
 import {readVaultCaseById} from '@/lib/local-vault';
 import {workbenchRequestText} from '@/lib/workbench-context';
-export default function AnalysisWorkbench({fixedProfile,imageModule=false}:{fixedProfile?:ImageProfile;imageModule?:boolean}) {
+export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUltrasound=false}:{fixedProfile?:ImageProfile;imageModule?:boolean;liveUltrasound?:boolean}) {
   const router=useRouter();
-  const compact=Boolean(fixedProfile==='ecg'||imageModule);
-  const instrument=fixedProfile==='ecg'?'ecg':'images';
+  const compact=Boolean(fixedProfile==='ecg'||imageModule||fixedProfile==='ultrasound'||liveUltrasound);
+  const instrument=liveUltrasound?'sonopus':fixedProfile==='ultrasound'?'ultrasound':fixedProfile==='ecg'?'ecg':'images';
   const [draftLoaded,setDraftLoaded]=useState(!compact),[editedDescription,setEditedDescription]=useState(''),[runId,setRunId]=useState('');
   const draftRevision=useRef<string>(),lastSavedSignature=useRef('');
   const draftKey=useRef(''),originSources=useRef<string[]>([]);
@@ -830,6 +831,7 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false}:{fixe
   }
 
   async function addFiles(list: FileList | null) {
+    if(liveUltrasound&&list&&Array.from(list).some(file=>!/^image\/(png|jpeg|webp)$/i.test(file.type)||!/\.(png|jpe?g|webp)$/i.test(file.name))){setBridgeNotice('Для SonOpus добавляйте выбранные кадры PNG, JPEG или WEBP. Клипы откройте в УЗИ.');return;}
     if (!list?.length) return;
     const incoming: LocalFile[] = [];
     for (const file of Array.from(list)) {
@@ -1117,9 +1119,10 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false}:{fixe
     if(radiologyOpen)return <section className={instrumentStyles.module}><button onClick={()=>setRadiologyOpen(false)}>{t('Вернуться к изображениям')}</button><RadiologyModule embedded initialCaseId={linkedCase} incomingFiles={files.filter(isRadiologyFile).flatMap(f=>f.original?[f.original]:[])} onSaved={id=>window.location.assign('/workspace?case='+encodeURIComponent(id)+'#saved-results')}/></section>;
     const addOne=async(file:File)=>{const transfer=new DataTransfer();transfer.items.add(file);await addFiles(transfer.files);};
     const owner=casebook.find(c=>c.id===linkedCase);
-    return <main className={instrumentStyles.module} dir={direction(locale)}><header><h1>{t(instrument==='ecg'?'ЭКГ':'Медицинские изображения')}</h1><LanguageSwitcher disabled={analyzing}/></header>
-      <details><summary>{t(instrument==='ecg'?'Открыть ЭКГ':'Открыть изображение')}</summary><LocalizedFileInput type="file" accept={imageModule?'.png,.jpg,.jpeg,.webp,.tif,.tiff,.pdf,.dcm,.dicom,.zip,.mp4,.mov,.avi':undefined} multiple disabled={analyzing} aria-label={t(instrument==='ecg'?'Открыть ЭКГ':'Открыть изображение')} onChange={e=>{void addFiles(e.target.files);e.target.value='';}}/><PhoneImport purpose="inbox" sessionId={draftKey.current} locale={locale} disabled={analyzing} buttonLabel="С телефона" onFile={addOne}/></details>
-      <details><summary>{t('Форматы и справка')}</summary>{instrument==='ecg'?<EcgFormatHelp language={language}/>:<><p>PNG · JPEG · WEBP · TIFF · PDF · DICOM · MP4 · MOV</p><p>{t('Выберите известный профиль. Автоматическое определение может ошибаться.')}</p></>}</details>
+    return <main className={instrumentStyles.module} dir={direction(locale)}><header><h1>{t(liveUltrasound?'УЗИ с аппарата · SonOpus':instrument==='ultrasound'?'УЗИ':instrument==='ecg'?'ЭКГ':'Медицинские изображения')}</h1><LanguageSwitcher disabled={analyzing}/></header>
+      <details><summary>{t(instrument==='ecg'?'Открыть ЭКГ':'Открыть изображение')}</summary><LocalizedFileInput type="file" accept={liveUltrasound?'.png,.jpg,.jpeg,.webp':imageModule||fixedProfile==='ultrasound'?'.png,.jpg,.jpeg,.webp,.tif,.tiff,.pdf,.dcm,.dicom,.zip,.mp4,.mov,.avi':undefined} multiple disabled={analyzing} aria-label={t(instrument==='ecg'?'Открыть ЭКГ':'Открыть изображение')} onChange={e=>{void addFiles(e.target.files);e.target.value='';}}/><PhoneImport purpose="inbox" sessionId={draftKey.current} locale={locale} disabled={analyzing} buttonLabel="С телефона" onFile={addOne}/></details>
+      {liveUltrasound&&<><p>{t('Просмотр и ручной выбор кадров бесплатны. Видео целиком не отправляется. Удалите ненужные кадры перед анализом.')}</p><UltrasoundCapture expanded disabled={analyzing} onFrame={addOne}/></>}
+      <details><summary>{t('Форматы и справка')}</summary>{instrument==='ecg'?<EcgFormatHelp language={language}/>:<><p>{liveUltrasound?'PNG · JPEG · WEBP':'PNG · JPEG · WEBP · TIFF · PDF · DICOM · MP4 · MOV'}</p><p>{t('Выберите известный профиль. Автоматическое определение может ошибаться.')}</p></>}</details>
       {owner&&<details><summary>{t('Контекст случая')} · {caseTitle(owner,t('Клинический случай'))}</summary><p style={{whiteSpace:'pre-wrap'}}>{owner.context}</p></details>}
       {bridgeNotice&&<p role="status">{t(bridgeNotice)}</p>}
       <ul>{files.map(file=><li key={file.id}><button disabled={analyzing} aria-pressed={selectedId===file.id} onClick={()=>setSelectedId(file.id)}>{file.name}</button> <button disabled={analyzing} onClick={()=>{setFiles(values=>values.filter(f=>f.id!==file.id));if(selectedId===file.id)setSelectedId(null);}}>{t('Удалить')}</button></li>)}</ul>
@@ -1127,9 +1130,10 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false}:{fixe
        {ecgTrace?<><canvas ref={ecgRef} role="img" aria-label={t('ЭКГ')}/><p>{ecgTrace.samplingRate?ecgTrace.samplingRate+' Hz':t('Частота дискретизации не указана')} · {ecgTrace.leads.I.length} {t('Отсчётов')}</p>{!ecgTrace.samplingRate&&selected?.text&&/\.csv$/i.test(selected.name)&&<label>{t('Частота дискретизации, Гц')}<input type="number" min={1} max={10000} onBlur={e=>{const hz=Number(e.target.value);if(Number.isFinite(hz)&&hz>0&&hz<=10000)setFiles(values=>values.map(f=>f.id===selected.id?{...f,text:'sampling_rate,'+hz+'\n'+f.text}:f));}}/></label>}</>:selected?.image?<img src={selected.imageData??selected.url} alt={selected.name}/>:selected?.pdf?<iframe title={selected.name} src={selected.url}/>:selected?.video?<video controls src={selected.url}/>:<p>{selected?sheetReason:t('Добавьте файл')}</p>}
       </section>
       {instrument==='ecg'&&(ecgTrace?<div className={instrumentStyles.evidence}><section><h2>{t('Цифровые измерения')}</h2>{result?.ecgEvidence?.measurements?<><dl>{Object.entries(result.ecgEvidence.measurements.values??{}).map(([key,value])=><div key={key}><dt>{key==='heart_rate_bpm'?t('ЧСС'):key==='axis_degrees'?'QRS °':key==='st_displacement'?'ST':key.replace(/_ms$/,'').replace(/_bazett/,' Bazett').replace(/_/g,' ').toUpperCase()}</dt><dd>{value===null?t('Не измерено'):value.toLocaleString(locale)} {key.endsWith('_ms')?'ms':key==='heart_rate_bpm'?t('уд/мин'):''}</dd></div>)}</dl><p>{t('Проверьте измерения. Амплитуда указана в единицах исходного сигнала, не в миллиметрах.')}</p><details><summary>{t('Технический статус')}</summary><p>{result.ecgEvidence.measurements.method}</p><p>{result.ecgEvidence.measurements.note}</p></details></>:<p>{t('Измерения ещё не получены.')}</p>}</section><section><h2>{t('Подсказки ECGFounder')}</h2><p>{t('Оценки классификатора не являются диагнозом или вероятностью болезни.')}</p>{result?.ecgEvidence?.cleared.map(item=><p key={item.label}>{item.label} · {item.score.toFixed(3)}</p>)}{result?.ecgEvidence?.reason&&<><p>{t('ECGFounder не оценил запись. Проверьте технический статус.')}</p><details><summary>{t('Технический статус')}</summary><p>{result.ecgEvidence.reason}</p></details></>}</section></div>:<p>{t('Визуальное описание не является цифровыми измерениями.')}</p>)}
-      {imageModule&&<><ImageProfileSelect compact value={imageProfile} onChange={setImageProfile} disabled={analyzing}/><p>{t('Выберите известный профиль. Автоматическое определение может ошибаться.')}</p>{selected&&(imageProfile==='ecg'||ecgTrace||isEcgSheet(selected.name))&&<button disabled={analyzing} onClick={()=>void openInEcg()}>{t('Открыть в модуле ЭКГ')}</button>}{files.some(isRadiologyFile)&&<button disabled={analyzing} onClick={()=>setRadiologyOpen(true)}>{t('Открыть в Opus Radiology')}</button>}</>}
+      {(imageModule||fixedProfile==='ultrasound')&&<>{imageModule&&<ImageProfileSelect compact value={imageProfile} onChange={setImageProfile} disabled={analyzing}/>}<p>{t('Выберите известный профиль. Автоматическое определение может ошибаться.')}</p>{selected&&(imageProfile==='ecg'||ecgTrace||isEcgSheet(selected.name))&&<button disabled={analyzing} onClick={()=>void openInEcg()}>{t('Открыть в модуле ЭКГ')}</button>}{files.some(isRadiologyFile)&&<button disabled={analyzing} onClick={()=>setRadiologyOpen(true)}>{t('Открыть в Opus Radiology')}</button>}</>}
       <label>{t('Ваш вопрос к материалам')}<textarea rows={3} disabled={analyzing} value={note} onChange={e=>setNote(e.target.value)}/></label>
-      <button disabled={analyzing||!files.length||(imageModule&&files.some(isRadiologyFile))} onClick={()=>void openCase()}>{analyzing?t('Разбираем материалы…'):t(imageModule?'Описать изображение':'Получить описание')}</button>
+      {liveUltrasound&&<SonopusEstimate frames={files.length} chars={note.length} secondOpinion={imageSecondOpinion}/>}
+      <button disabled={analyzing||!files.length||((imageModule||fixedProfile==='ultrasound')&&files.some(isRadiologyFile))} onClick={()=>void openCase()}>{analyzing?t('Разбираем материалы…'):t(imageModule||fixedProfile==='ultrasound'?'Описать изображение':'Получить описание')}</button>
       {analyzing&&<AnalysisProgress events={progress} preview={preview}/>} {caseError&&<p role="alert">{t(caseErrorMessage)}</p>}
       <h2>{t('Результат')}</h2><label>{t('Предварительное описание')}<textarea rows={10} maxLength={100000} disabled={analyzing} value={editedDescription} onChange={e=>setEditedDescription(e.target.value)}/></label>
       {result?.draft.studyReports?.flatMap(r=>r.limitations).map((limit,i)=><p key={i}>{limit}</p>)}

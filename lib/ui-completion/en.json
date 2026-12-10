@@ -678,5 +678,20 @@
   "Открыть изображение": "Open image",
   "Описать изображение": "Describe image",
   "Выберите известный профиль. Автоматическое определение может ошибаться.": "Select the known profile. Automatic detection may be wrong.",
-  "Вернуться к изображениям": "Return to images"
+  "Вернуться к изображениям": "Return to images",
+  "УЗИ с аппарата · SonOpus": "Device ultrasound · SonOpus",
+  "Просмотр и ручной выбор кадров бесплатны. Видео целиком не отправляется. Удалите ненужные кадры перед анализом.": "Preview and manual frame selection are free. The full video is not sent. Remove unwanted frames before analysis.",
+  "Для SonOpus добавляйте выбранные кадры PNG, JPEG или WEBP. Клипы откройте в УЗИ.": "For SonOpus, add selected PNG, JPEG or WEBP frames. Open clips in Ultrasound.",
+  "Оценка перед анализом": "Estimate before analysis",
+  "Единицы Consilium": "Consilium units",
+  "Тестовый баланс Consilium: 100 единиц. Реального списания нет.": "Consilium test balance: 100 units. No real debit.",
+  "Остаток по оценке": "Estimated balance remaining",
+  "Это ориентировочная оценка всех шагов, не квитанция и не лимит расходов. Явный анализ использует платный OpenRouter. Ручной выбор кадров не вызывает модель.": "This estimate covers all steps; it is not a receipt or spending cap. Explicit analysis uses paid OpenRouter. Manual frame selection does not call a model.",
+  "Видеовход УЗИ": "Ultrasound video input",
+  "Выберите окно приложения аппарата или доступный видеовход. В разбор попадут только кадры, которые вы добавите.": "Select the device application window or an available video input. Only frames you add will be analysed.",
+  "Подключить видеовход": "Connect video input",
+  "Выбрать окно аппарата": "Select device window",
+  "Добавить кадр": "Add frame",
+  "Остановить захват": "Stop capture",
+  "Видеовход недоступен.": "Video input is unavailable."
 }

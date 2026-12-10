@@ -9,6 +9,6 @@ export const STATION_TOOLS=[
  ['ЭКГ','/ecg'],['Opus Radiology','/radiology'],['Медицинские калькуляторы','/calculators'],
  ['Клинические рекомендации','/guidelines'],['Личная библиотека','/library'],
  ['Поиск источников и коллекция ссылок','/link-collection'],['Медицинские изображения','/images'],
- ['УЗИ','/ultrasound'],['Генетика','/genetics'],['Проверка лекарств и опасных сочетаний','/drug-checker'],
+ ['УЗИ','/ultrasound'],['УЗИ с аппарата · SonOpus','/sonopus'],['Генетика','/genetics'],['Проверка лекарств и опасных сочетаний','/drug-checker'],
  ['Сканер документов','/scanner'],['Медицинский перевод','/translator'],['Intelligence Hub','/hub'],
 ] as const;

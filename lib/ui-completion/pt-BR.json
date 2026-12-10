@@ -857,5 +857,20 @@
   "Открыть изображение": "Abrir imagem",
   "Описать изображение": "Descrever imagem",
   "Выберите известный профиль. Автоматическое определение может ошибаться.": "Selecione o perfil conhecido. A detecção automática pode falhar.",
-  "Вернуться к изображениям": "Voltar às imagens"
+  "Вернуться к изображениям": "Voltar às imagens",
+  "УЗИ с аппарата · SonOpus": "Ultrassom do aparelho · SonOpus",
+  "Просмотр и ручной выбор кадров бесплатны. Видео целиком не отправляется. Удалите ненужные кадры перед анализом.": "A prévia e a seleção manual de quadros são gratuitas. O vídeo inteiro não é enviado. Remova quadros indesejados antes da análise.",
+  "Для SonOpus добавляйте выбранные кадры PNG, JPEG или WEBP. Клипы откройте в УЗИ.": "Adicione ao SonOpus quadros PNG, JPEG ou WEBP selecionados. Abra os clipes em Ultrassom.",
+  "Оценка перед анализом": "Estimativa antes da análise",
+  "Единицы Consilium": "Unidades Consilium",
+  "Тестовый баланс Consilium: 100 единиц. Реального списания нет.": "Saldo de teste Consilium: 100 unidades. Sem débito real.",
+  "Остаток по оценке": "Saldo restante estimado",
+  "Это ориентировочная оценка всех шагов, не квитанция и не лимит расходов. Явный анализ использует платный OpenRouter. Ручной выбор кадров не вызывает модель.": "A estimativa cobre todas as etapas; não é recibo nem limite de gastos. A análise explícita usa OpenRouter pago. A seleção manual não chama um modelo.",
+  "Видеовход УЗИ": "Entrada de vídeo de ultrassom",
+  "Выберите окно приложения аппарата или доступный видеовход. В разбор попадут только кадры, которые вы добавите.": "Selecione a janela do aplicativo do aparelho ou uma entrada de vídeo disponível. Só serão analisados os quadros adicionados.",
+  "Подключить видеовход": "Conectar entrada de vídeo",
+  "Выбрать окно аппарата": "Selecionar janela do aparelho",
+  "Добавить кадр": "Adicionar quadro",
+  "Остановить захват": "Parar captura",
+  "Видеовход недоступен.": "Entrada de vídeo indisponível."
 }

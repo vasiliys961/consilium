@@ -59,6 +59,7 @@ const modules = [
  ['Opus Radiology','DICOM, КТ, МРТ и рентгенография','Подключён исходный локальный модуль с просмотром серий, MPR и доступными детекторами. Описание можно сохранить в случае.','/radiology'],
  ['Медицинские изображения','Гистология, дерматоскопия, раны и маммография','Выберите профиль изображения. Приложение использует профильный разбор, проверяет качество и отмечает неполные данные.','/images'],
  ['УЗИ','Медицинские изображения','Выберите профиль изображения. Приложение использует профильный разбор, проверяет качество и отмечает неполные данные.','/ultrasound'],
+ ['УЗИ с аппарата · SonOpus','Видеовход УЗИ','Выберите окно приложения аппарата или доступный видеовход. В разбор попадут только кадры, которые вы добавите.','/sonopus'],
  ['Генетика','VCF, VCF.GZ и генотипы','Разбор значения вариантов, наследственных рисков, беременности, спорта и лекарств с продолжением обсуждения и сохранением в случай.','/genetics'],
  ['Протокол осмотра','Приём и заключения исследований','Готовые шаблоны Doctor Opus и модуля протоколов: редактирование, сохранение в случай и настоящий DOCX.','/protocol'],
  ['Клинические рекомендации','Руководства и клинические источники','Раздел материнского Opus: быстрый стандартный поиск, глубокий разбор и актуальные источники онлайн.','/guidelines'],
@@ -563,7 +564,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     const noticeBox = notice && <div role="status" className={styles.notice}>{t(notice)}<button aria-label={t("Закрыть уведомление")} onClick={() => setNotice('')}>×</button></div>;
     return <div className={styles.shell} onClickCapture={event=>{const link=(event.target as HTMLElement).closest('a');if(!link||event.defaultPrevented||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||link.target==='_blank')return;const url=new URL(link.href,location.href);if(url.origin!==location.origin||url.pathname==='/workspace')return;
        if(url.pathname==='/'){event.preventDefault();event.stopPropagation();void navigateWithCase('/');return;}
-       if(['/workbench','/radiology','/ecg','/images','/ultrasound','/genetics','/protocol','/drug-checker','/drug-labels','/guidelines','/library','/scanner','/calculators','/link-collection','/hub','/translator','/consult','/billing'].some(path=>url.pathname===path||url.pathname.startsWith(path+'/'))){
+       if(['/workbench','/radiology','/ecg','/images','/ultrasound','/sonopus','/genetics','/protocol','/drug-checker','/drug-labels','/guidelines','/library','/scanner','/calculators','/link-collection','/hub','/translator','/consult','/billing'].some(path=>url.pathname===path||url.pathname.startsWith(path+'/'))){
            event.preventDefault();event.stopPropagation();
            if(current&&!current.deletedAt&&!link.closest('aside')&&section==='cases'&&!['/translator','/consult','/billing'].includes(url.pathname))url.searchParams.set('case',current.id);
            void openMaterial(url.pathname+url.search+url.hash,link.dataset.guidelineHandoff);
