@@ -29,3 +29,7 @@ export async function preserveStableWorkspace(
  throw Error('workspace_changed_during_save');
 }
 export function workspaceSaveError(message:string){return /^workspace_(changed_during_save|save_conflict)$/.test(message)?'Данные изменились во время сохранения. Последние правки остаются на экране. Повторите действие.':message;}
+
+export function workspaceNeedsSave(value:ClinicalCase|null,flushed:string){
+ return Boolean(value&&value.status==='active'&&!value.deletedAt&&JSON.stringify([value.id,value.updated,value.workspaceDraft])!==flushed);
+}

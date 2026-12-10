@@ -46,3 +46,10 @@ test('view-only changes settle durably; edits to clinical data stop the pending 
  assert.equal(value.context,'New clinical facts typed during save');
  assert.doesNotMatch(workspaceSaveError('workspace_changed_during_save'),/workspace_/);
 });
+
+test('a durable nonempty question draft does not trigger a leave warning; newer edits still do',async()=>{
+ const {workspaceNeedsSave}=await import('./workspace-navigation.ts');const value=newCase();value.workspaceDraft={question:'Synthetic durable question',note:'',decision:'',tab:'analysis'};
+ const flushed=JSON.stringify([value.id,value.updated,value.workspaceDraft]);assert.equal(workspaceNeedsSave(value,flushed),false);
+ assert.equal(workspaceNeedsSave({...value,workspaceDraft:{...value.workspaceDraft,note:'New unsaved fact'}},flushed),true);
+ assert.equal(workspaceNeedsSave(null,''),false);
+});

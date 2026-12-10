@@ -1,7 +1,7 @@
 'use client';
 import {setCaseTrashed} from '@/lib/casebook';
 import {caseModuleWindowHref,onCaseModuleSaved} from '@/lib/case-module-window';
-import {preserveStableWorkspace,workspaceSaveError,workspaceEditorDraft} from '@/lib/workspace-navigation';
+import {preserveStableWorkspace,workspaceSaveError,workspaceNeedsSave,workspaceEditorDraft} from '@/lib/workspace-navigation';
 import {retrieveLibraryEvidence} from '@/lib/library-retrieval';
 import{materialKey,materialRoute,moduleHref}from'@/lib/material-routing';
 import {saveCaseToolNote} from '@/lib/case-tool-note';
@@ -219,7 +219,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     useEffect(() => {
         if (!unsaved)
             return;
-        const guard = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+        const guard = (event: BeforeUnloadEvent) => { if(workspaceNeedsSave(latestDraft.current,flushed.current)){event.preventDefault(); event.returnValue = '';} };
         window.addEventListener('beforeunload', guard);
         return () => window.removeEventListener('beforeunload', guard);
     }, [unsaved]);
