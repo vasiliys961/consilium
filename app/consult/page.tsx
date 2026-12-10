@@ -72,6 +72,8 @@ function ReplyContent({ reply }: { reply: ConsultReply }) {
 
 export default function ConsultPage() {
   const router=useRouter();
+  const [training,setTraining]=useState(false);
+  useEffect(()=>setTraining(/(?:^|;\s*)consilium-training=1(?:;|$)/.test(document.cookie)),[]);
   const { language, setLanguage, t } = useWorkspaceLanguage();
   const [specialty, setSpecialty] = useState<SpecialistId>('universal');
   const [answerLanguage, setAnswerLanguage] = useState<Locale>();
@@ -213,7 +215,7 @@ export default function ConsultPage() {
       setPending(approvedQuestion);
       setWorking(true);
       const result = await requestStreamedJson<ConsultReply>('/api/specialist-chat', {
-        specialty, reviewed, intent: next.kind, model: turn ? reviewModelFor(turn.model) : model,
+        specialty, reviewed, intent: next.kind, model: training ? 'auto' : turn ? reviewModelFor(turn.model) : model,
         depth: turn ? 'detailed' : depth,
       }, {
         signal: request.signal,
@@ -311,7 +313,7 @@ export default function ConsultPage() {
       if(!targetId&&target)createdTransferCase.current=target.id;
       if(!target)throw Error('Case unavailable / Случай недоступен');
       await persistConsultationHandoff(target.id,question||dialogue.turns.at(-1)?.question||'',dialogue.turns,chosenAttachments.flatMap(a=>a.file?[a.file]:[]));
-      router.push('/workspace?case='+encodeURIComponent(target.id));
+      router.push('/workspace?case='+encodeURIComponent(target.id)+(target.question&&question&&target.question!==question?'#consult-handoff':'#saved-results'));
     }catch(e){setError(e instanceof Error?e.message:'Transfer failed / Передача не удалась');}
     finally{setAttachmentBusy(false);transferInFlight.current=false;}
   }
@@ -381,12 +383,12 @@ export default function ConsultPage() {
             {LOCALES.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
           </select>
         </label>
-        <label>{t('Модель ответа')}
+        {training?<p aria-label={t('Модель ответа')}>{t('Учебная версия · Haiku 5.5')}</p>:<label>{t('Модель ответа')}
           <select value={model} disabled={busy} onChange={event => setModel(event.target.value as ConsultModel)}>
             <option value="auto">{t('По сложности вопроса')}</option>
             {CONSULT_MODELS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select>
-        </label>
+        </label>}
         <label>{t('Формат ответа')}
           <select value={depth} disabled={busy} onChange={event => setDepth(event.target.value as ConsultDepth)}>
             <option value="auto">{t('По сложности вопроса')}</option>
@@ -425,7 +427,7 @@ export default function ConsultPage() {
               {preview ? <AnswerMarkdown text={preview} streaming /> : <p role="status">{t(stageText)}</p>}
             </section> : <button type="button" className={styles.verifyButton} disabled={busy}
               onClick={() => void execute({ kind: 'verify', index })}>
-              {t('Проверить ответ')} · {CONSULT_MODELS.find(item => item.id === reviewModelFor(turn.model))?.label}
+              {t('Проверить ответ')} · {training?'Haiku 5.5':CONSULT_MODELS.find(item => item.id === reviewModelFor(turn.model))?.label}
             </button>}
           </article>
         </div>)}
@@ -464,7 +466,7 @@ export default function ConsultPage() {
           <PhoneImport key={specialty} purpose="consult" sessionId={specialty} locale={language} disabled={busy||attachmentBusy} buttonLabel="Со смартфона · QR" onFile={prepareLocalDocument} onFileError={photoError}/>
         </div>}
         {attachments.filter(a=>a.specialty===specialty).map(a=><div key={a.id} className={styles.outgoing}>
-          <strong>{a.name}</strong><p>{a.status.split(' / ')[language==='ru'?1:0]??a.status}</p>
+          <strong>{a.name}</strong><p>{t(a.status.split(' / ')[1]??a.status)}</p>
           {a.file&&<label><input type="checkbox" checked={a.selected} disabled={busy} onChange={e=>setAttachments(old=>old.map(v=>v.id===a.id?{...v,selected:e.target.checked}:v))}/>{t(a.file.text||a.file.image?'Будет использован в разборе':'Выбрано для переноса в случай')}</label>}
           <button type="button" disabled={busy} onClick={()=>setAttachments(old=>old.filter(v=>v.id!==a.id))}>{t('Удалить')}</button>
         </div>)}

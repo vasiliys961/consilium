@@ -618,5 +618,10 @@
   "Обсудить содержание": "Discuss the content",
   "Сохранение вернёт результат в выбранный случай.": "Saving returns the result to the selected case.",
   "Для быстрого вопроса, протокола и самостоятельного инструмента случай не нужен. Для сложного разбора откройте клинический случай. Copilot находится в разделе помощи.": "A quick question, note or independent tool works without a case. Open a clinical case for a complex review. Copilot is in Help.",
-  "Copilot находится в разделе помощи /help: он объясняет действия станции и помогает выбрать инструмент. Клинические запросы запускает врач.": "Copilot is in Help at /help. It explains station actions and helps choose a tool. The clinician starts clinical requests."
+  "Copilot находится в разделе помощи /help: он объясняет действия станции и помогает выбрать инструмент. Клинические запросы запускает врач.": "Copilot is in Help at /help. It explains station actions and helps choose a tool. The clinician starts clinical requests.",
+  "Вопрос из консультации": "Question from consultation",
+  "Использовать для следующего разбора": "Use for the next analysis",
+  "Текст извлечён локально": "Text extracted locally",
+  "Снимок прикреплён · проверьте перед отправкой": "Image attached · review before sending",
+  "Текст не извлечён. Для скана PDF нужен OCR, здесь он недоступен.": "No text extracted. Scanned PDFs need OCR, which is unavailable here."
 }
