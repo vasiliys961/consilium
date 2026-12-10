@@ -5,7 +5,7 @@ import type {ClinicalCase} from './casebook.ts';
 
 type SealedCase={id:string;sealed:Sealed;status?:'active'|'closed';deletedAt?:string};
 type StoredCase=ClinicalCase|SealedCase;
-type StoredDraft={id:string;value?:unknown;sealed?:Sealed};
+type StoredDraft={id:string;revision?:string;value?:unknown;sealed?:Sealed};
 type Revision={id:'revision';value:string};
 let session:{key:CryptoKey;check:string}|null=null;
 const flushers=new Set<()=>Promise<void>>();
@@ -124,7 +124,7 @@ export async function createLocalVault(password:string){
  if(snapshot.meta)throw Error('Хранилище уже существует.');
  const {key,meta}=await createVaultKey(password);
  const records=await Promise.all(snapshot.records.map(async value=>encryptCase(key,await readCase(value))));
- const drafts=await Promise.all(snapshot.drafts.map(async value=>({id:value.id,sealed:await seal(key,value.value,value.id)})));
+ const drafts=await Promise.all(snapshot.drafts.map(async value=>({id:value.id,revision:value.revision,sealed:await seal(key,value.value,value.id)})));
  await commit(snapshot,meta,records,key,drafts);
  session={key,check:meta.check.data};
  // Browser-only storage persistence. The vault can also be tested in Node
@@ -225,7 +225,7 @@ export async function restoreVault(text:string,password:string):Promise<number>{
   const ids=new Set<string>();
   for(const record of backup.drafts){
    if(typeof record?.id!=='string'||!record.id.startsWith('draft:')||!record.sealed||ids.has(record.id))throw Error('Invalid backup draft');
-   ids.add(record.id);incomingDrafts.push({id:record.id,value:await unseal(incomingKey,record.sealed,record.id)});
+   ids.add(record.id);incomingDrafts.push({id:record.id,revision:record.revision,value:await unseal(incomingKey,record.sealed,record.id)});
   }
  }
  await flushVault();
@@ -244,7 +244,7 @@ export async function restoreVault(text:string,password:string):Promise<number>{
  const drafts=await Promise.all([
   ...(snapshot.meta?[]:snapshot.drafts),
   ...incomingDrafts.filter(d=>!existingDrafts.has(d.id)),
- ].map(async d=>({id:d.id,sealed:await seal(active,d.value,d.id)})));
+ ].map(async d=>({id:d.id,revision:d.revision,sealed:await seal(active,d.value,d.id)})));
  await commit(snapshot,meta,[...preserved,...records],active,drafts);
  session={key:active,check:meta.check.data};
  return records.length;
@@ -271,9 +271,29 @@ export function writeVaultDraft(name:string,value:unknown):Promise<void>{
 }
 async function storeVaultDraft(name:string,value:unknown){
  const id='draft:'+name;const meta=await readMeta();const key=meta?unlockedKey(meta):undefined;
- const record:StoredDraft=key?{id,sealed:await seal(key,value,id)}:{id,value};
+ const revision=crypto.randomUUID();const record:StoredDraft=key?{id,revision,sealed:await seal(key,value,id)}:{id,revision,value};
  await updateStorage((tx,latestMeta)=>{
   if(latestMeta?.check.data!==meta?.check.data||latestMeta&&unlockedKey(latestMeta)!==key)throw Error('Vault changed; draft was not saved');
   tx.objectStore('settings').put(record);
  });
+}
+
+/** Optimistic revision guard for independently opened instances of the same instrument. */
+export async function readVaultDraftVersioned<T>(name:string):Promise<{value:T|undefined;revision:string|undefined}>{
+ const id='draft:'+name,db=await vaultDatabase();try{
+  const store=db.transaction('settings').objectStore('settings');const [meta,record]=await Promise.all([readRequest<VaultMeta|undefined>(store.get('vault')),readRequest<StoredDraft|undefined>(store.get(id))]);
+  if(!record)return {value:undefined,revision:undefined};
+  if(record.sealed){if(!meta)throw Error('Draft encryption metadata missing');return {value:await unseal<T>(unlockedKey(meta),record.sealed,id),revision:record.revision};}
+  if(meta)throw Error('Draft is not encrypted');return {value:record.value as T,revision:record.revision};
+ }finally{db.close();}
+}
+export async function writeVaultDraftVersioned(name:string,value:unknown,expected:string|undefined):Promise<string>{
+ const id='draft:'+name,revision=crypto.randomUUID(),meta=await readMeta(),key=meta?unlockedKey(meta):undefined;
+ const record:StoredDraft=key?{id,revision,sealed:await seal(key,value,id)}:{id,revision,value};let conflict=false;
+ await updateStorage((tx,latestMeta)=>{
+  if(latestMeta?.check.data!==meta?.check.data||latestMeta&&unlockedKey(latestMeta)!==key)throw Error('Vault changed');
+  const store=tx.objectStore('settings'),request=store.get(id) as IDBRequest<StoredDraft|undefined>;
+  request.onsuccess=()=>{if(request.result?.revision!==expected){conflict=true;tx.abort();return;}store.put(record);};
+ }).catch(error=>{if(conflict)throw Error('draft_changed_in_another_tab');throw error;});
+ return revision;
 }

@@ -673,6 +673,8 @@ export async function persistInstrumentResult(caseId:string,input:{module:'ecg'|
  return serialCaseWrite(caseId,async()=>{
   const current=await readVaultCaseById(caseId);if(!current||current.status!=='active'||current.deletedAt)throw Error('case_not_active');
   if(input.sourceKeys?.some(key=>!current.files.some(f=>materialKey(f)===key)))throw Error('Source material changed; reopen the case');
+  const previous=current.events.find(e=>e.id===input.runId&&e.moduleResult?.module===input.module);
+  if(previous&&previous.text===input.description&&previous.moduleResult!.sources.length===input.files.length&&previous.moduleResult!.sources.every(source=>input.files.some(file=>materialKey(file)===source.key)))return current;
   if(current.events.some(e=>e.id===id))return current;
   const files=[...current.files];for(const file of input.files){const index=files.findIndex(f=>materialKey(f)===materialKey(file)||!f.sha256&&f.name===file.name&&f.text===file.text);if(index<0)files.push(file);else files[index]={...files[index],...file};}
   const at=new Date().toISOString();const event:Event={id,at,kind:'note',text:input.description,moduleResult:{module:input.module,sources:input.files.map(f=>({key:materialKey(f),name:f.name}))}};

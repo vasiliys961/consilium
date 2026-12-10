@@ -76,3 +76,7 @@ ECG live synthetic acceptance after installation: exact attached CSV opened from
 Repeated browser Whisper synthetic silence after the gate returned empty text; the temporary QA page was removed.
 
 Owner-reported residual Russian in ECG: inspected the actual open tab (11), not only the earlier acceptance tab. Main controls switched, but expanded import/help exposed untranslated “С телефона” and “Видео”. Added both to every catalog and the key manifest, and added an audit of literal labels in the expanded ECG presentation/help. Initial UI and document language now use the English reference until the saved preference is restored, removing the Russian SSR flash. Four locale tests and root TypeScript passed before installation; reload acceptance follows.
+
+Repeated-window guard: the acceptance opened duplicate views of the same source, which can hold older in-memory drafts. Instrument writes now check a revision atomically in IndexedDB; an older tab cannot overwrite a newer draft. Unchanged drafts are not rewritten on refresh. Working draft keys remain backward compatible; saved-result links carry their result ID and use a separate view draft, restoring the selected saved description. Re-saving an unchanged reopened result remains idempotent. Nine storage/instrument tests and TypeScript passed.
+
+Expanded English ECG reload acceptance: the actual owner-open tab retained EN and displayed “From phone” / “Video”. Remaining Cyrillic in its DOM was saved case titles, not interface labels.

@@ -1,8 +1,8 @@
 "use client";
 import instrumentStyles from './instrument.module.css';
 import {PhoneImport} from './phone-import';
-import {readVaultDraft,writeVaultDraft,registerVaultFlush} from '@/lib/local-vault';
-import {instrumentDraftKey} from '@/lib/instrument-draft';
+import {readVaultDraftVersioned,writeVaultDraftVersioned,registerVaultFlush} from '@/lib/local-vault';
+import {instrumentDraftKey,instrumentDraftSignature} from '@/lib/instrument-draft';
 import {persistInstrumentResult} from '@/lib/casebook';
 import EcgFormatHelp from './ecg-format-help';
 import {LocalizedFileInput} from '@/app/components/localized-file-input';
@@ -511,6 +511,7 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false}:{fixe
   const compact=Boolean(fixedProfile==='ecg');
   const instrument=fixedProfile==='ecg'?'ecg':'images';
   const [draftLoaded,setDraftLoaded]=useState(!compact),[editedDescription,setEditedDescription]=useState(''),[runId,setRunId]=useState('');
+  const draftRevision=useRef<string>(),lastSavedSignature=useRef('');
   const draftKey=useRef(''),originSources=useRef<string[]>([]);
   const sourceBytes=useRef(new Map<string,{binary:string;mime:string}>());
   const [helpOpen,setHelpOpen]=useState(false);
@@ -543,7 +544,7 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false}:{fixe
       const target=create?await openNewCase(cases):cases.find(item=>item.id===linkedCase);
       if (!target || target.status==='closed') throw Error('Выберите открытый случай.');
       const materials=await exportMaterials();
-      if(compact){await persistInstrumentResult(target.id,{module:instrument,runId,description:editedDescription,files:materials,result,sourceKeys:target.id===new URLSearchParams(location.search).get('case')?originSources.current:undefined});await persistInstrumentDraft();if(!confirmCaseModuleSaved(target.id))window.location.assign('/workspace?case='+encodeURIComponent(target.id)+'#saved-results');return;}
+      if(compact){await persistInstrumentDraft();await persistInstrumentResult(target.id,{module:instrument,runId,description:editedDescription,files:materials,result,sourceKeys:target.id===new URLSearchParams(location.search).get('case')?originSources.current:undefined});await persistInstrumentDraft();if(!confirmCaseModuleSaved(target.id))window.location.assign('/workspace?case='+encodeURIComponent(target.id)+'#saved-results');return;}
       const known=new Set(target.files.map(materialKey));
       const now=new Date().toISOString();
       await persistCase({
@@ -620,19 +621,21 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false}:{fixe
   instrumentSnapshot.current={files,note,result,editedDescription,runId,linkedCase,selectedId,masks,imageMeasurements,originSources:originSources.current};
   const draftWrites=useRef(Promise.resolve());
   async function persistInstrumentDraft(){
-    if(!compact||!draftLoaded)return;const snapshot=instrumentSnapshot.current;
+    if(!compact||!draftLoaded)return;const snapshot=instrumentSnapshot.current;const signature=instrumentDraftSignature(snapshot);
     const pending=draftWrites.current.catch(()=>{}).then(async()=>{
+    if(signature===lastSavedSignature.current)return;
     const packed=await Promise.all(snapshot.files.map(async file=>{let bytes=sourceBytes.current.get(file.sha256);if(!bytes&&file.original){if(file.original.size>64*1024*1024)throw Error('File too large for local draft');bytes={binary:base64Of(new Uint8Array(await file.original.arrayBuffer())),mime:file.original.type};sourceBytes.current.set(file.sha256,bytes);}const {original,url,...rest}=file;return {...rest,originalBinary:bytes?.binary??file.originalBinary,originalMime:bytes?.mime??file.originalMime,url:''};}));
-    await writeVaultDraft(draftKey.current,{...snapshot,files:packed});
+    draftRevision.current=await writeVaultDraftVersioned(draftKey.current,{...snapshot,files:packed},draftRevision.current);lastSavedSignature.current=signature;
     });draftWrites.current=pending;return pending;
   }
   useEffect(()=>{if(!compact)return;let active=true;draftKey.current=instrumentDraftKey(instrument,new URLSearchParams(location.search));
-    void readVaultDraft<typeof instrumentSnapshot.current>(draftKey.current).then(async draft=>{
+    void readVaultDraftVersioned<typeof instrumentSnapshot.current>(draftKey.current).then(async({value:draft,revision})=>{
+      draftRevision.current=revision;if(draft)lastSavedSignature.current=instrumentDraftSignature(draft);
       if(!active)return;
       if(draft){const owner=new URLSearchParams(location.search).get('case');const cases=await readCases();if(owner&&!cases.some(c=>c.id===owner&&!c.deletedAt&&(!draft.originSources?.length||draft.originSources.every(k=>c.files.some(f=>materialKey(f)===k)))))throw Error('Source changed');
         const restored=draft.files.map(file=>{const original=file.originalBinary?new File([Uint8Array.from(atob(file.originalBinary),c=>c.charCodeAt(0))],file.name,{type:file.originalMime}):undefined;return {...file,original,url:file.imageData??(original?URL.createObjectURL(original):'')};});
         setFiles(restored);setNote(draft.note);setResult(draft.result);setEditedDescription(draft.editedDescription);setRunId(draft.runId||crypto.randomUUID());setLinkedCase(owner||draft.linkedCase);setSelectedId(draft.selectedId);setMasks(draft.masks??{});setImageMeasurements(draft.imageMeasurements??{});originSources.current=draft.originSources??[];if(owner&&restored.length)importedCase.current=owner;
-      }else setRunId(crypto.randomUUID());
+      }else{setRunId(crypto.randomUUID());const query=new URLSearchParams(location.search),owner=query.get('case'),id=query.get('result');if(owner&&id){const value=await readVaultCaseById(owner),event=value?.events.find(e=>e.id===id&&e.moduleResult?.module===instrument&&e.moduleResult.sources.some(s=>s.key===query.get('material')));if(event){setEditedDescription(event.text);setRunId(event.id);setResult(value?.analyses.find(a=>a.id===id)?.result??null);}}}
       if(active)setDraftLoaded(true);
     }).catch(()=>setBridgeNotice('Не удалось открыть локальный черновик. Вернитесь в случай.'));
     return()=>{active=false;};

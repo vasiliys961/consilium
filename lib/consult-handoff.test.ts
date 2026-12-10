@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
 import {newCase,persistCase,persistConsultationHandoff,caseAnalysisInput} from './casebook.ts';
-import {readVaultCaseById,readVaultDraft,writeVaultDraft,createLocalVault,lockVault,openLocalVault,vaultDatabase,exportVault,restoreVault} from './local-vault.ts';
+import {readVaultCaseById,readVaultDraft,writeVaultDraft,createLocalVault,lockVault,openLocalVault,vaultDatabase,exportVault,restoreVault,readVaultDraftVersioned,writeVaultDraftVersioned} from './local-vault.ts';
 test('Consultation transfer separates question, replies and selected material, and deduplicates retries',async()=>{
  const c=newCase();await persistCase(c);
  const file={name:'synthetic.txt',text:'Fixture only',sha256:'a'.repeat(64)};
@@ -52,3 +52,5 @@ test('Encrypted backup includes independent drafts, preserves local work on rest
  assert.equal((await readVaultDraft<{question:string}>('consult-test'))?.question,'SYNTHETIC LOCAL WORK');
 });
 test('Rapid draft writes retain the last submitted edit',async()=>{await Promise.all([writeVaultDraft('ordered',{n:1}),writeVaultDraft('ordered',{n:2}),writeVaultDraft('ordered',{n:3})]);assert.equal((await readVaultDraft<{n:number}>('ordered'))?.n,3);});
+
+test('an older instrument tab cannot overwrite a newer draft, including encrypted records',async()=>{const name='instrument-version-check';const initial=await readVaultDraftVersioned(name);const version=await writeVaultDraftVersioned(name,{text:'new draft'},initial.revision);await assert.rejects(writeVaultDraftVersioned(name,{text:'stale tab'},initial.revision),/draft_changed_in_another_tab/);const current=await readVaultDraftVersioned<{text:string}>(name);assert.equal(current.revision,version);assert.equal(current.value?.text,'new draft');});
