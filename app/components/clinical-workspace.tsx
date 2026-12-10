@@ -563,7 +563,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
    <Link className={styles.brand} href="/">✳ <span>concilium<small>DOCTOR OPUS</small></span></Link>
    <p className={styles.navLabel}>{t("РАБОЧЕЕ ПРОСТРАНСТВО")}</p>
    {home ? <button type="button" aria-label={t("Помощник Doctor Opus")} onClick={()=>{goToSection('cases');requestAnimationFrame(()=>document.getElementById('doctor-opus-assistant')?.scrollIntoView({block:'start',behavior:'smooth'}));}}>✳ <span>{t("Помощник Doctor Opus")}</span></button> :
-    <Link className={styles.sidebarConsult} href="/" aria-label={t("Помощник Doctor Opus")}><span aria-hidden="true">✳</span><span>{t("Помощник Doctor Opus")}</span></Link>}
+    <Link className={styles.sidebarConsult} href="/help" aria-label={t("Инструкция для врача")}><span aria-hidden="true">✳</span><span>{t("Помощник Doctor Opus")}</span></Link>}
    <Link className={styles.sidebarConsult} aria-label={t("Спросить специалиста")} href="/consult"><span aria-hidden="true">◌</span><span>{t("Спросить специалиста")}</span></Link>
    {home ? <Link className={styles.sidebarConsult} href="/workspace" aria-label={t("Клинические случаи")}><span aria-hidden="true">▤</span><span>{t("Клинические случаи")}</span></Link> : <button aria-label={t("Клинические случаи")} aria-pressed={section==='cases'} className={section === 'cases' ? styles.active : ''} onClick={() => goToSection('cases')}>▤ <span>{t("Клинические случаи")}</span><small>{cases.filter(value=>!value.deletedAt).length}</small></button>}
    <button aria-label={t("Модули анализа")} aria-pressed={section==='modules'} className={section === 'modules' ? styles.active : ''} onClick={() => goToSection('modules')}>◈ <span>{t("Модули анализа")}</span></button>
