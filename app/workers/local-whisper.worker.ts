@@ -1,3 +1,4 @@
+import {audioHasSignal} from '@/lib/local-dictation';
 import {env,pipeline} from '@xenova/transformers';
 env.allowRemoteModels=false;env.allowLocalModels=true;env.localModelPath='/models/';
 env.backends.onnx.wasm.wasmPaths='/ort/';env.backends.onnx.wasm.numThreads=1;
@@ -6,6 +7,7 @@ let recognizer:Promise<Recognizer>|undefined;
 self.onmessage=async(event:MessageEvent<{samples:Float32Array;language:string}>)=>{
  try{
   if(!(event.data.samples instanceof Float32Array)||event.data.samples.length>16000*60)throw Error('Invalid audio');
+  if(!audioHasSignal(event.data.samples)){self.postMessage({type:'result',text:''});return;}
   self.postMessage({type:'loading'});
   recognizer??=pipeline('automatic-speech-recognition','Xenova/whisper-tiny',{quantized:true}).then(p=>p as unknown as Recognizer);
   const transcribe=await recognizer;self.postMessage({type:'transcribing'});

@@ -22,7 +22,7 @@ export function LocalWhisperInput({disabled,onBeforeStart,onText,onBusy}:{disabl
      const samples=downsample(mono,decoded.sampleRate,16000);await context.close();context=undefined;
      if(!alive.current)return;
      worker.current??=new Worker(new URL('../workers/local-whisper.worker.ts',import.meta.url),{type:'module'});
-     worker.current.onmessage=({data})=>{if(!alive.current)return;if(data.type==='loading'||data.type==='transcribing')setPhase(data.type);else{if(data.type==='result'&&typeof data.text==='string')callbacks.current.onText(data.text);else setError(true);setPhase('idle');callbacks.current.onBusy(false);}};
+     worker.current.onmessage=({data})=>{if(!alive.current)return;if(data.type==='loading'||data.type==='transcribing')setPhase(data.type);else{if(data.type==='result'&&typeof data.text==='string'&&data.text.trim())callbacks.current.onText(data.text);else setError(true);setPhase('idle');callbacks.current.onBusy(false);}};
      worker.current.onerror=()=>{if(alive.current){setError(true);setPhase('idle');callbacks.current.onBusy(false);}worker.current?.terminate();worker.current=undefined;};
      worker.current.postMessage({samples,language},[samples.buffer]);
     }catch{if(alive.current){setError(true);setPhase('idle');callbacks.current.onBusy(false);}}finally{await context?.close();}
