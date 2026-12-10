@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {deflateSync} from "node:zlib";
 import {buildVisionPrivacyPacket,createPrivacyFrame,markPrivacyReview} from "./vision-privacy.ts";
-import {normalizeReviewedCloudPilot,validateOpusIntegratedSynthesis,reviewSanitizedSamples,PILOT_GEMINI,PILOT_OPUS} from "./sanitized-cloud-review.ts";
+import {sourceFrameReviewFormat,normalizeReviewedCloudPilot,validateOpusIntegratedSynthesis,reviewSanitizedSamples,PILOT_GEMINI,PILOT_OPUS} from "./sanitized-cloud-review.ts";
 import type {AiGatewayRequest} from "./ai-gateway.ts";
 import {toSafeXrvScores,type OriginalXrvCxrResult,SHA_XRV} from "./xrv-original-cxr.ts";
 
@@ -396,5 +396,57 @@ test('the primary image reader receives the interface language directly and retu
   },undefined,null,null,null,null,null,language as import('./report-language.ts').RadiologyReportLanguage,{allowSecondOpinion:false});
   assert.equal(calls,1);assert.equal(result.outputLanguage,language);
   assert.ok(result.opusSynthesis?.summary.includes(group.headings[2]));
+ }
+});
+
+// CONSILIUM-RAD-502: the provider schema used to allow arbitrarily long
+// observation strings, while the trusted local parser rejected sign >500 etc.
+// A correct frame ID therefore still produced the old generic frame_contract.
+test("single-reader schema constrains observation prose to the trusted parser bounds",()=>{
+ type Shape={properties?:Record<string,Shape>;items?:Shape;minLength?:number;maxLength?:number};
+ const schema=sourceFrameReviewFormat(["frame-1"],[]).json_schema.schema as Shape;
+ const fields=schema.properties!.observations.items!.properties!;
+ for(const [field,limit]of Object.entries({id:90,imageId:100,anatomy:180,sign:500,uncertainty:500})){
+  assert.equal(fields[field].maxLength,limit,field);
+  assert.equal(fields[field].minLength,1,field);
+ }
+ assert.equal(schema.properties!.limitations.items!.maxLength,500);
+});
+
+test("single-reader accepts a bounded source-bound reply once, including zero findings",async()=>{
+ for(const noFindings of [false,true]){
+  let calls=0;
+  const data=JSON.parse(answer("synthetic-one").choices[0].message.content);
+  data.observations=noFindings?[]:[{id:"one",imageId:"frame-1",anatomy:"a".repeat(180),sign:"s".repeat(500),uncertainty:"u".repeat(500)}];
+  data.limitations=["l".repeat(500)];
+  const result=await reviewSanitizedSamples(packet(),async request=>{
+   calls++;assert.equal(request.requireParameters,true);
+   assert.equal(request.responseFormat?.json_schema.strict,true);
+   return {choices:[{finish_reason:"stop",message:{content:JSON.stringify(data)}}]};
+  },undefined,null,null,null,null,null,"ru",{allowSecondOpinion:false});
+  assert.equal(calls,1);assert.equal(result.callsAttempted,1);
+  assert.equal(result.results.length,1);assert.ok(result.opusSynthesis?.summary);
+  assert.deepEqual(result.results[0].review.reviewedImageIds,["frame-1"]);
+  assert.equal(result.sourceFrames[0].reviewedPixelSha256,packet().frames[0].sha256);
+ }
+});
+
+test("single-reader distinguishes wrong frame binding from malformed prose, without retry",async()=>{
+ const cases:Array<[string,(v:ReturnType<typeof JSON.parse>)=>void,string]>=[
+  ["foreign coverage",v=>{v.reviewedImageIds=["foreign-image"];},"frame_binding"],
+  ["foreign finding",v=>{v.observations[0].imageId="foreign-image";},"frame_binding"],
+  ["long sign with CORRECT frame",v=>{v.observations[0].sign="s".repeat(501);},"observation_format"],
+  ["empty anatomy",v=>{v.observations[0].anatomy="";},"observation_format"],
+  ["duplicate finding ID",v=>{v.observations.push({...v.observations[0]});},"observation_format"],
+  ["long limitation",v=>{v.limitations=["l".repeat(501)];},"observation_format"],
+ ];
+ for(const [label,mutate,code]of cases){
+  const data=JSON.parse(answer("synthetic-one").choices[0].message.content);mutate(data);
+  let calls=0;
+  await assert.rejects(reviewSanitizedSamples(packet(),async()=>{
+   calls++;return {choices:[{finish_reason:"stop",message:{content:JSON.stringify(data)}}]};
+  },undefined,null,null,null,null,null,"ru",{allowSecondOpinion:false}),
+  error=>error instanceof Error && (error as Error&{code?:string}).code===code,label);
+  assert.equal(calls,1,label+": no automatic second model or retry");
  }
 });

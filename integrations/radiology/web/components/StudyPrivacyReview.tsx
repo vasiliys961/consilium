@@ -7,9 +7,10 @@ import { reviewPreparedStudy } from '../lib/review-prepared-study';
 import VisionPrivacyPreparation from './VisionPrivacyPreparation';
 // Compressed copies only, ephemeral tab memory. No IndexedDB, disk or source DICOM copy.
 const MAX_REVIEW_MEMORY = 96 * 1024 * 1024;
-export default function StudyPrivacyReview({ count, modality, load, onReady, onOpenSlice, sourceIds, sourceNumbers, clinicalContext, canRelease = false, releaseNotice, connectionNotice, singleSliceTest = false, sendLabel, compact = false, focusWhenReady = false, windows }: {
+export default function StudyPrivacyReview({ count, modality, load, onReady, onOpenSlice, sourceIds, sourceNumbers, clinicalContext, canRelease = false, releaseNotice, connectionNotice, singleSliceTest = false, sendLabel, compact = false, submissionBlocked = false, focusWhenReady = false, windows }: {
     sendLabel?:string;
     compact?:boolean;
+    submissionBlocked?:boolean;
     focusWhenReady?: boolean;
     clinicalContext?: string;
     sourceNumbers?: number[][];
@@ -112,6 +113,23 @@ export default function StudyPrivacyReview({ count, modality, load, onReady, onO
             setSending(false);
         }
     }
+    if (compact) return <section ref={reviewElement} aria-label={__ui("Проверка точной копии перед анализом")}>
+      {preparing && <p role="status"><LocalizedUi value="Подготавливаем копию снимка…"/></p>}
+      {error && <><p role="alert"><LocalizedUi value={error}/></p><button type="button" onClick={() => setAttempt(n => n + 1)}><LocalizedUi value="Повторить локальную подготовку"/></button></>}
+      {releaseError && <p role="alert"><LocalizedUi value={releaseError}/></p>}
+      {group && <VisionPrivacyPreparation simple initialPreparation={group}
+        previews={group.frames.map(f => 'data:image/png;base64,' + f.pngBase64)} modality={modality}
+        originalLocalFileIds={sourceIds[index]} onOpenOriginalSlice={onOpenSlice}
+        reviewedBatchLabel={sendLabel ?? "Получить описание"} batchSubmitting={sending}
+        submissionBlocked={submissionBlocked}
+        onReviewedBatch={async packet => {
+          if (started.current || submissionBlocked) return;
+          started.current = true; setSending(true); setReleaseError('');
+          try { await onReady([packet]); }
+          catch (e) { setReleaseError(e instanceof Error ? e.message : 'Описание не получено.'); }
+          finally { started.current = false; setSending(false); }
+        }}/>}
+    </section>;
     return <section ref={reviewElement} aria-label={__ui("\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u0432\u0441\u0435\u0439 \u0441\u0435\u0440\u0438\u0438 \u043F\u0435\u0440\u0435\u0434 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u043E\u0439")}>
   {preparing && <div className="study-progress" data-stage="review">
     <div className="study-progress-heading" role="status">

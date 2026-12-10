@@ -3414,5 +3414,11 @@
   "Argon формирует заключение…": "Argon is preparing the report…",
   "К анализу исходных срезов в 2D": "Go to original slices for 2D analysis",
   "Три плоскости и 3D служат для просмотра.": "Use the three planes and 3D to inspect images.",
-  "Номера исходных срезов": "Original slice numbers"
+  "Номера исходных срезов": "Original slice numbers",
+  "Проверка точной копии перед анализом": "Review the exact copy before analysis",
+  "Подготавливаем копию снимка…": "Preparing the image copy…",
+  "OCR отметил возможные надписи. Скройте персональные данные или подтвердите, что отмеченные надписи не идентифицируют пациента.": "OCR marked possible text. Hide personal data or confirm that the marked text does not identify the patient.",
+  "Запрос уже отправлен; автоматического повтора нет": "Request already sent; no automatic retry",
+  "Ответ модели ссылается на другой снимок или не подтверждает проверенный кадр. HTTP 502. Автоматического повторного запроса нет.": "The model refers to another image or does not confirm the reviewed frame. HTTP 502. No automatic retry.",
+  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "The model observation format failed validation. The description was not saved. HTTP 502. No automatic retry."
 }
