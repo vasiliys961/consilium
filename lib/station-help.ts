@@ -1,27 +1,3 @@
-export const STATION_HELP = [
-  {title: "Источники и расчёты", detail: "В случае раскройте «Источники и расчёты». Поиск публикаций работает с PubMed, Europe PMC, arXiv и DOAJ по введённой теме; не вводите данные пациента. Ссылку можно сохранить в личную подборку и выбранный случай. Это не означает чтение полного текста. В калькуляторах доступны 69 позиций материнского каталога и 3 дополнительные, поиск и группировка по специальностям. Заполните все поля, рассчитайте и сохраните результат в выбранный случай. Для Gupta MICA и ASCVD открывается полная внешняя форма; данные туда автоматически не передаются, результат переносит и проверяет врач."},
-  {
-    "title": "Разбор, модели и консилиум",
-    "detail": "Обычный разбор — Sonnet 5.5; сложный случай может потребовать Opus 5.5. Углублённый разбор можно выбрать вручную. Консилиум запускается только по запросу врача. Учебный режим Haiku — отдельная опция внутри подписки."
-  },
-  {
-    "title": "Голосовой ввод вопроса",
-    "detail": "Во вкладке «Разбор» нажмите «Ввести голосом», остановите запись и прослушайте её. Кнопка «Расшифровать и добавить в вопрос» выполняет отдельный платный запрос после согласия. Исправьте текст перед запуском клинического разбора. Для записи приёма используйте «Записать приём» — это другой сценарий."
-  },
-  {
-    "title": "Препараты случая и инструкции",
-    "detail": "Откройте «Препараты случая · проверить назначения». Подтвердите найденный во вводных список или исправьте текущий. Можно выбрать отдельную схему из последнего разбора. Проверка учитывает контекст случая; локальные правила не являются полной базой взаимодействий. Инструкции раскрываются отдельно по препарату."
-  },
-  {
-    "title": "Компетенции специалистов",
-    "detail": "ТКМ может уточнять традиционные диагностические признаки и сопоставлять классические подходы с современной медициной. Longevity рассматривает профилактику, БАДы, спортивное питание, пептиды и экспериментальные подходы с оценкой доказательств и рисков. Доступен ЛОР. Название школы не означает доступ к полному тексту учебника; для точной цитаты приложите источник."
-  },
-  {
-    "title": "Сканер и папка приёма",
-    "detail": "PDF из сканера внутри случая можно сразу добавить в его материалы. В самостоятельном сканере выберите активный случай и нажмите «Добавить в выбранный случай». Исходный файл остаётся в папке приёма; скачивание на диск необязательно."
-  }
-] as const;
-
 /** Owner-approved instructional assets only. Empty registry produces no video block. */
 export const approvedTaskVideos:ReadonlyArray<{task:'question'|'protocol'|'case'|'return';title:string;src:string}>=[];
 export const stationHelpTasks=[
@@ -29,4 +5,37 @@ export const stationHelpTasks=[
  {id:'protocol',title:'Протокол осмотра',href:'/protocol',en:'Open the editor in your interface language. Write or dictate, review and save. Unknown findings remain unknown.',ru:'Откройте редактор на языке интерфейса. Введите текст или продиктуйте, проверьте и сохраните. Неизвестные данные остаются неизвестными.'},
  {id:'case',title:'Клинические случаи',href:'/workspace',en:'Use a case for a complex review: studies, source excerpts, results and follow-up. Links alone do not establish source content.',ru:'Для сложного разбора соберите в случае исследования, фрагменты источников, результаты и динамику. Ссылка сама по себе не подтверждает содержание источника.'},
  {id:'return',title:'Сохранить результат в случай',href:'/workspace',en:'A tool opened from a case keeps its ID. Saving returns to that case and its saved results. Standalone work may be transferred later.',ru:'Инструмент из случая сохраняет его ID. После сохранения вы вернётесь к результатам того же случая. Самостоятельную работу можно перенести позже.'},
+] as const;
+
+export const stationHelpSections=[
+  {
+    "title": "Самостоятельные инструменты",
+    "en": "Open a tool from Home without creating a case. Home opens the start screen; Return to case returns without saving. To keep a result, choose Save and return.",
+    "ru": "Откройте инструмент с главной без создания случая. «Главная» ведёт на стартовый экран, «Вернуться в случай» возвращает без сохранения. Для переноса результата выберите «Сохранить и вернуться»."
+  },
+  {
+    "title": "Файлы и передача со смартфона",
+    "en": "Choose Add file for TXT, PDF, JPG/PNG or the existing phone transfer. Check extraction status and remove unwanted files. A scanned PDF without OCR may have no readable text; adding a file does not send it to a model.",
+    "ru": "Нажмите «Добавить файл» для TXT, PDF, JPG/PNG или передачи со смартфона. Проверьте извлечение текста и удалите лишние файлы. Сканированный PDF без OCR может остаться непрочитанным; добавление файла не отправляет его модели."
+  },
+  {
+    "title": "Материалы и источники",
+    "en": "In a case, keep studies separate from books, guidelines and links. A link alone has not been read. Check that an excerpt is attached and selected for analysis; a book without an excerpt will not be used.",
+    "ru": "В случае исследования отделены от книг, руководств и ссылок. Одна ссылка не считается прочитанной. Проверьте, что фрагмент прикреплён и выбран для разбора; книга без фрагмента не будет использована."
+  },
+  {
+    "title": "Режимы и проверка результата",
+    "en": "Training mode uses only Haiku for supported requests. Council perspectives come from the same model. Some external tools are unavailable in training mode. Review limitations and unread files; a demo balance is not a payment receipt.",
+    "ru": "В учебном режиме поддерживаемые запросы выполняет только Haiku. Ракурсы консилиума даёт одна модель. Некоторые внешние инструменты в учебном режиме недоступны. Проверяйте ограничения и непрочитанные файлы; тестовый баланс не является квитанцией."
+  },
+  {
+    "title": "Диктовка и протокол",
+    "en": "In Ask a specialist, local dictation adds editable text without starting analysis. In a case, read the audio-transfer consent before recording. Protocol opens directly: Russian uses RU, other interface languages use Global. Review text before saving.",
+    "ru": "В «Спросить специалиста» локальная диктовка добавляет редактируемый текст без запуска разбора. В случае перед записью прочитайте согласие на передачу аудио. Протокол открывается сразу: русский — RU, остальные языки — Global. Проверьте текст перед сохранением."
+  },
+  {
+    "title": "Проверка перед отправкой и хранение",
+    "en": "Before sending, inspect the exact text and image copies, hide identifiers or exclude the material. Originals remain unchanged. Cases stay in this browser; use encrypted backups for transfer. The physician records the final decision separately.",
+    "ru": "Перед отправкой осмотрите точные копии текста и снимков, скройте данные или исключите материал. Оригиналы не меняются. Случаи остаются в этом браузере; для переноса используйте зашифрованную копию. Окончательное решение врач записывает отдельно."
+  }
 ] as const;

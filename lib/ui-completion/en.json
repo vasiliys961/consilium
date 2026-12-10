@@ -701,5 +701,16 @@
   "Учебный консилиум: до 5 платных вызовов одной Haiku. Это разные перспективы одной модели, не независимые мнения.": "Training council: up to 5 paid calls to one Haiku model. These are perspectives from one model, not independent opinions.",
   "Демо-баланс Consilium · списания отключены": "Consilium demo balance · debits disabled",
   "Анализ через OpenRouter платный.": "Analysis through OpenRouter is paid.",
-  "Страница PDF": "PDF page"
+  "Страница PDF": "PDF page",
+  "Самостоятельные инструменты": "Standalone tools",
+  "Откройте инструмент с главной без создания случая. «Главная» ведёт на стартовый экран, «Вернуться в случай» возвращает без сохранения. Для переноса результата выберите «Сохранить и вернуться».": "Open a tool from Home without creating a case. Home opens the start screen; Return to case returns without saving. To keep a result, choose Save and return.",
+  "Файлы и передача со смартфона": "Files and phone transfer",
+  "Нажмите «Добавить файл» для TXT, PDF, JPG/PNG или передачи со смартфона. Проверьте извлечение текста и удалите лишние файлы. Сканированный PDF без OCR может остаться непрочитанным; добавление файла не отправляет его модели.": "Choose Add file for TXT, PDF, JPG/PNG or the existing phone transfer. Check extraction status and remove unwanted files. A scanned PDF without OCR may have no readable text; adding a file does not send it to a model.",
+  "В случае исследования отделены от книг, руководств и ссылок. Одна ссылка не считается прочитанной. Проверьте, что фрагмент прикреплён и выбран для разбора; книга без фрагмента не будет использована.": "In a case, keep studies separate from books, guidelines and links. A link alone has not been read. Check that an excerpt is attached and selected for analysis; a book without an excerpt will not be used.",
+  "Режимы и проверка результата": "Modes and result review",
+  "В учебном режиме поддерживаемые запросы выполняет только Haiku. Ракурсы консилиума даёт одна модель. Некоторые внешние инструменты в учебном режиме недоступны. Проверяйте ограничения и непрочитанные файлы; тестовый баланс не является квитанцией.": "Training mode uses only Haiku for supported requests. Council perspectives come from the same model. Some external tools are unavailable in training mode. Review limitations and unread files; a demo balance is not a payment receipt.",
+  "Диктовка и протокол": "Dictation and protocol",
+  "В «Спросить специалиста» локальная диктовка добавляет редактируемый текст без запуска разбора. В случае перед записью прочитайте согласие на передачу аудио. Протокол открывается сразу: русский — RU, остальные языки — Global. Проверьте текст перед сохранением.": "In Ask a specialist, local dictation adds editable text without starting analysis. In a case, read the audio-transfer consent before recording. Protocol opens directly: Russian uses RU, other interface languages use Global. Review text before saving.",
+  "Проверка перед отправкой и хранение": "Review before sending and storage",
+  "Перед отправкой осмотрите точные копии текста и снимков, скройте данные или исключите материал. Оригиналы не меняются. Случаи остаются в этом браузере; для переноса используйте зашифрованную копию. Окончательное решение врач записывает отдельно.": "Before sending, inspect the exact text and image copies, hide identifiers or exclude the material. Originals remain unchanged. Cases stay in this browser; use encrypted backups for transfer. The physician records the final decision separately."
 }

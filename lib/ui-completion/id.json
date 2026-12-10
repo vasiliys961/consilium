@@ -880,5 +880,16 @@
   "Учебный консилиум: до 5 платных вызовов одной Haiku. Это разные перспективы одной модели, не независимые мнения.": "Dewan pelatihan: hingga 5 panggilan berbayar ke satu Haiku. Ini sudut pandang satu model, bukan pendapat independen.",
   "Демо-баланс Consilium · списания отключены": "Saldo demo Consilium · pemotongan dinonaktifkan",
   "Анализ через OpenRouter платный.": "Analisis melalui OpenRouter berbayar.",
-  "Страница PDF": "Halaman PDF"
+  "Страница PDF": "Halaman PDF",
+  "Самостоятельные инструменты": "Alat mandiri",
+  "Откройте инструмент с главной без создания случая. «Главная» ведёт на стартовый экран, «Вернуться в случай» возвращает без сохранения. Для переноса результата выберите «Сохранить и вернуться».": "Buka alat dari Beranda tanpa membuat kasus. Beranda membuka layar awal; Kembali ke kasus kembali tanpa menyimpan. Untuk menyimpan hasil, pilih Simpan dan kembali.",
+  "Файлы и передача со смартфона": "File dan transfer ponsel",
+  "Нажмите «Добавить файл» для TXT, PDF, JPG/PNG или передачи со смартфона. Проверьте извлечение текста и удалите лишние файлы. Сканированный PDF без OCR может остаться непрочитанным; добавление файла не отправляет его модели.": "Pilih Tambah file untuk TXT, PDF, JPG/PNG atau transfer ponsel. Periksa ekstraksi dan hapus file yang tidak diperlukan. PDF pindaian tanpa OCR mungkin tidak terbaca; menambahkan file tidak mengirimkannya ke model.",
+  "В случае исследования отделены от книг, руководств и ссылок. Одна ссылка не считается прочитанной. Проверьте, что фрагмент прикреплён и выбран для разбора; книга без фрагмента не будет использована.": "Dalam kasus, pisahkan pemeriksaan dari buku, panduan, dan tautan. Tautan saja belum dibaca. Pastikan kutipan dilampirkan dan dipilih untuk analisis; buku tanpa kutipan tidak digunakan.",
+  "Режимы и проверка результата": "Mode dan tinjauan hasil",
+  "В учебном режиме поддерживаемые запросы выполняет только Haiku. Ракурсы консилиума даёт одна модель. Некоторые внешние инструменты в учебном режиме недоступны. Проверяйте ограничения и непрочитанные файлы; тестовый баланс не является квитанцией.": "Mode latihan hanya memakai Haiku untuk permintaan yang didukung. Perspektif dewan berasal dari model yang sama. Beberapa alat eksternal tidak tersedia. Periksa batasan dan file belum terbaca; saldo demo bukan bukti pembayaran.",
+  "Диктовка и протокол": "Dikte dan protokol",
+  "В «Спросить специалиста» локальная диктовка добавляет редактируемый текст без запуска разбора. В случае перед записью прочитайте согласие на передачу аудио. Протокол открывается сразу: русский — RU, остальные языки — Global. Проверьте текст перед сохранением.": "Di Tanya spesialis, dikte lokal menambahkan teks yang dapat diedit tanpa analisis. Dalam kasus, baca persetujuan pengiriman audio sebelum merekam. Protokol langsung terbuka: bahasa Rusia memakai RU, bahasa lain memakai Global. Periksa teks sebelum menyimpan.",
+  "Проверка перед отправкой и хранение": "Pemeriksaan sebelum kirim dan penyimpanan",
+  "Перед отправкой осмотрите точные копии текста и снимков, скройте данные или исключите материал. Оригиналы не меняются. Случаи остаются в этом браузере; для переноса используйте зашифрованную копию. Окончательное решение врач записывает отдельно.": "Sebelum mengirim, periksa salinan teks dan gambar yang tepat; tutupi identitas atau keluarkan materi. Berkas asli tidak berubah. Kasus tetap di browser ini; gunakan cadangan terenkripsi untuk transfer. Dokter mencatat keputusan akhir secara terpisah."
 }
