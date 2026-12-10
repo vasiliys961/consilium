@@ -3379,5 +3379,11 @@
   "Формируется описание изображения…": "Préparation de la description de l’image…",
   "Получить описание": "Obtenir le compte rendu",
   "Подготовка изображения…": "Préparation de l’image…",
-  "Скрыть данные на снимке": "Masquer les données personnelles sur l’image"
+  "Скрыть данные на снимке": "Masquer les données personnelles sur l’image",
+  "Проверка точной копии перед анализом": "Vérifier la copie exacte avant l’analyse",
+  "Подготавливаем копию снимка…": "Préparation de la copie de l’image…",
+  "OCR отметил возможные надписи. Скройте персональные данные или подтвердите, что отмеченные надписи не идентифицируют пациента.": "L’OCR a signalé du texte possible. Masquez les données personnelles ou confirmez que le texte signalé n’identifie pas le patient.",
+  "Запрос уже отправлен; автоматического повтора нет": "Demande déjà envoyée ; aucun nouvel essai automatique",
+  "Ответ модели ссылается на другой снимок или не подтверждает проверенный кадр. HTTP 502. Автоматического повторного запроса нет.": "Le modèle fait référence à une autre image ou ne confirme pas l’image vérifiée. HTTP 502. Aucun nouvel essai automatique.",
+  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "Le format des observations du modèle a échoué à la validation. La description n’a pas été enregistrée. HTTP 502. Aucun nouvel essai automatique."
 }

@@ -15,7 +15,7 @@ import {reviewedConnectionReady,reviewedConnectionNotice} from '../lib/reviewed-
  * No overview pass, budget/model forms, additional reader, or synthesis call.
  */
 export default function SingleDicomAnalysis({series,files,onOpenSlice}:{series:DicomSeries;files:ReadonlyMap<string,File>;onOpenSlice:(id:string)=>void}){
- const [report,setReport]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
+ const [report,setReport]=useState(''),[busy,setBusy]=useState(false);
  const [reportLanguage,setReportLanguage]=useState<RadiologyReportLanguage>('ru');
  const attempted=useRef(false),delivered=useRef(false),controller=useRef<AbortController|null>(null);
  useEffect(()=>()=>controller.current?.abort(),[]);
@@ -31,7 +31,7 @@ export default function SingleDicomAnalysis({series,files,onOpenSlice}:{series:D
  async function analyze(packets:VisionPrivacyPacket[]){
   if(attempted.current)return;
   if(packets.length!==1||packets[0].frames.length!==1)throw Error('Разрешено одно проверенное изображение.');
-  const c=new AbortController();controller.current=c;setBusy(true);setNotice('');
+  const c=new AbortController();controller.current=c;setBusy(true);
   let failure='Описание не получено. Повторный платный запрос автоматически не выполняется.';
   try{
    const probe=await fetch('/api/ai/deidentified-openrouter-review',{cache:'no-store',credentials:'same-origin',signal:c.signal});
@@ -55,6 +55,8 @@ export default function SingleDicomAnalysis({series,files,onOpenSlice}:{series:D
     const diagnostic:Record<string,string>={
      invalid_completion:'Ответ модели отсутствует, оборван или отклонён.',
      invalid_json:'Полученный ответ не удалось разобрать как JSON.',
+     frame_binding:'Ответ модели ссылается на другой снимок или не подтверждает проверенный кадр.',
+     observation_format:'Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено.',
      frame_contract:'Ответ модели не соответствует проверенному срезу или формату наблюдений.',
      report_contract:'Описание модели не прошло проверку структуры заключения.',
      provider_http:'Провайдер модели отклонил запрос.',
@@ -67,20 +69,20 @@ export default function SingleDicomAnalysis({series,files,onOpenSlice}:{series:D
    }
    const result=await response.json() as SanitizedModelReview;c.signal.throwIfAborted();
    if(result.callsAttempted!==1||result.results.length!==1||result.results[0].review.reviewedImageIds.length!==1||
-    !result.opusSynthesis?.summary?.trim()||result.sourceFrames?.[0]?.reviewedPixelSha256!==packets[0].frames[0].sha256)
+    !result.opusSynthesis?.summary?.trim()||result.sourceFrames?.length!==1||result.sourceFrames[0].imageId!==packets[0].frames[0].frameId||
+    result.results[0].review.reviewedImageIds[0]!==packets[0].frames[0].frameId||result.sourceFrames[0].reviewedPixelSha256!==packets[0].frames[0].sha256)
     { failure='Не удалось связать полученное описание с проверенной копией снимка. Автоматического повторного запроса нет.'; throw Error(failure); }
    const language=radiologyReportLanguage(result.outputLanguage);
    setReportLanguage(language);setReport(singleImageReport(result.opusSynthesis.summary,language));
-  }catch{if(!c.signal.aborted){setNotice(failure);throw Error(failure);}}
+  }catch{if(!c.signal.aborted)throw Error(failure);}
   finally{if(!c.signal.aborted)setBusy(false);}
  }
  return <section className="reviewed-study">
   <h2><LocalizedUi value={"Описание изображения"}/></h2>
   {!report&&<StudyPrivacyReview compact count={1} modality={series.modality as 'CT'|'MR'} load={prepare} onReady={analyze}
    onOpenSlice={onOpenSlice} sourceIds={[[series.members[0].id]]} sourceNumbers={[[1]]} canRelease={true}
-   sendLabel="Получить описание"/>}
+   sendLabel="Получить описание" submissionBlocked={attempted.current}/>}
   {busy&&<p role="status"><LocalizedUi value={"Формируется описание изображения…"}/></p>}
-  {notice&&<p role="alert"><LocalizedUi value={notice}/></p>}
   {report&&<label><LocalizedUi value={"Предварительное заключение · проверьте и отредактируйте"}/><textarea data-concilium-report="true" data-concilium-report-language={reportLanguage} lang={reportLanguage} dir={reportLanguage==='ar'?'rtl':'ltr'} rows={18} style={{width:'100%'}} value={report} onChange={e=>setReport(e.target.value)}/></label>}
  </section>;
 }

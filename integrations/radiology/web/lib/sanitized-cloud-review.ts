@@ -7,7 +7,7 @@ import {radiologyOutputInstruction,type RadiologyReportLanguage} from './report-
  * This is NOT a certified anonymizer or the production patient-cloud release.
  */
 import {buildVisionPrivacyPacket,type VisionPrivacyPacket} from "./vision-privacy.ts";
-import {parseRoleResponse,parseStrictObject,readCompletionText,
+import {VISION_TEXT_LIMITS,VisionReviewContractError,parseRoleResponse,parseStrictObject,readCompletionText,
   type RoleResponse} from "./vision-orchestra.ts";
 import type {AiGatewayRequest,AiJsonSchemaFormat} from "./ai-gateway.ts";
 import {parseLocalLungFacts,type LocalLungFacts} from "./local-lung-review.ts";
@@ -139,14 +139,14 @@ export function sourceFrameReviewFormat(frameIds:readonly string[],opusTasks?:re
             description:"Every supplied frame ID, exactly once, even when no findings are visible"},
           observations:{type:"array",maxItems:8,items:{
             type:"object",properties:{
-              id:{type:"string",description:"Unique short observation ID"},
-              imageId:{type:"string",enum:[...frameIds]},
-              anatomy:{type:"string",description:"Only the visible sampled anatomy; concise"},
-              sign:{type:"string",description:"Only visible observations; never assume absence of disease"},
-              uncertainty:{type:"string",description:"Short explicit limitations or uncertainty"},
+              id:{type:"string",minLength:1,maxLength:VISION_TEXT_LIMITS.id,description:"Unique short observation ID"},
+              imageId:{type:"string",minLength:1,maxLength:VISION_TEXT_LIMITS.imageId,enum:[...frameIds]},
+              anatomy:{type:"string",minLength:1,maxLength:VISION_TEXT_LIMITS.anatomy,description:"Only the visible sampled anatomy; concise"},
+              sign:{type:"string",minLength:1,maxLength:VISION_TEXT_LIMITS.sign,description:"Only visible observations; never assume absence of disease"},
+              uncertainty:{type:"string",minLength:1,maxLength:VISION_TEXT_LIMITS.uncertainty,description:"Short explicit limitations or uncertainty"},
             },required:["id","imageId","anatomy","sign","uncertainty"],additionalProperties:false,
           }},
-          limitations:{type:"array",maxItems:8,items:{type:"string"},
+          limitations:{type:"array",maxItems:8,items:{type:"string",maxLength:VISION_TEXT_LIMITS.limitation},
             description:"Concise sampling, quality and image-privacy limitations"},
           ...(opusTasks===undefined?{}:{opusSynthesis:{
             type:"object",additionalProperties:false,
@@ -179,7 +179,7 @@ export function sourceFrameReviewFormat(frameIds:readonly string[],opusTasks?:re
 function requireCompleteFrameCoverage(review:RoleResponse,frameIds:readonly string[]):void{
   if(review.reviewedImageIds.length!==frameIds.length||
      frameIds.some(id=>!review.reviewedImageIds.includes(id)))
-    throw Error("incomplete_sampled_frame_review");
+    throw new VisionReviewContractError("incomplete_sampled_frame_review","frame_binding");
 }
 function reviewMessages(data:NormalizedCloudPilot):AiGatewayRequest["messages"] {
   const frameIds=data.frames.map(f=>f.imageId);
@@ -198,7 +198,7 @@ function reviewMessages(data:NormalizedCloudPilot):AiGatewayRequest["messages"] 
       'Return only JSON {"role":"observations","reviewedImageIds":["frame-1"],"observations":'+
       '[{"id":"finding1","imageId":"frame-1","anatomy":"visible area","sign":"seen pattern",'+
       '"uncertainty":"limits"}],"limitations":["sampled 2D PNGs only"]}. '+
-      "Use exclusively provided image IDs. "+
+      "Use exclusively provided image IDs. Observation IDs must be unique. Keep each anatomy at most 180 characters, each sign and uncertainty at most 500 characters, and each limitation at most 500 characters. Do not put the full report inside observations. "+
       ((data.modality==="CR"||data.modality==="DX")?
        "This is a radiograph. Independently describe the cardiac silhouette, lung fields, pleura, and image-quality limits. "+
        "Evaluate projection (AP/PA), patient positioning, inspiration and magnification only if visible or ascertainable; "+

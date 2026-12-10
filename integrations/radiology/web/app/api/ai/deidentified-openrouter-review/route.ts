@@ -1,3 +1,4 @@
+import {VisionReviewContractError} from "../../../../lib/vision-orchestra";
 import {radiologyReportLanguage} from '../../../../lib/report-language';
 import {NextRequest,NextResponse} from "next/server";
 import {createHash,timingSafeEqual} from "node:crypto";
@@ -160,7 +161,7 @@ export async function POST(req:NextRequest){
       "incomplete_sampled_frame_review":"frame_contract",
       "Invalid Argon primary synthesis":"report_contract",
     };
-    const code=error instanceof AiProviderHttpError?"provider_http":error instanceof SyntaxError?"invalid_json":
+    const code=error instanceof VisionReviewContractError?error.code:error instanceof AiProviderHttpError?"provider_http":error instanceof SyntaxError?"invalid_json":
       error instanceof Error&&["AbortError","TimeoutError"].includes(error.name)?"timeout":
       error instanceof Error&&Object.hasOwn(checks,error.message)?checks[error.message]:"unknown";
     const upstreamStatus=error instanceof AiProviderHttpError?error.status:undefined;
