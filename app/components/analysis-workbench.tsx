@@ -506,7 +506,7 @@ async function sha256Of(file: File) {
 import {useCaseSessionGuard} from './case-session-guard';
 import {SonopusEstimate} from './sonopus-estimate';
 import {readVaultCaseById} from '@/lib/local-vault';
-import {workbenchRequestText} from '@/lib/workbench-context';
+import {workbenchRequestText,workbenchResultDescription} from '@/lib/workbench-context';
 export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUltrasound=false}:{fixedProfile?:ImageProfile;imageModule?:boolean;liveUltrasound?:boolean}) {
   const router=useRouter();
   const compact=Boolean(fixedProfile==='ecg'||imageModule||fixedProfile==='ultrasound'||liveUltrasound);
@@ -1044,7 +1044,7 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUl
         },{onProgress:event=>setProgress(old=>[...old.slice(-20),event]),onPreview:setPreview});if(!body.draft||!body.gateway)throw new Error('Сервис не вернул завершённый результат.');}
     catch(error){setPreview('');setCaseError(true);setCaseErrorMessage(error instanceof Error?error.message:'Разбор не выполнен.');setAnalyzing(false);return;}
     setCaseError(false);
-    setResult(body);if(compact){setEditedDescription(body.draft.studyReports?.length?studyReportsText(body.draft.studyReports):body.draft.summary);setRunId(crypto.randomUUID());}
+    setResult(body);if(compact){setEditedDescription(workbenchResultDescription(body,t('Заключение'),t('Учебный режим · Haiku 5.5. Те же сценарии станции; мнения консилиума — перспективы одной модели. Результат требует проверки врачом.')));setRunId(crypto.randomUUID());}
     setHistory(current => [body, ...current].slice(0, 8));setRevision(0);
     setAnalyzing(false);
     setClip(null);
@@ -1136,7 +1136,11 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUl
       {liveUltrasound&&<SonopusEstimate frames={files.length} chars={note.length} secondOpinion={imageSecondOpinion}/>}
       <button disabled={analyzing||!files.length||((imageModule||fixedProfile==='ultrasound')&&files.some(isRadiologyFile))} onClick={()=>void openCase()}>{analyzing?t('Разбираем материалы…'):t(imageModule||fixedProfile==='ultrasound'?'Описать изображение':'Получить описание')}</button>
       {analyzing&&<AnalysisProgress events={progress} preview={preview}/>} {caseError&&<p role="alert">{t(caseErrorMessage)}</p>}
-      <h2>{t('Результат')}</h2><label>{t('Предварительное описание')}<textarea rows={10} maxLength={100000} disabled={analyzing} value={editedDescription} onChange={e=>setEditedDescription(e.target.value)}/></label>
+      <h2>{t('Результат')}</h2>
+      {result?.draft.studyReports?.length?<section><h3>{t('Ответ на вопрос врача')}</h3><p style={{whiteSpace:'pre-wrap'}}>{result.draft.summary}</p></section>:null}
+      {result&&<p role="note">{t(result.clinicalRoute?.mode==='training'?'Учебный режим · Haiku 5.5. Те же сценарии станции; мнения консилиума — перспективы одной модели. Результат требует проверки врачом.':'Результат — черновик. Проверяйте диагнозы, дозы, противопоказания и ссылки.')}</p>}
+      {!!result?.citations.length&&<details open><summary>{t('Источники для проверки')} · {result.citations.length}</summary><ol>{result.citations.map((source,index)=><li key={source.passageId||source.pmid||source.url||String(index)}>{source.url?.startsWith('https://')?<a href={source.url} target="_blank" rel="noreferrer">{source.title}</a>:source.title}{source.year?' · '+source.year:''}<CitationContent citation={source}/></li>)}</ol></details>}
+      <label>{t('Предварительное описание')}<textarea rows={10} maxLength={100000} disabled={analyzing} value={editedDescription} onChange={e=>setEditedDescription(e.target.value)}/></label>
       {result?.draft.studyReports?.flatMap(r=>r.limitations).map((limit,i)=><p key={i}>{limit}</p>)}
       <details><summary>{t('Сохранить результат в случай')}</summary><select aria-label={t('Сохранить результат в случай')} value={linkedCase} disabled={analyzing||transferring} onChange={e=>setLinkedCase(e.target.value)}><option value="">{t('Работать отдельно')}</option>{casebook.filter(c=>c.status==='active'&&!c.deletedAt).map(c=><option key={c.id} value={c.id}>{caseTitle(c,t('Клинический случай'))}</option>)}</select><button disabled={!linkedCase||!editedDescription.trim()||transferring||analyzing} onClick={()=>void transferToCase()}>{t('Сохранить и вернуться')}</button></details>
       <button disabled={!editedDescription.trim()} onClick={()=>void downloadDocx(t(instrument==='ecg'?'Заключение ЭКГ':'Описание исследования'),editedDescription,locale)}>{t('Скачать описание DOCX')}</button>
