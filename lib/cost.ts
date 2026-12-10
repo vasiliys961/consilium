@@ -11,6 +11,7 @@ export const MODELS = {
 
 /** Estimated USD per million tokens. Gemini tariffs verified 12 November 2026. */
 const PRICES: Record<string, { input: number; output: number }> = {
+  [MODELS.haiku]: { input: 0.10, output: 0.50 }, // OpenRouter /anthropic/claude-haiku-5.5 verified 2026-12-11; estimates only.
   [MODELS.pro]: { input: 2, output: 10 },
   'google/gemini-3.1-pro-preview': { input: 2, output: 12 }, // Historical receipts.
   [MODELS.flash]: { input: 0.75, output: 3.75 },
