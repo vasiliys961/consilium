@@ -347,3 +347,15 @@ Offline validation: **1604/1604 root tests**, TypeScript, whitespace and isolate
 - Browser file chooser automation timed out before adding a second DICOM. A temporary explicit synthetic-only fixture button attached `synthetic-017.dcm`; this is not claimed as file-picker acceptance. Reopening the case shows both files, identifies only the second as new and presents “Analyse new materials”. New-material outgoing packet acceptance follows below. No unknown user files or cases were inspected or sent.
 
 A further regression now covers manually removed historical reading text after serialization/reopen. Once an approved history exists, only processing results produced since that approval may be appended; older local reading text is never reconstructed, even when automatic redaction has changed its wording. Current root **1607/1607**, TypeScript and whitespace pass. The second-DICOM review packet visibly contained exactly one patient-image copy (new SHA `5ad916a8…`), no old phantom pixels and nine distinct retained text-only source records. The preview was inspected and cancelled without sending a provider request at that step.
+
+### New-file live result and correction of source/question identity
+
+The new phantom completed as `execution:materials`, analysis `465e0422-6861-4c89-930f-26202e11f35a`: exactly one new source in the ledger (`ct-5ad916a8-5fab-8d1f-bc60-766f79832bcc.dcm`), no old-image processing and no external/evidence search. Two image calls (primary and material-conflict second reader; format retries are disabled) plus one synthesis were received, all Haiku in training mode. Provider-billed **$0.004616**; call durations **6.944 / 9.216 / 9.424 s**. The phantom remained `not_assessed` for clinical imaging, as expected for the geometric fixture.
+
+The generated summary nevertheless incorrectly said the original local filename was absent from the processing journal. This is a response-quality failure, not successful image diagnosis: preparation had renamed the file to its safe source ID, while the question still used the local filename. The image reader also receives the first 500 note characters and had seen an older question at the beginning of the retained history.
+
+- Put the current physician question first while retaining each older question/answer exactly once. The 20-turn regression checks the latest-first prefix as well as bounded growth.
+- Before text masking, replace references to local filenames with opaque placeholders; after preparation resolve them to their exact outgoing copy names. Original names remain local. Final physician-edited text is preserved unchanged.
+- Questions about an already processed file resolve to its saved outgoing source name only when its current byte version and UUID agree; a replaced same-name file cannot inherit that mapping.
+
+Focused identity/history/privacy **29/29**, full root **1609/1609**, TypeScript and whitespace passed. A corrected text-only follow-up is checked after installation; the earlier incorrect generated answer remains in synthetic history for inspection.

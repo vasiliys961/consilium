@@ -70,7 +70,7 @@ test('twenty discussion turns keep one approved baseline and one copy of each re
  value.analyses[0].result.ledger=[{...conduct({files:[file()]}).ledger[0],source:'ct-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.dcm',status:'read',reason:'UNIQUE_SAVED_READING'}];
  for(let index=0;index<20;index++){
   const text=caseDiscussionInput(value,(await caseTurnPlan(value)).versions,{question:'UNIQUE_QUESTION_'+index+';'}).text;
-  assert.equal(text.split('APPROVED BASELINE').length-1,1);assert.equal(text.split('UNIQUE_INITIAL_REPLY').length-1,1);assert.equal(text.split('UNIQUE_SAVED_READING').length-1,1);assert.ok(text.length<30000);
+  assert.ok(text.startsWith('NEW PHYSICIAN QUESTION: UNIQUE_QUESTION_'+index+';'));assert.equal(text.split('APPROVED BASELINE').length-1,1);assert.equal(text.split('UNIQUE_INITIAL_REPLY').length-1,1);assert.equal(text.split('UNIQUE_SAVED_READING').length-1,1);assert.ok(text.length<30000);
   for(let old=0;old<index;old++){assert.equal(text.split('UNIQUE_REPLY_'+old+';').length-1,1);assert.equal(text.split('UNIQUE_QUESTION_'+old+';').length-1,1);}
   const result=conduct({text:'SYNTHETIC'});result.draft.summary='UNIQUE_REPLY_'+index+';';result.clinicalDraft='generated';
   value.analyses.unshift({id:crypto.randomUUID(),at:value.updated,clinicalContext:value.context,execution:'discussion',context:text,approvedText:text,materialVersions:(await caseTurnPlan(value)).versions,result});
@@ -83,4 +83,11 @@ test('manual deletion from a previously reviewed historical reading survives ser
  value.analyses.unshift({id:crypto.randomUUID(),at:value.updated,context:'Reviewed safe text',approvedText:'Reviewed safe text',clinicalContext:value.context,execution:'discussion',materialVersions:(await caseTurnPlan(value)).versions,result:{...conduct({text:'SYNTHETIC'}),clinicalDraft:'generated'}});
  const reopened=JSON.parse(JSON.stringify(value)) as ClinicalCase;
  const text=caseDiscussionInput(reopened,(await caseTurnPlan(reopened)).versions,{question:'Clarify safe history'}).text;assert.match(text,/Reviewed safe text/);assert.doesNotMatch(text,/PRIVATE_MANUALLY_REMOVED_READING/);
+});
+
+
+test('a follow-up refers to a previously processed local file by its source-bound outgoing name',async()=>{
+ const value=record();remember(value);const safe='ct-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.dcm';value.analyses[0].result.ledger=[{...conduct({files:[file()]}).ledger[0],source:safe}];
+ const input=caseDiscussionInput(value,(await caseTurnPlan(value)).versions,{question:'Clarify same.dcm without reading it again'});assert.ok(input.text.startsWith('NEW PHYSICIAN QUESTION: Clarify '+safe));assert.doesNotMatch(input.text,/same\.dcm/);
+ value.files=[file('b')];const changed=caseDiscussionInput(value,(await caseTurnPlan(value)).versions,{question:'Clarify same.dcm'});assert.ok(changed.text.startsWith('NEW PHYSICIAN QUESTION: Clarify same.dcm'));
 });

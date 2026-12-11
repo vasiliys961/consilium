@@ -103,8 +103,17 @@ export function caseDiscussionInput(value:ClinicalCase,versions:MaterialVersions
  const changedMedications=oldRecord&&(oldRecord.currentMedications??'')!==(value.currentMedications??'')?'NEW PHYSICIAN MEDICATION LIST:\n'+(value.currentMedications||'[list cleared; actual current medication use is unknown]'):'';
  const oldReports=Array.isArray(oldRecord?.moduleReports)?oldRecord.moduleReports:[];
  const newReports=(value.moduleReports??[]).filter(report=>!oldReports.some(old=>Array.isArray(old)&&old[0]===report.id&&old[2]===report.text)).map(report=>'SAVED MODULE REPORT — provisional, confirm patient/timing independently; source binding: '+(report.fileKeys.length&&report.fileKeys.every(key=>value.files.some(file=>file.sha256===key))?'current bytes':'not established')+'\n'+report.text);
- const question=newText.question?.trim()||'Continue the case discussion using the available saved results and newly added material, if any.';
- return {...input,text:[baseline,`NEW PHYSICIAN QUESTION: ${question}`,newText.note,changedMedications,...newReports,changedContext&&'NEW PHYSICIAN CLINICAL TEXT:\n'+changedContext,
+ // A follow-up may name an old local file, while the saved reader knows only
+ // its safe copy name. Resolve by the current byte version and stable source ID.
+ const referToSavedSource=(text:string)=>value.files.reduce((current,file)=>{
+  const index=value.files.filter(item=>item.includeInAnalysis!==false).indexOf(file);if(index<0)return current;
+  const id=file.clientId??(file.sha256?`${file.sha256.slice(0,8)}-${file.sha256.slice(8,12)}-${file.sha256.slice(12,16)}-${file.sha256.slice(16,20)}-${file.sha256.slice(20,32)}`:'');
+  if(!id)return current;
+  const names=[...new Set(value.analyses.filter(analysis=>analysisMaterialVersions(analysis).files.includes(versions.files[index])).flatMap(analysis=>analysis.result.ledger).filter(entry=>entry.source.toLowerCase().includes(id.toLowerCase())).map(entry=>entry.source))];
+  return names.length===1?current.split(file.name).join(names[0]):current;
+ },text);
+ const question=referToSavedSource(newText.question?.trim()||'Continue the case discussion using the available saved results and newly added material, if any.');
+ return {...input,text:[`NEW PHYSICIAN QUESTION: ${question}`,newText.note&&referToSavedSource(newText.note),changedMedications,...newReports,changedContext&&'NEW PHYSICIAN CLINICAL TEXT:\n'+changedContext,baseline,
   ...freshNotes.map(note=>'NEW PHYSICIAN OBSERVATION:\n'+note.text),
   !baseline?'LEGACY CASE: the earlier exact approved input was not retained. Only returned processing results and model answers are available below. Do not reconstruct omitted original notes or identifiers; ask a focused question if essential information is absent.':'',
   outputs&&'PRIOR DISCUSSION — saved provisional model answers, not new patient facts:\n'+outputs,

@@ -10,3 +10,10 @@ test('local filenames remain resolvable after preparation and removal while exac
  const approved=await preparePrivacy(prepared.body,{finalize:true});
  const outgoing=JSON.stringify(approved.body);assert.doesNotMatch(outgoing,/PRIVATE|localNotices|localNames/);assert.match(outgoing,/140 mmol/);
 });
+
+
+test('physician references to a local filename resolve to the exact outgoing copy before masking',async()=>{
+ const local=localReviewFiles({text:'Review John-Smith-study.txt separately; prior result retained.',files:[{name:'John-Smith-study.txt',text:'SYNTHETIC note: no new patient facts.'}]});
+ const prepared=await preparePrivacy(local.body);const sent=prepared.body.files![0];assert.ok(prepared.body.text?.includes(sent.name));assert.doesNotMatch(JSON.stringify(prepared.body),/John-Smith|attachment-1/);
+ const approved=await preparePrivacy(prepared.body,{finalize:true});assert.equal(approved.body.text,prepared.body.text);
+});
