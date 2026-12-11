@@ -180,7 +180,7 @@ test('live model SSE reaches the validated ECG result, keeps real usage and emit
  assert.equal(result.ledger[0].status,'read');assert.match(result.draft.summary,/Provisional visual ECG/);assert.equal(result.cost.calls?.[0].outputTokens,120);assert.equal(result.cost.usageComplete,true);assert.ok(previews.some(Boolean));assert.ok(!JSON.stringify(events).includes('Regular QRS'));assert.ok(!JSON.stringify(events).includes('Provisional visual ECG'));
 });
 
-test('management survives payment and streamed schema errors and accounts for failed calls',async()=>{
+test('management preserves streamed schema failure without a hidden paid compatibility request',async()=>{
  const events:any[]=[];let calls=0;
  const result=await analyzeCase({task:'management',text:'Synthetic engineering question',locale:'en',externalSearch:false},{
   env:{POLZA_API_KEY:'test',OPENROUTER_API_KEY:'test'},streaming:true,onEvent:event=>events.push(event),
@@ -193,10 +193,11 @@ test('management survives payment and streamed schema errors and accounts for fa
    return new Response('data: '+JSON.stringify(value)+'\n\ndata: [DONE]\n\n',{headers:{'content-type':'text/event-stream'}});
   },
  });
- assert.equal(calls,2);assert.equal(result.draft.summary,'Completed synthetic answer');assert.equal(result.draft.report?.problem,'Synthetic case');
- assert.deepEqual(result.cost.calls?.map(call=>call.status),['failed','received']);
+ assert.equal(calls,1);assert.equal(result.clinicalDraft,'unavailable');assert.equal(result.draft.report,undefined);
+ assert.deepEqual(result.synthesisFailure,{stage:'synthesis',reason:'schema_rejected'});
+ assert.deepEqual(result.cost.calls?.map(call=>call.status),['failed']);
  assert.deepEqual(events.filter(event=>event.event==='model.rejected').map(event=>event.reason),['schema_rejected']);
- assert.ok(events.some(event=>event.event==='stage.completed'&&event.stage==='synthesis'));
+ assert.equal(events.some(event=>event.event==='stage.completed'&&event.stage==='synthesis'),false);
 });
 
 test('synthetic clinical analysis uses actual OpenRouter usage.cost and guards invented rest dyspnea',async()=>{

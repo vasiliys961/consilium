@@ -905,5 +905,8 @@
   "Сводка всей истории · платный запрос": "Tüm geçmişi özetle · ücretli istek",
   "Сохраните новые наблюдения без анализа. Позже нажмите «Разобрать обновление»: сохранённый текст не нужно вводить повторно.": "Gözlemleri analiz yapmadan kaydedin. Daha sonra metni tekrar girmeden Güncellemeyi analiz et seçeneğini kullanın.",
   "Выберите Standard (Sonnet) или Advanced (Opus) до первого вопроса. Длина ответа выбирается отдельно. В учебном режиме используется Haiku. Проверьте оценку стоимости и отправляемые материалы.": "İlk sorudan önce Standard (Sonnet) veya Advanced (Opus) seçin. Yanıt uzunluğu ayrıdır. Eğitimde Haiku kullanılır. Göndermeden önce tahmini ve materyalleri inceleyin.",
-  "Итог уже входит в завершённый разбор. После новых данных или неудачной попытки прежний итог отмечен как предыдущий. Сводка всей истории — отдельный платный запрос.": "Tamamlanan analiz özeti içerir. Yeni veri veya başarısız denemeden sonra eski özet önceki olarak işaretlenir. Tüm geçmişi özetlemek ayrı ücretli istektir."
+  "Итог уже входит в завершённый разбор. После новых данных или неудачной попытки прежний итог отмечен как предыдущий. Сводка всей истории — отдельный платный запрос.": "Tamamlanan analiz özeti içerir. Yeni veri veya başarısız denemeden sonra eski özet önceki olarak işaretlenir. Tüm geçmişi özetlemek ayrı ücretli istektir.",
+  "Итог не завершён: достигнут лимит ответа. Автоматического повтора нет.": "Özet tamamlanmadı: yanıt sınırına ulaşıldı. Otomatik tekrar yok.",
+  "Итог не получен: провайдер отклонил формат ответа. Автоматического повтора нет.": "Özet alınamadı: sağlayıcı yanıt biçimini reddetti. Otomatik tekrar yok.",
+  "Итог не прошёл проверку или запрос не завершился. Автоматического повтора нет.": "Özet doğrulanamadı veya istek tamamlanmadı. Otomatik tekrar yok."
 }

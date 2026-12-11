@@ -908,5 +908,8 @@
   "Сводка всей истории · платный запрос": "Ringkas seluruh riwayat · permintaan berbayar",
   "Сохраните новые наблюдения без анализа. Позже нажмите «Разобрать обновление»: сохранённый текст не нужно вводить повторно.": "Simpan pengamatan tanpa analisis. Nanti pilih Analisis pembaruan tanpa mengetik ulang teks.",
   "Выберите Standard (Sonnet) или Advanced (Opus) до первого вопроса. Длина ответа выбирается отдельно. В учебном режиме используется Haiku. Проверьте оценку стоимости и отправляемые материалы.": "Pilih Standard (Sonnet) atau Advanced (Opus) sebelum pertanyaan pertama. Panjang jawaban terpisah. Mode latihan memakai Haiku. Periksa estimasi dan materi sebelum mengirim.",
-  "Итог уже входит в завершённый разбор. После новых данных или неудачной попытки прежний итог отмечен как предыдущий. Сводка всей истории — отдельный платный запрос.": "Analisis selesai sudah memuat ringkasan. Setelah data baru atau kegagalan, ringkasan lama ditandai sebagai sebelumnya. Ringkasan seluruh riwayat adalah permintaan berbayar terpisah."
+  "Итог уже входит в завершённый разбор. После новых данных или неудачной попытки прежний итог отмечен как предыдущий. Сводка всей истории — отдельный платный запрос.": "Analisis selesai sudah memuat ringkasan. Setelah data baru atau kegagalan, ringkasan lama ditandai sebagai sebelumnya. Ringkasan seluruh riwayat adalah permintaan berbayar terpisah.",
+  "Итог не завершён: достигнут лимит ответа. Автоматического повтора нет.": "Ringkasan belum selesai: batas jawaban tercapai. Tidak ada pengulangan otomatis.",
+  "Итог не получен: провайдер отклонил формат ответа. Автоматического повтора нет.": "Ringkasan tidak tersedia: penyedia menolak format jawaban. Tidak ada pengulangan otomatis.",
+  "Итог не прошёл проверку или запрос не завершился. Автоматического повтора нет.": "Validasi ringkasan gagal atau permintaan belum selesai. Tidak ada pengulangan otomatis."
 }

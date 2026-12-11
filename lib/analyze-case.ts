@@ -388,6 +388,7 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
   } else if (note || observation || tracing?.cleared.length) {
     emit('stage.started',{stage:'synthesis'});
     const budgetMs = Math.max(1, Math.min(145000, (body.deadlineMs ?? 300000) - (Date.now() - startedAt) - 5000));
+    let synthesisReason:import('./gateway.ts').ModelFailure|'unknown'='unknown';
     const written = await writeLightDraft(env, {
       primaryModel:training||body.clinicalModel==='sonnet'||body.clinicalModel==='opus'?route.model:visualReadable.length||tracing?.status==='read'||specialist.readings.some(r=>r.status==='done')?([...new Set([...(frame?.primaryUsage??[]),...specialist.primaryUsage].map(u=>u.model))].length===1?[...(frame?.primaryUsage??[]),...specialist.primaryUsage][0].model:MODELS.pro):route.model,
       locale: result.locale,
@@ -395,7 +396,7 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
       budgetMs,
       signal: deps.signal,
       onFailure: (model, reason) => {
-        emit('model.rejected', { model, reason, stage: 'synthesis' });
+        synthesisReason=reason;emit('model.rejected', { model, reason, stage: 'synthesis' });
       },
       note: note || "Interpret the attached evidence.",
       citations,
@@ -432,6 +433,7 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
       called = true;
       emit('stage.completed',{stage:'synthesis'});
     } else {
+      result.synthesisFailure={stage:'synthesis',reason:synthesisReason};
       const preserved = visualReadable.map(account => `${account.source}: ${account.reading}`).join("\n");
       draft = {status: "unsigned", summary: [preserved, result.locale === "ru" ? "Итоговый ответ не получен: модель не вернула завершённый структурированный результат. Повторите разбор. Доступные результаты обработки сохранены ниже." : "Final answer unavailable: the model did not return a valid complete result. Retry; available evidence is preserved below."].filter(Boolean).join("\n\n"), statements: []};
     }

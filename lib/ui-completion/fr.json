@@ -912,5 +912,8 @@
   "Сводка всей истории · платный запрос": "Résumer tout l’historique · requête payante",
   "Сохраните новые наблюдения без анализа. Позже нажмите «Разобрать обновление»: сохранённый текст не нужно вводить повторно.": "Enregistrez les observations sans analyse. Choisissez ensuite Analyser l’ajout sans ressaisir le texte.",
   "Выберите Standard (Sonnet) или Advanced (Opus) до первого вопроса. Длина ответа выбирается отдельно. В учебном режиме используется Haiku. Проверьте оценку стоимости и отправляемые материалы.": "Choisissez Standard (Sonnet) ou Advanced (Opus) avant la première question. La longueur est indépendante. Le mode formation utilise Haiku. Vérifiez l’estimation et les éléments envoyés.",
-  "Итог уже входит в завершённый разбор. После новых данных или неудачной попытки прежний итог отмечен как предыдущий. Сводка всей истории — отдельный платный запрос.": "L’analyse terminée contient déjà sa synthèse. Après de nouvelles données ou un échec, l’ancienne synthèse reste indiquée comme précédente. Résumer tout l’historique est une requête payante distincte."
+  "Итог уже входит в завершённый разбор. После новых данных или неудачной попытки прежний итог отмечен как предыдущий. Сводка всей истории — отдельный платный запрос.": "L’analyse terminée contient déjà sa synthèse. Après de nouvelles données ou un échec, l’ancienne synthèse reste indiquée comme précédente. Résumer tout l’historique est une requête payante distincte.",
+  "Итог не завершён: достигнут лимит ответа. Автоматического повтора нет.": "Synthèse incomplète : limite de réponse atteinte. Aucune relance automatique.",
+  "Итог не получен: провайдер отклонил формат ответа. Автоматического повтора нет.": "Synthèse indisponible : format rejeté par le fournisseur. Aucune relance automatique.",
+  "Итог не прошёл проверку или запрос не завершился. Автоматического повтора нет.": "Synthèse non validée ou requête inachevée. Aucune relance automatique."
 }

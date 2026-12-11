@@ -907,5 +907,8 @@
   "Сводка всей истории · платный запрос": "Resumir todo el historial · solicitud de pago",
   "Сохраните новые наблюдения без анализа. Позже нажмите «Разобрать обновление»: сохранённый текст не нужно вводить повторно.": "Guarde observaciones sin análisis. Después seleccione Analizar actualización sin volver a introducir el texto.",
   "Выберите Standard (Sonnet) или Advanced (Opus) до первого вопроса. Длина ответа выбирается отдельно. В учебном режиме используется Haiku. Проверьте оценку стоимости и отправляемые материалы.": "Elija Standard (Sonnet) o Advanced (Opus) antes de preguntar. La longitud es independiente. El modo educativo usa Haiku. Revise la estimación y los materiales antes de enviar.",
-  "Итог уже входит в завершённый разбор. После новых данных или неудачной попытки прежний итог отмечен как предыдущий. Сводка всей истории — отдельный платный запрос.": "El análisis completado ya contiene su resumen. Tras datos nuevos o un fallo, el resumen anterior se marca como previo. Resumir todo el historial es una solicitud de pago separada."
+  "Итог уже входит в завершённый разбор. После новых данных или неудачной попытки прежний итог отмечен как предыдущий. Сводка всей истории — отдельный платный запрос.": "El análisis completado ya contiene su resumen. Tras datos nuevos o un fallo, el resumen anterior se marca como previo. Resumir todo el historial es una solicitud de pago separada.",
+  "Итог не завершён: достигнут лимит ответа. Автоматического повтора нет.": "Resumen incompleto: se alcanzó el límite de respuesta. Sin reintento automático.",
+  "Итог не получен: провайдер отклонил формат ответа. Автоматического повтора нет.": "Resumen no disponible: el proveedor rechazó el formato. Sin reintento automático.",
+  "Итог не прошёл проверку или запрос не завершился. Автоматического повтора нет.": "El resumen no pasó la validación o la solicitud no terminó. Sin reintento automático."
 }

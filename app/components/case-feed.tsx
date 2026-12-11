@@ -1,6 +1,7 @@
 'use client';
 import {imageModelLabel} from '@/packages/medical-images/routing';
 import {memo} from 'react';
+import {synthesisStatus} from '@/lib/synthesis-status';
 import {latestCaseSummary} from '@/lib/case-followup';
 import {analysisDisplayTitle} from '@/lib/case-result-display';
 import ReactMarkdown from 'react-markdown';
@@ -48,6 +49,7 @@ export const CaseFeed=memo(function CaseFeed({value,busy,onCouncil,onDecision}:{
       {Boolean(analysis.dynamics?.files.length)&&<ul>{analysis.dynamics?.files.map((file,index)=><li key={index}>{file}</li>)}</ul>}
     </details>}
     {newest&&analysis.inputSignature&&analysis.inputSignature!==caseSignature(value)&&<p role="status">{t('После этого разбора данные случая изменились. Учтите новые сведения перед решением; прежний ответ не пересчитывался.')}</p>}
+    {synthesisStatus(result)&&<p role="alert">{t(synthesisStatus(result))}</p>}
     <section className={styles.feedAnswer}>
       <h4>{t(result.clinicalDraft==='generated'?(newest&&latestCaseSummary(value)?.previous?'Предыдущий итог · новые данные ещё не учтены':'Итог разбора'):'Разбор не завершён')}</h4>
       <ReactMarkdown skipHtml disallowedElements={['img','a']} unwrapDisallowed>{result.draft.summary}</ReactMarkdown>

@@ -1,3 +1,4 @@
+import {trainingModelContext} from './model-mode-context.ts';
 import { clinicalDraftSchema, readClinicalReport, REPORT_INSTRUCTION, type ClinicalReport } from "./clinical-report.ts";
 import { MODELS } from "./cost.ts";
 import { complete, type ModelFailure, type ModelTurn } from "./gateway.ts";
@@ -166,17 +167,19 @@ Reply with one JSON object containing studyReports, summary, statements${structu
   const signal = input.signal ? AbortSignal.any([deadline, input.signal]) : deadline;
   // Reserve roughly half the synthesis time for the alternate model.
   const primaryDeadline = AbortSignal.timeout(input.primaryModel?Math.min(120_000,budgetMs):Math.min(68_000, Math.max(1, Math.floor(budgetMs / 2))));
+  const teaching=input.primaryModel===MODELS.haiku||env.CONCILIUM_TRAINING_MODE==='1'||trainingModelContext();
   const options = {
+    preferJsonObject:teaching,allowSchemaFallback:false,maxRequests:1,
     retryInvalidResponse: false,
     jsonSchema: { name: `concilium_${input.task ?? 'general'}_draft`, schema: clinicalDraftSchema(input.task) },
     validate: (raw: string) => { const draft = readDraft(raw, allowed); return draft !== null && (!structuredReport || Boolean(draft.report)); },
   };
   const turn = await complete(env, {
     ...options, model: input.primaryModel??MODELS.opus,pinModel:Boolean(input.primaryModel), maxTokens: 6500, timeoutMs: input.primaryModel?120_000:68_000,
-    reasoningEffort: 'medium',
+    reasoningEffort: teaching?'low':'medium',
     onFailure: reason => input.onFailure?.(input.primaryModel??MODELS.opus, reason),
     signal: AbortSignal.any([signal, primaryDeadline]),
-    messages: [{ role: 'system', content: instruction }, context],
+    messages: [{ role: 'system', content: instruction+'\nReturn a compact COMPLETE JSON object within the output budget. Summary: 2–5 short sentences answering the question. Avoid repeating the same findings across sections. Use at most three entries per report section unless a material safety issue requires more; use empty arrays for irrelevant sections, never for missing safety information.' }, context],
   }, fetchImpl) ?? (input.primaryModel?null:await complete(env, {
     ...options, model: MODELS.sonnet, maxTokens: 6500, timeoutMs: 65_000, signal,
     reasoningEffort: 'low',

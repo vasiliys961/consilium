@@ -729,5 +729,8 @@
   "Сводка всей истории · платный запрос": "Summarize full history · paid request",
   "Сохраните новые наблюдения без анализа. Позже нажмите «Разобрать обновление»: сохранённый текст не нужно вводить повторно.": "Save observations without analysis. Later select Analyze update without re-entering saved text.",
   "Выберите Standard (Sonnet) или Advanced (Opus) до первого вопроса. Длина ответа выбирается отдельно. В учебном режиме используется Haiku. Проверьте оценку стоимости и отправляемые материалы.": "Choose Standard (Sonnet) or Advanced (Opus) before the first question. Answer length is separate. Training uses Haiku. Check the estimate and review outgoing materials before sending.",
-  "Итог уже входит в завершённый разбор. После новых данных или неудачной попытки прежний итог отмечен как предыдущий. Сводка всей истории — отдельный платный запрос.": "The completed analysis already contains its summary. New data or a failed attempt leave the earlier summary marked as previous. Summarizing the full history is a separate paid request."
+  "Итог уже входит в завершённый разбор. После новых данных или неудачной попытки прежний итог отмечен как предыдущий. Сводка всей истории — отдельный платный запрос.": "The completed analysis already contains its summary. New data or a failed attempt leave the earlier summary marked as previous. Summarizing the full history is a separate paid request.",
+  "Итог не завершён: достигнут лимит ответа. Автоматического повтора нет.": "Summary incomplete: response limit reached. No automatic retry.",
+  "Итог не получен: провайдер отклонил формат ответа. Автоматического повтора нет.": "Summary unavailable: provider rejected the response format. No automatic retry.",
+  "Итог не прошёл проверку или запрос не завершился. Автоматического повтора нет.": "Summary failed validation or request did not complete. No automatic retry."
 }

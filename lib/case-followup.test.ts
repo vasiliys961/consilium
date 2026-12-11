@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
 import {newCase,persistCase,readCases,reviseCaseEvent,caseAnalysisInput,type Analysis} from './casebook.ts';
-import {saveCaseFollowup,pendingObservations,observationSnapshot,latestCaseSummary} from './case-followup.ts';
+import {hasCaseAnalysisInput,saveCaseFollowup,pendingObservations,observationSnapshot,latestCaseSummary} from './case-followup.ts';
 import {commitClinicalAnalysis} from './case-result-commit.ts';
 import {conduct} from './conductor.ts';
 const editor={question:'',note:'',decision:'',tab:'followup'};
@@ -22,3 +22,5 @@ test('an observation edited while an earlier request runs remains pending after 
 test('closed cases and stale snapshots refuse observation writes without overwriting current work',async()=>{
  const initial=newCase();await persistCase(initial);await persistCase({...initial,context:'SYNTHETIC concurrent data'});await assert.rejects(()=>saveCaseFollowup(initial,'SYNTHETIC note'),/case_followup_changed/);assert.equal((await readCases()).find(value=>value.id===initial.id)?.context,'SYNTHETIC concurrent data');await persistCase({...initial,status:'closed'});await assert.rejects(()=>saveCaseFollowup(initial,'SYNTHETIC note'),/case_not_active/);
 });
+
+test('clinical text alone enables an explicit analysis without requiring a file or separate question',()=>{const value=newCase();assert.equal(hasCaseAnalysisInput(value),false);assert.equal(hasCaseAnalysisInput({...value,context:'SYNTHETIC clinical observations only'}),true);assert.equal(hasCaseAnalysisInput(value,'','diagnostic goal'),true);});

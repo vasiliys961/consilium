@@ -18,3 +18,5 @@ export function latestCaseSummary(value:ClinicalCase){
  const analysis=value.analyses.find(item=>item.result.clinicalDraft==='generated');
  return analysis?{analysis,previous:analysis!==value.analyses[0]||Boolean(analysis.inputSignature&&analysis.inputSignature!==caseSignature(value))||pendingObservations(value).length>0}:null;
 }
+
+export function hasCaseAnalysisInput(value:ClinicalCase,question='',goal='',note=''){return Boolean(question.trim()||goal.trim()||note.trim()||value.context.trim()||value.question.trim()||value.files.length||value.events.some(event=>event.kind==='note'&&event.text.trim()));}

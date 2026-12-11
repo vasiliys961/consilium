@@ -135,6 +135,7 @@ export interface CaseResult {
   task?: import("./case-plan.ts").CaseTask;
   visualReadings?: import("../packages/vision/comprehend.ts").FrameAccount[];
   clinicalDraft?: "generated" | "unavailable";
+  synthesisFailure?:{stage:'synthesis';reason:import('./gateway.ts').ModelFailure|'unknown'};
   path: "light" | "complex";
   locale: Locale;
   draft: { status: "unsigned"; summary: string; statements: DraftStatement[]; report?: import("./clinical-report.ts").ClinicalReport; studyReports?: import('./study-report.ts').StudyReport[] };

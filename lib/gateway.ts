@@ -50,7 +50,7 @@ export async function complete(
   env: Record<string, string | undefined>,
   request: { model: string; pinModel?:boolean; fallbackModel?: string; fallbackOnlyIfUnavailable?:boolean; maxTokens: number; messages: ModelTurn[]; timeoutMs?: number;
     signal?: AbortSignal;
-    retryInvalidResponse?: boolean;
+    retryInvalidResponse?: boolean; preferJsonObject?:boolean;
     jsonSchema?: { name: string; schema: Record<string, unknown> };
     reasoningEffort?: 'none' | 'low' | 'medium';
     omitTemperature?:boolean;includeUsage?:boolean;maxRequests?:number;maxInputBytes?:number;allowSchemaFallback?:boolean;
@@ -74,7 +74,7 @@ export async function complete(
     // invalid paid responses or payment failures.
     if(modelIndex>0&&request.fallbackOnlyIfUnavailable&&!fallbackAllowed)break;
     for (const endpoint of endpoints) {
-      let schemaFallback = false;
+      let schemaFallback = request.preferJsonObject===true;
       for (let attempt = 0; attempt < 2; attempt += 1) {
       if (request.signal?.aborted) return null;
       try {

@@ -1,5 +1,5 @@
 'use client';
-import {observationSnapshot,pendingObservations,saveCaseFollowup} from '@/lib/case-followup';
+import {hasCaseAnalysisInput,observationSnapshot,pendingObservations,saveCaseFollowup} from '@/lib/case-followup';
 import {caseSourceLinks} from '@/lib/case-source-links';
 import {CaseSavedModuleResults} from './case-saved-module-results';
 import {setCaseTrashed} from '@/lib/casebook';
@@ -551,7 +551,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         const summary='Резюме всей дискуссии: сопоставьте результаты, новые данные и разногласия. Укажите выводы, следующий шаг и оставшиеся вопросы. Подготовьте проект решения врача.';
         const question=kind==='summary'?summary:
           doctorQuestion&&goal==='workup'&&!doctorQuestion.endsWith(goalQuestion)?doctorQuestion+'\n'+goalQuestion:doctorQuestion||goalQuestion||(kind==='council'?councilQuestion:'');
-        if(!question&&!eventDrafts.note.trim()&&!current.files.length)return;
+        if(!hasCaseAnalysisInput(current,question,goalQuestion,eventDrafts.note))return;
         void analyze(current,kind==='summary'?'management':task,kind==='council',kind,question);
     }
     const changeCase = async (value: ClinicalCase | null) => {
@@ -628,7 +628,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     <details className={privacyStyles.localPatient}><summary>{t('Данные пациента · только локально')}</summary><p>{t('Эти поля сохраняются вместе со случаем только в этом браузере. Используйте их для связи кода случая с пациентом. Они не включаются в запросы моделям.')}</p>{(['name','birthDate','identifiers','dates'] as const).map((field,index)=><label key={field}>{t(['ФИО пациента','Дата рождения','Контакты и идентификаторы','Точные даты исследований'][index])}<input disabled={busy} type={field==='birthDate'?'date':'text'} value={current.privatePatient?.[field]??''} onChange={e=>update({privatePatient:{name:'',birthDate:'',identifiers:'',dates:'',...current.privatePatient,[field]:e.target.value}})}/></label>)}</details>
 
     <nav ref={caseNav} className={styles.actions} aria-label={t("Разделы случая")}>
-      {(['context','followup','decision'] as const).map((id,i)=><button key={id} data-case-section={id} disabled={busy} aria-current={(id==='context'?mainView:tab===id)?'page':undefined} onClick={()=>goToTab(id)}>{t(['Клинический разбор','Наблюдение в динамике','Решение врача'][i])}</button>)}
+      {(['context','followup','decision'] as const).map((id,i)=><button key={id} data-case-section={id} disabled={busy} aria-current={(id==='context'?mainView:tab===id)?'page':undefined} onClick={()=>goToTab(id)}>{t(['Клинический разбор','Дополнить случай','Решение врача'][i])}</button>)}
     </nav>
     {(!runCase||runCase!==current.id||!mainView)&&noticeBox}
     <div className={styles.caseGrid}><section id="case-section-content" className={styles.panel}>    {mainView && <><h2>{t("Клинический контекст")}</h2><p className={styles.muted}>{t("Используйте код случая вместо ФИО и других идентификаторов пациента.")}</p><label>{t("Название случая")}<input disabled={busy} value={current.title} placeholder={t("Например: повторный приём · случай 024")} onChange={e => update({ title: e.target.value })}/></label><label>{t("Жалобы, анамнез и данные осмотра")}<textarea rows={8} disabled={busy} value={current.context} placeholder={t("Возраст, симптомы и сроки, анамнез, препараты и дозы, аллергии, жизненные показатели…")} onChange={e => update({ context: e.target.value })}/></label></>}
@@ -693,7 +693,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
 
         <small>{t(training?'В учебном режиме модельные этапы выполняет Haiku.':'Sonnet или Opus формирует заключение. Исследования при необходимости читают отдельные модели.')}</small>
         <div className={styles.actions}>
-          <button className={styles.primary} disabled={!canAnalyze||!(caseQuestion.trim()||(!current.analyses.length&&current.question.trim())||goalQuestion||eventDrafts.note.trim()||current.files.length)} onClick={()=>askCase('question')}>{t(current.analyses.length?'Продолжить разбор':'Обычный разбор')}</button>
+          <button className={styles.primary} disabled={!canAnalyze||!hasCaseAnalysisInput(current,caseQuestion,goalQuestion,eventDrafts.note)} onClick={()=>askCase('question')}>{t(current.analyses.length?'Продолжить разбор':'Обычный разбор')}</button>
           <button disabled={!canAnalyze||(!caseQuestion.trim()&&!current.question.trim()&&!goalQuestion&&!eventDrafts.note.trim()&&!current.context.trim()&&!current.files.length&&!current.analyses.length)} onClick={()=>askCase('council')}>{t('Консилиум')}</button>
           {busy&&<button onClick={()=>analysisRequest.current?.abort()}>{t('Остановить разбор')}</button>}
         </div>
