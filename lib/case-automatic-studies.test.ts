@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {caseAnalysisInput,newCase} from './casebook.ts';
 import {preparePrivacy} from './privacy-prepare.ts';
 import {analyzeCase} from './analyze-case.ts';
+import {comprehendFrames} from '../packages/vision/comprehend.ts';
 import {MODELS} from './cost.ts';
 test('one reviewed case packet renders DICOM locally, reads it and retains findings in the clinical synthesis',async()=>{
  const bytes=synthetic({modality:'CT'}),record=newCase();record.context='SYNTHETIC ONLY: fever and cough, no real patient.';
@@ -63,3 +64,8 @@ function synthetic(options: { syntax?: string; center?: number; width?: number; 
   add(0x7fe0, 0x0010, "OW", pixels);
   return Uint8Array.from(parts);
 }
+
+test('malformed image output causes one request and an explicit failure, without a hidden paid retry',async()=>{
+ let calls=0;const result=await comprehendFrames({OPENROUTER_API_KEY:'synthetic'},{note:'SYNTHETIC ONLY',locale:'en',frames:[{name:'ct.png',image:'data:image/png;base64,AAAA',modality:'radiology',imageProfile:'ct'}]},async()=>{calls++;return Response.json({choices:[{finish_reason:'stop',message:{content:'Not a validated image account'}}]});});
+ assert.equal(calls,1);assert.equal(result?.accounts.length,0);assert.equal(result?.failures[0].reason,'invalid_response');
+});

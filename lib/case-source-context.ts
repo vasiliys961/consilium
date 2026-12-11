@@ -1,5 +1,4 @@
 import type {ClinicalCase} from './casebook.ts';
-import {redactText} from '../packages/intake/redact.ts';
 
 /** Local retrieval may use the clinical record; external searches receive a short topic. */
 export function caseLibraryQuery(value:ClinicalCase,question=''):string{
@@ -26,6 +25,14 @@ export function caseSourceTopic(value:ClinicalCase,question=''):string{
  ];
  const found=topics.filter(([pattern])=>pattern.test(context)).map(([,topic])=>topic);
  if(found.length)return found.slice(0,5).join(' ').slice(0,240);
- const problem=value.analyses.find(item=>item.result.clinicalDraft==='generated')?.result.draft.report?.problem;
- return redactText(question.trim()||problem||value.question||'').text.replace(/https?:\/\/\S+/g,' ').replace(/\b\d[\d./:-]*\b/g,' ').replace(/\s+/g,' ').trim().slice(0,240);
+ // Unknown wording never becomes an automatic external search, even after
+ // regexp redaction. The physician can type a short public topic in the module.
+ return '';
+}
+export function startCaseSourceLookup(value:ClinicalCase,question:string,options:{explicit:boolean;guidelines:boolean},onTopic:(topic:string)=>void,search:(query:string)=>void){
+ const topic=caseSourceTopic(value,question);
+ const query=topic?(topic+(options.guidelines?' AND (guideline OR consensus OR recommendation)':'')).slice(0,300):'';
+ onTopic(query);
+ if(options.explicit&&query)search(query);
+ return Boolean(options.explicit&&query);
 }

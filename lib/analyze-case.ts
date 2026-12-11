@@ -1,3 +1,4 @@
+import {sourcePopulation,sourcePopulationMatches} from './source-population.ts';
 import {trainingRequest} from "./model-mode.ts";
 import {clinicalRoute} from "./clinical-routing.ts";
 import {auditGeneratedClinicalClaims} from "./clinical-integrity.ts";
@@ -370,7 +371,7 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
     const record=variant.clinvar;if(record?.status!=='matched'||!record.url)return [];
     return [{shelf:'genetics' as const,title:`ClinVar · ${record.title}`,url:record.url,retrieved:new Date().toISOString().slice(0,10),license:null,country:null,pmid:null,journal:'NCBI ClinVar',year:null,pdf:null,edition:null,chapter:null,page:null,excerpt:`Exact supplied allele: ${variant.id}. Germline classification: ${record.significance}; review status: ${record.reviewStatus}; last evaluated: ${record.evaluated}; conditions: ${record.conditions?.join('; ')}. This is the ClinVar assertion, not a new local ACMG classification.`}];
   }));
-  const gatheredCitations = [...geneticCitations,...medicationCitations, ...gathered.citations, ...localReferences, ...result.citations];
+  const gatheredCitations = [...geneticCitations,...medicationCitations, ...gathered.citations.filter(card=>sourcePopulationMatches(card.title,sourcePopulation(note))), ...localReferences, ...result.citations];
   citations = sourceLocale ? gatheredCitations : orderCitations(gatheredCitations);
   emit("stage.completed",{stage:"sources",referenceFiles:references?.length??0,passages:passages.length,citations:citations.length,externalSearch:Boolean(subject)});
   steps = withTranslation(steps, gathered.usage);

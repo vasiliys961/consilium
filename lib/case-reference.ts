@@ -16,3 +16,10 @@ export async function pinLibraryFiles(files:readonly CaseFile[]):Promise<CaseFil
   return {...file,sha256,name:source.title.slice(0,200)+' · PDF '+source.page};
  }));
 }
+
+/** Pinned selections, including disabled sources, take precedence over automatic retrieval. */
+export function newCaseReferences(pinned:readonly CaseFile[],retrieved:readonly CaseFile[]):CaseFile[]{
+ const identity=(file:CaseFile)=>file.librarySource?'library:'+JSON.stringify([file.librarySource.documentId,file.librarySource.chunkId]):file.referenceSource?'reference:'+file.referenceSource.url:file.sha256?'sha:'+file.sha256:JSON.stringify([file.name,file.text,file.image]);
+ const seen=new Set(pinned.map(identity));
+ return retrieved.filter(file=>{const key=identity(file);if(seen.has(key))return false;seen.add(key);return true;});
+}

@@ -185,8 +185,11 @@ export function caseAnalysisInput(value: ClinicalCase, rereadImages = false, aut
       pending.forEach((file,index)=>{
         const id=file.clientId??(file.sha256?.length===64?`${file.sha256.slice(0,8)}-${file.sha256.slice(8,12)}-${file.sha256.slice(12,16)}-${file.sha256.slice(16,20)}-${file.sha256.slice(20,32)}`:undefined);
         // Failed/excluded images must not shift another file's cached reading.
-        const reading=readings?.find(item=>item.source===file.name||Boolean(id&&item.source.includes(id)))??
-          (!automaticModules&&readings?.length===pending.length?readings[index]:undefined);
+        const matches=readings?.filter(item=>id
+          ? item.source.match(/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/i)?.[0].toLowerCase()===id.toLowerCase()
+          : item.source===file.name&&pending.filter(other=>other.name===file.name).length===1)??[];
+        const reading=matches.length===1?matches[0]:
+          !automaticModules&&readings?.length===pending.length?readings[index]:undefined;
         if(file.sha256&&reading?.status==='read')items.push({fileKey:imageKey(file,value.imageProfile),reading});
       });
       return items.length?{key,items,readings:items.map(item=>item.reading)}:undefined;

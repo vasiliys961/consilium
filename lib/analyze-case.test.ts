@@ -31,10 +31,10 @@ test('an ECG is read by Argon and its clinical synthesis does not automatically 
  assert.deepEqual(result.unassessed,[]);assert.equal(result.citations.length,0);assert.match(result.draft.summary,/Provisional visual ECG/);
  assert.ok(!result.draft.statements.some(s=>/25|10/.test(s.text)));assert.equal(result.clinicalDraft,'generated');
 });
-test('truncated perception is retried and never sent to a summarizer as an observation',async()=>{
+test('truncated perception is reported without retry and never sent to a summarizer as an observation',async()=>{
  let calls=0;
  const result=await analyzeCase({text:'что здесь',files:[{name:'ecg2.png',image}],locale:'ru'}, {env,readWords:async()=>[],fetch:async()=>{calls++;return response({reading:'cut off'},'length');}});
- assert.equal(calls,2);assert.equal(result.clinicalDraft,'unavailable');assert.deepEqual(result.unassessed,['ecg2.png']);assert.equal(result.draft.statements.length,0);assert.match(result.draft.summary,/обрезанный/);assert.equal(result.citations.length,0);
+ assert.equal(calls,1);assert.equal(result.clinicalDraft,'unavailable');assert.deepEqual(result.unassessed,['ecg2.png']);assert.equal(result.draft.statements.length,0);assert.match(result.draft.summary,/обрезанный/);assert.equal(result.citations.length,0);
 });
 test('privacy failure withholds image and avoids fictional clinical output or paid draft',async()=>{
  let calls=0;

@@ -21,7 +21,7 @@ export function onCaseModuleSaved(refresh:()=>void){
 }
 
 /** The caller has already saved the material. Independent module visits retain their own navigation. */
-export function confirmCaseModuleSaved(caseId:string){
+export function confirmCaseModuleSaved(caseId:string,anchor:'saved-results'|'case-discussion'='saved-results'){
  const sourceCaseId=new URLSearchParams(window.location.search).get(returnKey);
  if(sourceCaseId!==caseId)return false;
  if(typeof BroadcastChannel!=='undefined'){
@@ -29,7 +29,7 @@ export function confirmCaseModuleSaved(caseId:string){
   channel.postMessage('saved');
   channel.close();
  }
- window.location.assign('/workspace?case='+encodeURIComponent(caseId)+'#saved-results');
+ window.location.assign('/workspace?case='+encodeURIComponent(caseId)+'#'+anchor);
  return true;
 }
 

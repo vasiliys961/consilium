@@ -201,3 +201,15 @@ test('case orchestration automatically submits DICOM for shared local preparatio
  assert.equal(caseAnalysisInput(value,true,true).files.length,2);
  value.files[0]={...value.files[0],sha256:'c'.repeat(64)};assert.equal(caseAnalysisInput(value,false,true).files.length,2);
 });
+
+test('automatic study cache never binds same-name DICOM to another SHA or an excluded frame',()=>{
+ const value=newCase();const files=['a','b'].map(letter=>({name:'same.dcm',sha256:letter.repeat(64),binary:'synthetic'}));value.files=files;
+ const input=caseAnalysisInput(value,false,true);
+ const reading={source:'ct-bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb.dcm',status:'read' as const,seen:['Frame B only'],reading:'B is the only read frame'};
+ assert.equal(input.visualEvidence([reading])?.items?.length,1);
+ value.analyses=[{id:'first',at:value.created,context:input.text,result:conduct({text:'SYNTHETIC'}),visualEvidence:input.visualEvidence([reading])}];
+ assert.deepEqual(caseAnalysisInput(value,false,true).files.map(file=>file.sha256),['a'.repeat(64)]);
+ assert.equal(input.visualEvidence([{...reading,source:'same.dcm'}]),undefined);
+ assert.equal(input.visualEvidence([reading,{...reading}]),undefined);
+ value.files=[{...files[0],includeInAnalysis:false},files[1]];const excluded=caseAnalysisInput({...value,analyses:[]},false,true);assert.equal(excluded.files.length,1);assert.equal(excluded.visualEvidence([reading])?.items?.length,1);
+});

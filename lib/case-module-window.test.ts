@@ -27,6 +27,9 @@ test('only a saved result for the originating case returns directly to the same 
  assert.equal(confirmCaseModuleSaved('case-two'),false);
  assert.equal(confirmCaseModuleSaved('case-one'),true);
  assert.deepEqual(calls,['saved','/workspace?case=case-one#saved-results']);
+ assert.equal(confirmCaseModuleSaved('case-one','case-discussion'),true);
+ assert.deepEqual(calls.slice(-2),['saved','/workspace?case=case-one#case-discussion']);
+ calls.splice(-2);
  closeCaseModuleWindow('case-one');
  assert.deepEqual(calls,['saved','/workspace?case=case-one#saved-results','close','/workspace?case=case-one']);
 });

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
 import {newCase,persistCase,attachCaseReference,attachCaseLibraryPages} from './casebook.ts';
 import {readVaultCaseById} from './local-vault.ts';
-import {referenceCaseFile,pinLibraryFiles} from './case-reference.ts';
+import {newCaseReferences,referenceCaseFile,pinLibraryFiles} from './case-reference.ts';
 import {validReference,referenceEventId} from './reference-types.ts';
 import {preparePrivacy} from './privacy-prepare.ts';
 import {transferFile} from './privacy-types.ts';
@@ -32,3 +32,9 @@ test('fragments from multiple books append without duplicates and remain pending
  saved.library![0]={...saved.library![0],sha256:'changed'};assert.equal(pendingCaseMaterials(saved).length,1);
 });
 test('new physician dialogue controls have complete static translations in every supported UI language',()=>{for(const row of caseDialogueRows){assert.equal(row.length,10);for(const language of WORKSPACE_LANGUAGES){const text=workspaceText(language.code,row[0]);assert.ok(text);if(language.code!=='ru')assert.doesNotMatch(text,/[А-Яа-яЁё]/u);}}});
+
+test('automatic library retrieval does not resend a pinned or explicitly disabled excerpt',()=>{
+ const pinned={name:'pinned.txt',text:'SYNTHETIC',includeInAnalysis:false,librarySource:{title:'Book A',documentId:'a',chunkId:'1',page:1}};
+ const repeated={...pinned,name:'library-excerpt.txt',includeInAnalysis:true};const other={...repeated,librarySource:{...pinned.librarySource,documentId:'b',title:'Book B'}};
+ assert.deepEqual(newCaseReferences([pinned],[repeated,other,other]),[other]);
+});

@@ -1,6 +1,6 @@
 'use client';
 import {imageModelLabel} from '@/packages/medical-images/routing';
-import {memo} from 'react';
+import {memo,useEffect} from 'react';
 import {synthesisStatus} from '@/lib/synthesis-status';
 import {pendingCaseMaterials,pendingObservations,latestCaseSummary} from '@/lib/case-followup';
 import {analysisDisplayTitle} from '@/lib/case-result-display';
@@ -19,6 +19,7 @@ import styles from '@/app/workspace.module.css';
 const roleNames={hypothesis:'Гипотезы',testChooser:'Обследования',challenger:'Критическая проверка',stewardship:'Безопасность лечения',checklist:'Итог консилиума'};
 export const CaseFeed=memo(function CaseFeed({value,busy,onCouncil,onDecision}:{value:ClinicalCase;busy:boolean;onCouncil?:()=>void;onDecision:()=>void}){
  const {t,language}=useWorkspaceLanguage();
+ useEffect(()=>{if(window.location.hash==='#case-discussion')document.getElementById('case-discussion')?.scrollIntoView({block:'start'});},[value.id]);
  const savedSummary=latestCaseSummary(value);const additions=pendingObservations(value);const materials=pendingCaseMaterials(value);
  const dynamicsLabel=(analysis:ClinicalCase['analyses'][number])=>analysis.dynamics
   ? ' · '+t('Разбор в динамике')+' · '+new Date(analysis.dynamics.startedAt).toLocaleString(language,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
