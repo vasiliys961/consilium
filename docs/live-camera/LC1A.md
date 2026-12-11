@@ -13,7 +13,7 @@ Owner authorized implementation on 12 December 2026. Scope: isolated Camera near
 
 One fixed synthetic case, explicit phone stream consent and separate still-frame consent, microphone disabled, MediaStream preview, snapshot/retake/use, stable frame ID and captured time/resolution/source. Reuses `persistRadiologyMaterials` and source-byte hashing; no automatic case, image analysis or clip. Stop releases local tracks/peer immediately; remote endpoint stops on signal/poll or bounded timeout. Background/navigation ends the session; no automatic restart. Capture requires decoded frame progress, advancing sender progress and changing image content. Static scenes are conservatively blocked in this pilot; move the test target before capture.
 
-Ten UI languages and isolated help are included. Old QR transfer and SonOpus sources are not edited. Local HTTP mode is **only** for synthetic desktop tests; it binds loopback and is not a phone-camera fallback. A synthetic canvas sender and address-free counters are visible only in that mode.
+Ten UI languages and isolated help are included. Old QR transfer and SonOpus sources are not edited. Local HTTP mode is **only** for synthetic desktop tests; it binds loopback and is not a phone-camera fallback. The synthetic canvas sender is visible only in HTTP synthetic mode. An optional address-free diagnostic panel is available in both pilot modes so physical testers can report candidate types/counters and RTP frames without SDP, addresses or tokens.
 
 ## Run
 
