@@ -1,3 +1,4 @@
+import {prepareDiscussionBody} from '@/lib/case-discussion-prepare';
 import {CASE_DISCUSSION_PURPOSE,isCaseDiscussionBody} from '@/lib/case-discussion-privacy';
 import {terminalEvent,writeTerminalEvent} from '@/lib/telemetry';
 import {readCaseRequest} from '@/lib/case-material-limits';
@@ -22,9 +23,9 @@ export async function POST(request:Request){
   files=value.body.files?.length??0;referenceFiles=value.body.referenceFiles?.length??0;
   if(value.purpose===CASE_DISCUSSION_PURPOSE){
    if(value.consent!==true||!isCaseDiscussionBody(value.body))return reply({error:'discussion_text_only'},400);
-   const prepared=await preparePrivacy(value.body);
-   if(!isCaseDiscussionBody(prepared.body))return reply({error:'discussion_text_only'},400);
-   return reply({body:prepared.body,token:signPrivacy({purpose:CASE_DISCUSSION_PURPOSE,body:prepared.body})});
+   let body;try{body=await prepareDiscussionBody(value.body,value.approvedDelta);}catch{return reply({error:'discussion_delta_review_required'},400);}
+   if(!isCaseDiscussionBody(body))return reply({error:'discussion_text_only'},400);
+   return reply({body,token:signPrivacy({purpose:CASE_DISCUSSION_PURPOSE,body})});
   }
   if(value.purpose===CHAT_TEXT_PURPOSE){
    const {text,locale,sourceLocale,externalSearch}=value.body;

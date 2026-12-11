@@ -1,3 +1,4 @@
+import {reviewDiscussionDelta} from './case-discussion-review.ts';
 import {CASE_DISCUSSION_PURPOSE,isCaseDiscussionBody} from './case-discussion-privacy.ts';
 import type {ReviewedInput} from './privacy-types.ts';
 import {encodeCaseRequest,CASE_REQUEST_TOO_LARGE} from './case-material-limits.ts';
@@ -82,12 +83,13 @@ export function isCaseResultEnvelope(value:unknown):value is CaseResult {
   && typeof v.cost?.totalUsd==='number'&&Number.isFinite(v.cost.totalUsd);
 }
 
-export async function requestAnalysis(body:ConductInput,options:Parameters<typeof requestStreamedJson>[2]&{reviewNotices?:string[];onApprovedText?:(text:string)=>void}={}){
- const {reviewNotices,onApprovedText,...streamOptions}=options;
+export async function requestAnalysis(body:ConductInput,options:Parameters<typeof requestStreamedJson>[2]&{discussionText?:string;reviewNotices?:string[];onApprovedText?:(text:string)=>void}={}){
+ const {discussionText,reviewNotices,onApprovedText,...streamOptions}=options;
  let reviewed:ReviewedInput;
  if(body.execution==='discussion'){
   if(!isCaseDiscussionBody(body))throw Error('Обсуждение принимает только текст и сохранённые фрагменты.');
-  const response=await (options.fetch??fetch)('/api/privacy/prepare',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({body,purpose:CASE_DISCUSSION_PURPOSE,consent:true}),signal:options.signal});
+  const delta=await reviewDiscussionDelta(body,discussionText??body.text?.split('\n\n')[0],options.signal);
+  const response=await (options.fetch??fetch)('/api/privacy/prepare',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({body:delta.body,approvedDelta:delta.approvedDelta,purpose:CASE_DISCUSSION_PURPOSE,consent:true}),signal:options.signal});
   const prepared=await response.json();
   if(!response.ok||!prepared.body||typeof prepared.token!=='string'||!isCaseDiscussionBody(prepared.body))throw Error('Не удалось подготовить текст обсуждения.');
   reviewed={...prepared.body,privacy:{consent:true,token:prepared.token}};

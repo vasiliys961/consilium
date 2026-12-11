@@ -369,3 +369,14 @@ The follow-up acknowledged that the safe-ID file had been processed but continue
 Final focused identity/history/privacy suite **18/18**, full root **1609/1609**, TypeScript and whitespace passed after that refinement. Temporary inspection/attachment UI was removed; synthetic cases and test books remain. Original user CT, private Safari case, real devices/microphone and clinical treatment accuracy were not tested or transmitted by this stage. Main, 3107, deployment, payment activation and protocol templates remain unchanged.
 
 Final isolated production build passed at source commit `6e25db3`: compilation, lint/type validation, page-data collection and prerendering completed. Final code validation is 1609/1609 root plus 18/18 focused, TypeScript and whitespace. No further provider calls were made for the final source-identity wording refinement.
+
+## 12 December — remaining station privacy and source-version checks
+
+- A new discussion entry that triggers identifier/calendar-date detection opens the existing privacy dialog for **only that new text**. Prior approved history and retained source excerpts are not displayed again. Cancelling stops before any discussion preparation/analysis request. Ordinary identifier-free replies keep the no-modal route.
+- The manually edited delta carries its exact local review ticket. The local discussion preparer validates that ticket, disallows file/audio/source-bearing deltas, preserves the approved wording exactly and prepares only the remaining history/excerpts. It then issues the separate purpose-scoped discussion ticket. This prevents a second name-masking pass from destroying a physician correction or restoring removed text.
+- Questions using a filename shared by multiple selected attachments no longer silently resolve to the first source. Readings remain independently bound by version/UUID, and the discussion marks the reference ambiguous.
+- Regression for an altered frame mask: after serialization/reopen, only the changed frame is new, the prior study report remains in history and is not reused as a report for the current frame. Existing source-specific cache behavior is retained.
+
+Validation: **24/24 focused**, **1615/1615 full root**, TypeScript, whitespace and isolated production build passed. Tests are synthetic and offline; no model/provider calls. Browser Cancel acceptance follows installation. Existing clinical/image-quality, original 502 and physical device limitations remain open; this is not closure of G-WORKSTATION.
+
+Received and read the full final [CONSILIUM-LIVE-CAMERA-01 / LC1a task](https://chatgpt.com/space/page_f9aef8a85c388191a5cdacccf7e03be1). ACK sent to Avdey. Its explicit status is approval for receipt/queue only; no camera code audit, implementation, deployment or infrastructure work started. Protocol and translator stages remain separate.
