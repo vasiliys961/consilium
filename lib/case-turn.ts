@@ -35,7 +35,7 @@ export async function caseTurnPlan(value:ClinicalCase,force=false){
 /** Only observations returned by prior processing are reused, never pixel/base64 data.
  * A report about a replaced/excluded source remains history, not current evidence.
  */
-export function retainedCaseReadings(value:ClinicalCase,versions:MaterialVersions):string{
+export function retainedCaseReadings(value:ClinicalCase,versions:MaterialVersions,alreadyApproved=''):string{
  const active=value.files.filter(file=>file.includeInAnalysis!==false);
  const records=new Set<string>(),unbound=new Set<string>();
  for(const analysis of value.analyses){
@@ -52,13 +52,17 @@ export function retainedCaseReadings(value:ClinicalCase,versions:MaterialVersion
   for(const reading of result.readings??[])if(current(reading.source))records.add(JSON.stringify(reading));
   for(const report of result.draft.studyReports??[])if(current(report.source))records.add(JSON.stringify(report));
  }
- return [records.size?'SAVED PROCESSING RESULTS — already obtained, no files reread in this turn. Provisional observations retain their original limitations; unassessed sources remain unassessed. Source hashes establish file identity, not patient identity or agreement between institutions.\n'+[...records].join('\n'):'',unbound.size?'UNBOUND HISTORICAL SOURCES — replaced, excluded, missing or ambiguously identified. Do not apply their old findings to current files: '+[...unbound].join(', '):''].filter(Boolean).join('\n');
+ const fresh=[...records].filter(record=>!alreadyApproved.includes(record));
+ const warning=unbound.size?'UNBOUND HISTORICAL SOURCES — replaced, excluded, missing or ambiguously identified. Do not apply their old findings to current files: '+[...unbound].join(', '):'';
+ return [fresh.length?'SAVED PROCESSING RESULTS — already obtained, no files reread in this turn. Provisional observations retain their original limitations; unassessed sources remain unassessed. Source hashes establish file identity, not patient identity or agreement between institutions.\n'+fresh.join('\n'):'',warning&&!alreadyApproved.includes(warning)?warning:''].filter(Boolean).join('\n');
 }
 export function retainedCaseReferences(value:ClinicalCase):CaseFile[]{
  const seen=new Set<string>();const files:CaseFile[]=[];
  for(const analysis of value.analyses)for(const source of analysis.result.citations??[]){
   const content=source.excerpt||source.abstract;if(!content?.trim())continue;
-  const key=JSON.stringify([source.passageId,source.url,source.title,content]);if(seen.has(key))continue;seen.add(key);
+  // A reference gets a local passage ID and redacted metadata on reuse.
+  // Keep the newest copy by its stable source identity, not those mutable fields.
+  const key=source.url?JSON.stringify([source.url,source.excerpt?'excerpt':'abstract',source.excerpt?source.chapter??'':'']):source.passageId??JSON.stringify([source.title,content]);if(seen.has(key))continue;seen.add(key);
   const library=source.passageId?.match(/^library:([^:]+):(.+)$/),page=source.chapter?.match(/PDF\s+(\d+)/)?.[1];
   const matching=(value.library??[]).find(file=>library?file.librarySource?.documentId===library[1]&&file.librarySource?.chunkId===library[2]:source.url&&file.referenceSource?.url===source.url);
   if(matching?.includeInAnalysis===false)continue;
@@ -99,11 +103,10 @@ export function caseDiscussionInput(value:ClinicalCase,versions:MaterialVersions
  const oldReports=Array.isArray(oldRecord?.moduleReports)?oldRecord.moduleReports:[];
  const newReports=(value.moduleReports??[]).filter(report=>!oldReports.some(old=>Array.isArray(old)&&old[0]===report.id&&old[2]===report.text)).map(report=>'SAVED MODULE REPORT — provisional, confirm patient/timing independently; source binding: '+(report.fileKeys.length&&report.fileKeys.every(key=>value.files.some(file=>file.sha256===key))?'current bytes':'not established')+'\n'+report.text);
  const question=newText.question?.trim()||'Continue the case discussion using the available saved results and newly added material, if any.';
- return {...input,text:[`Вопрос врача: ${question}`,newText.note,changedMedications,...newReports,changedContext&&'NEW PHYSICIAN CLINICAL TEXT:\n'+changedContext,
+ return {...input,text:[baseline,`NEW PHYSICIAN QUESTION: ${question}`,newText.note,changedMedications,...newReports,changedContext&&'NEW PHYSICIAN CLINICAL TEXT:\n'+changedContext,
   ...freshNotes.map(note=>'NEW PHYSICIAN OBSERVATION:\n'+note.text),
-  baseline&&'PREVIOUSLY REVIEWED TEXT — reuse this exact approved copy, not the original local record:\n'+baseline,
   !baseline?'LEGACY CASE: the earlier exact approved input was not retained. Only returned processing results and model answers are available below. Do not reconstruct omitted original notes or identifiers; ask a focused question if essential information is absent.':'',
   outputs&&'PRIOR DISCUSSION — saved provisional model answers, not new patient facts:\n'+outputs,
-  retainedCaseReadings(value,versions),
+  retainedCaseReadings(value,versions,baseline),
  ].filter(Boolean).join('\n\n')};
 }

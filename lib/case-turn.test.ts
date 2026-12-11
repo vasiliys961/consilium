@@ -56,3 +56,23 @@ test('new medication text and saved physician decisions enter context without re
  value.events.push({id:'new-decision',at:'2999-01-01T00:00:00Z',kind:'decision',text:'SYNTHETIC new physician plan'});
  const context=caseDiscussionInput(value,(await caseTurnPlan(value)).versions,{question:'Clarify'}).text;assert.match(context,/updated list/);assert.match(context,/new physician plan/);assert.doesNotMatch(context,/SYNTHETIC old list/);
 });
+
+
+test('reused abstracts deduplicate by stable URL despite added passage IDs and redacted titles; distinct excerpts retain locators',()=>{
+ const value=record();remember(value);const source={title:'SYNTHETIC original title',url:'https://example.org/guide',abstract:'SYNTHETIC original abstract',shelf:'local' as const,retrieved:'2026-12-11',license:null,country:null,pmid:null,journal:null,year:null,pdf:null,edition:null,chapter:null,page:null};
+ value.analyses[0].result.citations=[{...source,title:'[name] title',abstract:'SYNTHETIC cleaned abstract',passageId:'reference:encoded',chapter:'Abstract only; full text not read'},source,{...source,abstract:undefined,excerpt:'SYNTHETIC page A',chapter:'Page 1'},{...source,abstract:undefined,excerpt:'SYNTHETIC page B',chapter:'Page 2'}];
+ const retained=retainedCaseReferences(value);assert.equal(retained.length,3);assert.equal(retained[0].text,'SYNTHETIC cleaned abstract');assert.deepEqual(retained.slice(1).map(f=>f.referenceSource?.locator),['Page 1','Page 2']);
+});
+
+
+test('twenty discussion turns keep one approved baseline and one copy of each response and source reading',async()=>{
+ const value=record();remember(value);value.analyses[0].approvedText='APPROVED BASELINE '+ 'SYNTHETIC '.repeat(1500);value.analyses[0].clinicalContext=value.context;value.analyses[0].result.draft.summary='UNIQUE_INITIAL_REPLY';
+ value.analyses[0].result.ledger=[{...conduct({files:[file()]}).ledger[0],source:'ct-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.dcm',status:'read',reason:'UNIQUE_SAVED_READING'}];
+ for(let index=0;index<20;index++){
+  const text=caseDiscussionInput(value,(await caseTurnPlan(value)).versions,{question:'UNIQUE_QUESTION_'+index+';'}).text;
+  assert.equal(text.split('APPROVED BASELINE').length-1,1);assert.equal(text.split('UNIQUE_INITIAL_REPLY').length-1,1);assert.equal(text.split('UNIQUE_SAVED_READING').length-1,1);assert.ok(text.length<30000);
+  for(let old=0;old<index;old++){assert.equal(text.split('UNIQUE_REPLY_'+old+';').length-1,1);assert.equal(text.split('UNIQUE_QUESTION_'+old+';').length-1,1);}
+  const result=conduct({text:'SYNTHETIC'});result.draft.summary='UNIQUE_REPLY_'+index+';';result.clinicalDraft='generated';
+  value.analyses.unshift({id:crypto.randomUUID(),at:value.updated,clinicalContext:value.context,execution:'discussion',context:text,approvedText:text,materialVersions:(await caseTurnPlan(value)).versions,result});
+ }
+});
