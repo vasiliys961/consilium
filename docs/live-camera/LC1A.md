@@ -15,6 +15,10 @@ One fixed synthetic case, explicit phone stream consent and separate still-frame
 
 Ten UI languages and isolated help are included. Old QR transfer and SonOpus sources are not edited. Local HTTP mode is **only** for synthetic desktop tests; it binds loopback and is not a phone-camera fallback. The synthetic canvas sender is visible only in HTTP synthetic mode. An optional address-free diagnostic panel is available in both pilot modes so physical testers can report candidate types/counters and RTP frames without SDP, addresses or tokens.
 
+## Product onboarding requirement
+
+Manual local-CA installation is for supervised development acceptance only. The owner requires ordinary users to connect without certificate installation or IP/port setup. See [product connection decision](PRODUCT-CONNECTION.md). This requirement does not silently authorize an external service or replace the strict offline acceptance gate.
+
 ## Run
 
 - Desktop synthetic transport test: `LC_TEST_HTTP=1 LC_PORT=3247 npm run dev:live-camera`, then `http://127.0.0.1:3247/live-camera`.
