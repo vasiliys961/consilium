@@ -6,6 +6,7 @@ type State={reasoningDraft:string;finalNote:string;physicianAdditions:string;tem
 type Link={session:string;origin:string};
 const allowedConciliumOrigins=process.env.NEXT_PUBLIC_CONCILIUM_PREVIEW==='1'?['http://127.0.0.1:3207','http://localhost:3207']:['http://127.0.0.1:3107','http://localhost:3107'];
 export default function GlobalCaseBridge({locale,rawText,transcript,state,diagnostic,busy,onImport,onRestore,onLocale}:{locale:Locale;rawText:string;transcript:string;state:State;diagnostic:boolean;busy:boolean;onImport:(text:string)=>void;onRestore:(state:State)=>void;onLocale:(locale:Locale)=>void}){
+ const [contextReady,setContextReady]=useState(false);
  const ui=(text:string)=>nativeProtocolUi(locale,text);const [link,setLink]=useState<Link|null>(null),[incoming,setIncoming]=useState(''),[notice,setNotice]=useState('');const ids=useRef<Record<string,string>>({}),latest=useRef({rawText,state,busy,onImport,onRestore,onLocale});latest.current={rawText,state,busy,onImport,onRestore,onLocale};
  useEffect(()=>{const params=new URLSearchParams(location.search),session=params.get('conciliumSession')??'',origin=params.get('conciliumOrigin')??'';if(window.parent===window||!/^[-a-f0-9]{36}$/i.test(session)||!allowedConciliumOrigins.includes(origin))return;
   setLink({session,origin});const receive=(event:MessageEvent)=>{if(event.source!==window.parent||event.origin!==origin||event.data?.session!==session)return;
@@ -13,6 +14,7 @@ export default function GlobalCaseBridge({locale,rawText,transcript,state,diagno
    if(event.data?.type!=='concilium.protocol.context'||typeof event.data.text!=='string'||event.data.text.length>100000)return;
    if(!latest.current.rawText.trim()&&!latest.current.busy){const restoredSource=typeof event.data.savedSource==='string'&&event.data.savedSource.length<=100000?event.data.savedSource:event.data.text;latest.current.onImport(restoredSource);if(restoredSource!==event.data.text)setIncoming(event.data.text);const saved=event.data.state;if(saved&&typeof saved==='object'&&['reasoningDraft','finalNote','physicianAdditions','templateId','specialistName','customTemplate','universalPrompt'].every(key=>typeof saved[key]==='string'&&saved[key].length<=100000)){const restored={...saved};if(typeof event.data.protocol==='string'&&event.data.protocol.length<=100000){if(event.data.format==='soap')restored.finalNote=event.data.protocol;else restored.reasoningDraft=event.data.protocol;}latest.current.onRestore(restored);setNotice('Saved Global work restored. Check its relevance before continuing.');}}
    else if(event.data.text!==latest.current.rawText)setIncoming(event.data.text);
+   setContextReady(true);
   };
   const snapshot=(event:MessageEvent)=>{if(event.source!==window.parent||event.origin!==origin||event.data?.session!==session||event.data?.type!=='concilium.protocol.snapshot.request')return;window.parent.postMessage({type:'concilium.protocol.snapshot',session,source:latest.current.rawText,text:latest.current.state.reasoningDraft,state:latest.current.state},origin);};window.addEventListener('message',snapshot);
   window.addEventListener('message',receive);window.parent.postMessage({type:'concilium.protocol.ready',session},origin);return()=>{window.removeEventListener('message',receive);window.removeEventListener('message',snapshot);};
@@ -20,6 +22,7 @@ export default function GlobalCaseBridge({locale,rawText,transcript,state,diagno
  useEffect(()=>{if(!state.reasoningDraft.trim())ids.current={};},[state.reasoningDraft]);
  useEffect(()=>{if(link)window.parent.postMessage({type:'concilium.protocol.state',session:link.session,busy},link.origin);},[busy,link]);
  useEffect(()=>{if(link)window.parent.postMessage({type:'concilium.protocol.locale.active',session:link.session,locale},link.origin);},[link,locale]);
+ useEffect(()=>{if(link&&contextReady)window.parent.postMessage({type:'concilium.protocol.snapshot',session:link.session,source:rawText,text:state.reasoningDraft,state},link.origin);},[link,contextReady,rawText,state]);
  if(!link)return null;
  function transfer(format:'reasoning-draft'|'soap'|'diagnostic-report'){
   if(!link||busy)return;const text=format==='soap'?state.finalNote:state.reasoningDraft;if(!text.trim()||/^(Error|Ошибка):/i.test(text.trim()))return;

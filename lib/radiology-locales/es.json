@@ -3373,5 +3373,17 @@
   "Добавить одну проекцию": "Añadir una proyección",
   "Анализировать исследование": "Analizar estudio",
   "Идёт анализ исследования…": "Analizando estudio…",
-  "Описание слишком длинное для передачи.": "La descripción es demasiado larga para la transmisión."
+  "Описание слишком длинное для передачи.": "La descripción es demasiado larga para la transmisión.",
+  "Описание изображения": "Descripción de la imagen",
+  "Подтверждаю · получить описание (платно)": "Confirmar · obtener descripción (de pago)",
+  "Формируется описание изображения…": "Se está preparando la descripción de la imagen…",
+  "Получить описание": "Obtener informe",
+  "Подготовка изображения…": "Preparando imagen…",
+  "Скрыть данные на снимке": "Ocultar datos personales en la imagen",
+  "Проверка точной копии перед анализом": "Revisar la copia exacta antes del análisis",
+  "Подготавливаем копию снимка…": "Preparando la copia de la imagen…",
+  "OCR отметил возможные надписи. Скройте персональные данные или подтвердите, что отмеченные надписи не идентифицируют пациента.": "El OCR marcó posibles textos. Oculte los datos personales o confirme que el texto marcado no identifica al paciente.",
+  "Запрос уже отправлен; автоматического повтора нет": "Solicitud ya enviada; sin reintento automático",
+  "Ответ модели ссылается на другой снимок или не подтверждает проверенный кадр. HTTP 502. Автоматического повторного запроса нет.": "El modelo se refiere a otra imagen o no confirma el fotograma revisado. HTTP 502. Sin reintento automático.",
+  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "El formato de las observaciones del modelo no superó la validación. La descripción no se guardó. HTTP 502. Sin reintento automático."
 }

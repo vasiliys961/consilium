@@ -297,3 +297,45 @@
 .cs-page-wide .cs-image{height:calc(100dvh - 255px);min-height:320px}
 .cs-page-wide .cs-plain-image{display:block;width:100%;height:calc(100dvh - 150px)!important;object-fit:contain;background:#070f17}
 .cs-page-wide .cs-compare-pair img{height:calc(100dvh - 245px)}
+
+.cs-window-details { color: #d6eaf0; background: #172e3b; }
+.cs-window-details > summary { padding: 8px 12px; cursor: pointer; }
+.cs-quick-display button[aria-pressed="true"] { border-color: #72d5bf; background: #176f68; color: #fff; }
+.cs-quick-display small { font-size: 12px; }
+
+/* Height, rather than width, limits the fitted image in wide MPR panes. */
+.ora-mpr-plane > .ora-mpr-surface,
+.ora-mpr-plane:first-child:not(.ora-mpr-featured) > .ora-mpr-surface {
+  height: clamp(320px, 40vh, 500px);
+}
+.ora-mpr-plane.ora-mpr-featured > .ora-mpr-surface {
+  height: clamp(430px, 58vh, 660px);
+}
+.ora-mpr-plane-zoom {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-end: 5px;
+  padding-inline-end: 6px;
+  border-inline-end: 1px solid #47616b;
+}
+.ora-mpr-palette { align-items: center; }
+.ora-mpr-palette button[aria-pressed="true"] { border-color: #72d5bf; background: #176f68; color: #fff; }
+.ora-mpr-palette span { font-size: 12px; color: #b3ced6; }
+@media (max-width: 700px) {
+  .ora-mpr-plane > .ora-mpr-surface,
+  .ora-mpr-plane:first-child:not(.ora-mpr-featured) > .ora-mpr-surface,
+  .ora-mpr-plane.ora-mpr-featured > .ora-mpr-surface { height: clamp(260px, 46vh, 420px); }
+}
+
+@media (max-width: 440px) { .ora-mpr-plane-zoom > b { display: none; } }
+
+.mpr-window-tools label { display: inline-flex; gap: 6px; align-items: center; }
+.mpr-window-tools select, .mpr-window-tools input { max-width: 140px; color: #e5f4f5; background: #173948; border: 1px solid #6c929c; }
+.mpr-window-tools summary { cursor: pointer; }
+.ora-mpr-3d-surface { position: relative; overflow: hidden; }
+.ora-mpr-3d-panel.expanded .ora-mpr-3d-surface { flex: 1; min-height: 120px; display: flex; }
+.ora-mpr-3d-point { position: absolute; transform: translate(-50%, -50%); width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; background: #1ab8aa; box-shadow: 0 0 0 2px #122d37; pointer-events: none; }
+
+.ora-mpr-3d-panel.expanded.visible{inset:0}
+.ora-mpr-3d-panel:fullscreen{width:100%;height:100%;background:#06121d}

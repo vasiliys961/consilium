@@ -1,3 +1,4 @@
+import {withProtocolBilling} from '@/lib/concilium-billing';
 import {nativePrivacyGuard} from '@/lib/concilium-privacy';
 import { NextRequest, NextResponse } from 'next/server';
 import { sendTextRequestWithUsage, MODELS } from '@/lib/openrouter';
@@ -108,7 +109,7 @@ function sanitizeProtocolSse(stream: ReadableStream<Uint8Array>): ReadableStream
   });
 }
 
-export async function POST(request: NextRequest) {
+async function executeProtocolPost(request: NextRequest) {
   const privacyError=await nativePrivacyGuard(request);if(privacyError)return privacyError;
   try {
     const responseLanguageInstruction = await getForcedLanguageInstructionForRequest();
@@ -325,4 +326,8 @@ Style: strictly professional, clinically and technically accurate.`;
   } catch (error: any) {
     return NextResponse.json({ success: false, error: 'Protocol generation error' }, { status: 500 });
   }
+}
+
+export async function POST(request: NextRequest) {
+  return withProtocolBilling(request,'protocol.generate',()=>executeProtocolPost(request));
 }

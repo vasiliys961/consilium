@@ -1,3 +1,4 @@
+import {citationLocatorText} from '@/lib/citation-locator';
 import { useWorkspaceLanguage } from "@/app/components/workspace-language";
 import type { Citation } from "@/lib/literature";
 import { articleDoi } from "@/lib/external-doi";
@@ -19,7 +20,7 @@ export function CitationContent({ citation, anchor = false }: { citation: Citati
 
   return (
     <>{content ? <details id={anchor ? fullTextAnchor(citation.passageId) : undefined}>
-      <summary>{t(label)}{citation.excerpt && citation.chapter ? ` · ${citation.chapter}` : ""}</summary>
+      <summary>{t(label)}{citation.excerpt && citation.chapter ? ` · ${citationLocatorText(citation.chapter,t)}` : ""}</summary>
       <blockquote dir="auto">{content}</blockquote>
       {citation.paragraph && citation.pmcid && /^PMC\d+$/.test(citation.pmcid) ? (
         <p>

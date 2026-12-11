@@ -5,7 +5,7 @@ import { bytesFromBase64 } from '../packages/ecg/open.ts';
 import { textFromPdf } from '../packages/docs/pdf.ts';
 import { renderPdfPages, extractPdfText, ocrScannedPdf } from '../packages/docs/pdf-pages.ts';
 import { parseTiff } from "../packages/radiology/tiff.ts";
-import { parseDicom } from '../packages/radiology/dicom.ts';
+import { parseDicom,dicomLabel } from '../packages/radiology/dicom.ts';
 import { encodeDataUrl } from '../packages/intake/raster.ts';
 import { catalogZip } from '../packages/intake/zip.ts';
 export async function prepareServerFiles(files:readonly CaseFile[]):Promise<CaseFile[]> {
@@ -52,7 +52,10 @@ export async function prepareServerFiles(files:readonly CaseFile[]):Promise<Case
    prepared.push({...file,...(text?{text}:{}),...(!text?.trim()?{intakeNote:'Текст PDF не извлечён; локальный рендер страниц недоступен или файл не открылся.'}:{})});continue;
   }
   if(/\.(dcm|dicom)$/.test(lower) && bytes && !file.image) {
-   try {const decoded=parseDicom(bytes);const image=encodeDataUrl({width:decoded.window.width,height:decoded.window.height,data:new Uint8Array(decoded.pixels),kind:'jpeg'});prepared.push({...file,image,intakeNote:'Один несжатый кадр DICOM. Другие срезы и окна не оценивались.'});continue;}catch{/* Digital waveforms and unsupported DICOM stay with their specialized adapters. */}
+   try {const decoded=parseDicom(bytes);const image=encodeDataUrl({width:decoded.window.width,height:decoded.window.height,data:new Uint8Array(decoded.pixels),kind:'jpeg'});const modality=dicomLabel(bytes)?.modality;
+    const imageProfile=file.imageProfile&&file.imageProfile!=='auto'?file.imageProfile:modality==='CT'?'ct':modality==='MR'?'mri':modality==='US'?'ultrasound':'xray';
+    prepared.push({...file,image,imageProfile,intakeNote:'Один несжатый кадр DICOM. Другие срезы и окна не оценивались. Это предварительное описание выбранного кадра, не заключение по всей серии и не результат детектора.'});continue;
+   }catch{prepared.push({...file,intakeNote:'DICOM не декодирован: сжатый, многокадровый или неподдерживаемый файл. Изображение не оценено; отсутствие находок не означает норму.'});continue;}
   }
   prepared.push(file);
  }

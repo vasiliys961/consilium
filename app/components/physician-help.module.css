@@ -6,3 +6,5 @@
 
 .dialog{line-height:1.7}.dialogHeader small{font-size:15px}.steps strong{line-height:1.5}.hint,.assistantIntro,.example{line-height:1.7}.productGuide .details summary,.referencePanel>summary{font-size:17px;line-height:1.6}.productGuide button{font-size:16px!important}.quickHeader>div{min-width:0}.quickHeader button{flex-shrink:0}.helpButton{white-space:normal}.guideCard p,.referenceCopy p{color:#455e4d}.capabilities{color:#455e4d}
 @media(max-width:600px){.dialogHeader{flex-wrap:wrap;gap:12px}.dialogHeader button{max-width:none;font-size:16px}.quickHeader button{max-width:100%}}
+
+.dialog button,.dialog summary,.quick button,.referencePanel>summary{font-weight:700;color:#204b38}.dialog button{border-color:#719680}.dialog strong{color:#204b38}.dialog summary{text-decoration:underline;text-underline-offset:4px}.dialog small,.steps p,.example{color:#52685c}

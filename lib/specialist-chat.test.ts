@@ -7,6 +7,7 @@ import { preparePrivacy } from './privacy-prepare.ts';
 import { CHAT_TEXT_PURPOSE, cleanChatText } from './privacy-chat.ts';
 import { signPrivacy, verifyPrivacy } from './privacy-ticket.ts';
 import { ANSWER_MARKER, HISTORY_LIMIT, QUESTION_MARKER, consultationTranscript, latestQuestion } from './specialist-profiles.ts';
+import { encodeDataUrl } from '../packages/intake/raster.ts';
 import { wavBase64 } from '../packages/translator/wav.ts';
 
 test('the selected specialty uses only the signed, reviewed conversation', async () => {
@@ -119,7 +120,7 @@ test('a short clinical follow-up keeps its topic, uses a detailed model and pass
   const stages: string[] = [];
   const draft = await consultSpecialist(parsed.input, env, async (_url, init) => {
     const { model, messages } = JSON.parse(String(init?.body));
-    assert.equal(model, MODELS.opus);
+    assert.equal(model, MODELS.sonnet);
     assert.match(messages[0].content, /first-line treatment from escalation/);
     assert.match(messages[0].content, /skin and joint disease, major organ involvement and nephritis/);
     assert.match(messages[1].content, /Evidence packet for a synthetic routing test/);
@@ -137,7 +138,7 @@ test('a short clinical follow-up keeps its topic, uses a detailed model and pass
   assert.ok('input' in verification);
   const checked = await consultSpecialist(verification.input, env, async (_url, init) => {
     const { model, messages } = JSON.parse(String(init?.body));
-    assert.equal(model, MODELS.sol);
+    assert.equal(model, MODELS.opus);
     assert.match(messages[1].content, /Тестовый ответ/);
     assert.match(messages[1].content, /Evidence packet for a synthetic routing test/);
     return response(review);
@@ -174,3 +175,37 @@ test('C13: matching glossary terms become bounded guidance in the existing speci
  assert.equal(answer.text,'Synthetic reply');
  assert.equal(calls,1);
 });
+
+test('a quick consultation forwards only signed, locally reviewed image attachments', async () => {
+  const image = encodeDataUrl({ kind: 'png', width: 32, height: 32, data: Buffer.alloc(32 * 32 * 4, 255) });
+  const prepared = await preparePrivacy({
+    text: 'Which findings are visible?', locale: 'en', externalSearch: false,
+    files: [{ name: 'photo.png', image }],
+  }, { finalize: true, readWords: async () => [] });
+  assert.ok(prepared.body.files?.[0]?.image);
+  const reviewed = { ...prepared.body, privacy: { consent: true, token: signPrivacy(prepared.body) } };
+  const request = { specialty: 'universal', intent: 'ask', depth: 'brief', reviewed };
+  const parsed = readSpecialistRequest(request);
+  assert.ok('input' in parsed);
+  assert.deepEqual(readSpecialistRequest({ ...request, reviewed: { ...reviewed, files: [] } }),
+    { error: 'privacy_review_required', status: 428 });
+  const reply = await consultSpecialist(parsed.input, { OPENROUTER_API_KEY: 'synthetic-test-key' }, async (_url, init) => {
+    const { messages } = JSON.parse(String(init?.body));
+    assert.equal(messages[1].content[0].type, 'text');
+    assert.deepEqual(messages[1].content[1], { type: 'image_url', image_url: { url: prepared.body.files?.[0]?.image } });
+    return Response.json({ choices: [{ message: { content: 'Synthetic photo reply' }, finish_reason: 'stop' }] });
+  });
+  assert.equal(reply.text, 'Synthetic photo reply');
+});
+
+test('explicit initial model selection is independent of answer length and never retries invalid answers',async()=>{
+ const {specialistAnswerModel}=await import('./specialist-options.ts');
+ assert.equal(specialistAnswerModel(false),MODELS.sonnet);assert.equal(specialistAnswerModel(true),MODELS.opus);
+ for(const depth of ['brief','detailed'] as const)for(const selected of ['auto',MODELS.opus] as const){
+  const payload={text:QUESTION_MARKER+'Synthetic route check',locale:'en'};const parsed=readSpecialistRequest({specialty:'universal',depth,model:selected,reviewed:{...payload,privacy:{consent:true,token:signPrivacy(payload)}}});
+  assert.ok('input' in parsed);const seen:string[]=[];
+  await consultSpecialist(parsed.input,{OPENROUTER_API_KEY:'synthetic'},async(_url,init)=>{seen.push(JSON.parse(String(init?.body)).model);return Response.json({choices:[{finish_reason:'stop',message:{content:'Synthetic route result'}}]});});assert.deepEqual(seen,[selected==='auto'?MODELS.sonnet:MODELS.opus]);
+ }
+});
+
+test('invalid specialist output makes exactly one answer request',async()=>{const payload={text:QUESTION_MARKER+'Synthetic no-retry check',locale:'en'};const parsed=readSpecialistRequest({specialty:'universal',depth:'brief',model:MODELS.opus,reviewed:{...payload,privacy:{consent:true,token:signPrivacy(payload)}}});assert.ok('input' in parsed);let calls=0;await assert.rejects(()=>consultSpecialist(parsed.input,{OPENROUTER_API_KEY:'synthetic'},async()=>{calls++;return Response.json({choices:[{finish_reason:'length',message:{content:'partial'}}]});}));assert.equal(calls,1);});

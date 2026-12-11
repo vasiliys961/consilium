@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runConsilium, CONSILIUM_ROLES } from './consilium.ts';
 import { caseAnalysisInput, exportCase, newCase } from './casebook.ts';
+import {MODELS} from './cost.ts';
 import { conduct } from './conductor.ts';
 
 const env = { OPENROUTER_API_KEY: 'synthetic-no-network-key' };
@@ -101,3 +102,5 @@ test('C2: two sequential case questions preserve completed opinions and explicit
   assert.match(saved,/Second synthetic unsigned answer/);
   assert.match(saved,/New synthetic observation/);
 });
+
+test('a completed draft cannot erase dissenting council evidence from a later request',()=>{const value=newCase();const result=conduct({text:'SYNTHETIC ONLY'});value.analyses=[{id:'dissent',at:new Date().toISOString(),context:'SYNTHETIC',result:{...result,clinicalDraft:'generated',draft:{status:'unsigned',summary:'SYNTHETIC leading hypothesis A',statements:[]},voices:[{id:'challenger',model:MODELS.opus,memory:true,status:'done',text:'SYNTHETIC dissent: hypothesis A is unsupported; consider B.',inputTokens:0,outputTokens:0,durationMs:0}]}}];assert.match(caseAnalysisInput(value).text,/SYNTHETIC dissent: hypothesis A is unsupported; consider B/);});

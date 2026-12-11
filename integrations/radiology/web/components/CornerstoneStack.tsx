@@ -1,8 +1,8 @@
 "use client";
 import {LocalizedUi,useUiTranslator} from './ConciliumBridge';
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import type { Types } from "@cornerstonejs/core";
-import { CT_WINDOW_PRESETS, clampZoom, rangeToWindowLevel, windowLevelToRange, type VoiRange } from "../lib/window-level";
+import { CT_WINDOW_PRESETS, clampZoom, sampledWindowLevel, rangeToWindowLevel, windowLevelToRange, type VoiRange } from "../lib/window-level";
 /**
  * Experimental local-only 2D DICOM stack. View operations never alter DICOM files.
  * MPR, measurements and diagnostic validation are NOT implemented.
@@ -52,11 +52,12 @@ type SafariFullscreenDocument = Document & {
     webkitFullscreenElement?: Element | null;
     webkitExitFullscreen?: () => void | Promise<void>;
 };
-export default function CornerstoneStack({ files, selectedIndex, onSliceChange, modality, displayWindow }: {
+export default function CornerstoneStack({ files, selectedIndex, onSliceChange, modality, bodyRegion, displayWindow }: {
     files: File[];
     selectedIndex?: number;
     onSliceChange?: (index: number) => void;
     modality?: string;
+    bodyRegion?: string | null;
     /** Reapplies after the slice settles, so a diagnosis opens in the window the model used. */
     displayWindow?: {
         width: number;
@@ -70,6 +71,13 @@ export default function CornerstoneStack({ files, selectedIndex, onSliceChange, 
     const viewport = useRef<Types.IStackViewport | null>(null);
     const engineRef = useRef<import("@cornerstonejs/core").RenderingEngine | null>(null);
     const initialVoi = useRef<VoiRange | null>(null);
+    const autoVoi = useRef<VoiRange | null>(null);
+    const autoTask = useRef<AbortController | null>(null);
+    const [autoBusy, setAutoBusy] = useState(false);
+    const [color, setColor] = useState(false);
+    const paletteId = 'study-palette-' + useId().replace(/[^a-z0-9_-]/gi, '');
+    const normalizedModality = modality?.toUpperCase();
+    const tomographic = normalizedModality === "CT" || normalizedModality === "MR";
     const drag = useRef<DragState | null>(null);
     const [current, setCurrent] = useState(0);
     const [busy, setBusy] = useState(false);
@@ -102,6 +110,9 @@ export default function CornerstoneStack({ files, selectedIndex, onSliceChange, 
         let observer: ResizeObserver | null = null;
         viewport.current = null;
         initialVoi.current = null;
+        autoVoi.current = null;
+        setAutoBusy(false);
+        setColor(false);
         setReady(false);
         setCurrent(0);
         setZoom(1);
@@ -186,6 +197,8 @@ export default function CornerstoneStack({ files, selectedIndex, onSliceChange, 
         });
         return () => {
             cancelled = true;
+            autoTask.current?.abort();
+            autoTask.current = null;
             observer?.disconnect();
             request.current++;
             drag.current = null;
@@ -215,6 +228,7 @@ export default function CornerstoneStack({ files, selectedIndex, onSliceChange, 
         try {
             await target.setImageIdIndex(bounded);
             if (serial === request.current) {
+                if (autoVoi.current) target.setProperties({ voiRange: autoVoi.current });
                 target.render();
                 setCurrent(bounded);
                 onSliceChangeRef.current?.(bounded);
@@ -278,11 +292,19 @@ export default function CornerstoneStack({ files, selectedIndex, onSliceChange, 
             document.removeEventListener("webkitfullscreenchange", update);
         };
     }, []);
-    const applyWindow = (width: number, center: number) => {
+    function cancelAutoWindow() {
+        autoTask.current?.abort();
+        autoTask.current = null;
+        autoVoi.current = null;
+        setAutoBusy(false);
+    }
+    const applyWindow = (width: number, center: number, forSeries = false) => {
         if (!viewport.current || busy)
             return;
         try {
             const range = windowLevelToRange(width, center);
+            if (forSeries) autoVoi.current = range;
+            else cancelAutoWindow();
             viewport.current.setProperties({ voiRange: range });
             viewport.current.render();
             reflectVoi(range);
@@ -292,6 +314,55 @@ export default function CornerstoneStack({ files, selectedIndex, onSliceChange, 
             setError(errorText(err));
         }
     };
+    async function autoWindow() {
+        const target = viewport.current;
+        if (!target || busy || autoTask.current) return;
+        const preset = normalizedModality === 'CT'
+            ? bodyRegion === 'HEAD' ? CT_WINDOW_PRESETS.brain
+                : bodyRegion === 'CHEST' ? CT_WINDOW_PRESETS.lung
+                : bodyRegion === 'ABDOMEN' || bodyRegion === 'PELVIS' ? CT_WINDOW_PRESETS.soft
+                : undefined
+            : undefined;
+        if (preset) {
+            applyWindow(preset.width, preset.center, true);
+            return;
+        }
+        const task = new AbortController();
+        autoTask.current = task;
+        setAutoBusy(true);
+        setError("");
+        try {
+            const { imageLoader } = await import("@cornerstonejs/core");
+            const ids = target.getImageIds();
+            const last = ids.length - 1;
+            const sampleIds = new Set([0.1, 0.3, 0.5, 0.7, 0.9].map(fraction => ids[Math.round(last * fraction)]));
+            const samples: number[] = [];
+            for (const id of sampleIds) {
+                task.signal.throwIfAborted();
+                const image = await imageLoader.loadImage(id);
+                task.signal.throwIfAborted();
+                const pixels = image.getPixelData();
+                const scaled = image.isPreScaled || image.preScale?.scaled;
+                const slope = scaled || !Number.isFinite(image.slope) ? 1 : image.slope;
+                const intercept = scaled || !Number.isFinite(image.intercept) ? 0 : image.intercept;
+                const stride = Math.max(1, Math.floor(pixels.length / 4096));
+                for (let i = 0; i < pixels.length; i += stride) {
+                    samples.push(Number(pixels[i]) * slope + intercept);
+                }
+            }
+            if (target !== viewport.current) return;
+            const window = sampledWindowLevel(samples);
+            if (!window) throw Error("Не удалось подобрать окно. Используйте исходное или задайте яркость вручную.");
+            applyWindow(window.width, window.center, true);
+        } catch (error: unknown) {
+            if (!task.signal.aborted) setError(errorText(error));
+        } finally {
+            if (autoTask.current === task) {
+                autoTask.current = null;
+                setAutoBusy(false);
+            }
+        }
+    }
     const appliedWindow = useRef("");
     useEffect(() => {
         if (!displayWindow || !ready || busy || !viewport.current)
@@ -315,6 +386,8 @@ export default function CornerstoneStack({ files, selectedIndex, onSliceChange, 
         const target = viewport.current;
         if (!target)
             return;
+        cancelAutoWindow();
+        setColor(false);
         target.resetCamera();
         setZoom(1);
         if (initialVoi.current) {
@@ -356,6 +429,7 @@ export default function CornerstoneStack({ files, selectedIndex, onSliceChange, 
             drag.current = { id: event.pointerId, tool, x: event.clientX, y: event.clientY, pan: [pan[0], pan[1]] };
         }
         else {
+            cancelAutoWindow();
             const values = rangeToWindowLevel(target.getProperties().voiRange ?? null);
             if (!values) {
                 setError("Нет исходного окна: задайте WW и WC вручную.");
@@ -391,7 +465,7 @@ export default function CornerstoneStack({ files, selectedIndex, onSliceChange, 
     };
     return <section className="cs-stack" ref={container} aria-label={__ui("DICOM-\u0441\u0435\u0440\u0438\u044F")}>
     <div className="cs-view-header">
-      <strong>DICOM Stack Viewer</strong>
+      <strong>{__ui("Просмотр срезов")}</strong>
       <span><LocalizedUi value={status}/></span>
       <button type="button" disabled={!ready} onClick={resetDisplay}><LocalizedUi value={"\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u0432\u0438\u0434"}/></button>
     </div>
@@ -408,16 +482,36 @@ export default function CornerstoneStack({ files, selectedIndex, onSliceChange, 
         <button type="button" disabled={!ready} onClick={() => void toggleFullscreen()}><LocalizedUi value={fullscreen ? "Свернуть" : "На весь экран"}/></button>
       </div>
     </div>
+    {tomographic && <div className="cs-window-row cs-quick-display" role="group" aria-label={__ui("Отображение снимков")}>
+      <button type="button" disabled={!ready || busy || autoBusy} onClick={() => void autoWindow()}>
+        {__ui(autoBusy ? "Подбираем контраст…" : "Автоконтраст")}
+      </button>
+      <button type="button" disabled={!ready} aria-pressed={!color} onClick={() => setColor(false)}>{__ui("Чёрно-белый")}</button>
+      <button type="button" disabled={!ready} aria-pressed={color} onClick={() => setColor(true)}>{__ui("Псевдоцвет")}</button>
+      {color && <small>{__ui("Цвет показывает яркость сигнала.")}</small>}
+    </div>}
+    <details className="cs-window-details">
+      <summary>{__ui("Окна и яркость")}</summary>
     <div className="cs-window-row">
       <label>WW <input aria-label={__ui("\u0428\u0438\u0440\u0438\u043D\u0430 \u043E\u043A\u043D\u0430 WW")} type="number" inputMode="decimal" min={1} value={ww} placeholder="—" onChange={e => setWw(e.target.value)}/></label>
       <label>WC <input aria-label={__ui("\u0423\u0440\u043E\u0432\u0435\u043D\u044C \u043E\u043A\u043D\u0430 WC")} type="number" inputMode="decimal" value={wc} placeholder="—" onChange={e => setWc(e.target.value)}/></label>
       <button type="button" disabled={!ready} onClick={() => applyWindow(Number(ww), Number(wc))}><LocalizedUi value={"\u041F\u0440\u0438\u043C\u0435\u043D\u0438\u0442\u044C"}/></button>
       <LocalizedUi value={modality?.toUpperCase() === "CT" && <div className="cs-preset-list" role="group" aria-label={__ui("\u041E\u043A\u043D\u0430 \u0434\u043B\u044F \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430 \u0432\u0440\u0430\u0447\u043E\u043C, \u043D\u0430 \u0430\u043D\u0430\u043B\u0438\u0437 \u043D\u0435 \u0432\u043B\u0438\u044F\u044E\u0442")}>
-        <span><LocalizedUi value={"\u0414\u043B\u044F \u0432\u0440\u0430\u0447\u0430"}/></span>
+        <span>{__ui("Окна КТ")}</span>
         <LocalizedUi value={Object.entries(CT_WINDOW_PRESETS).map(([key, preset]) => <button type="button" key={key} disabled={!ready} title={`Только экран врача. WW ${preset.width} / WC ${preset.center} HU. Копии для анализа не меняются.`} onClick={() => applyWindow(preset.width, preset.center)}><LocalizedUi value={preset.label}/></button>)}/>
       </div>}/>
     </div>
-    <div className="cs-image" ref={element} data-tool={tool} tabIndex={0} aria-label={__ui("\u041F\u0440\u043E\u0441\u043C\u043E\u0442\u0440 DICOM: \u0441\u0442\u0440\u0435\u043B\u043A\u0438 \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0430\u044E\u0442 \u0441\u0440\u0435\u0437\u044B, Shift \u0441 \u043A\u043E\u043B\u0435\u0441\u043E\u043C \u043C\u0435\u043D\u044F\u0435\u0442 \u043C\u0430\u0441\u0448\u0442\u0430\u0431")} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} onKeyDown={(event) => {
+    </details>
+    {color && <svg width="0" height="0" aria-hidden="true" style={{position:"absolute"}}>
+      <filter id={paletteId} colorInterpolationFilters="sRGB">
+        <feComponentTransfer>
+          <feFuncR type="table" tableValues="0 0.18 0.30 0.10 0.40 1"/>
+          <feFuncG type="table" tableValues="0 0.10 0.32 0.63 0.82 0.96"/>
+          <feFuncB type="table" tableValues="0 0.34 0.60 0.68 0.51 0.46"/>
+        </feComponentTransfer>
+      </filter>
+    </svg>}
+    <div className="cs-image" style={color ? {filter:`url(#${paletteId})`} : undefined} ref={element} data-tool={tool} tabIndex={0} aria-label={__ui("\u041F\u0440\u043E\u0441\u043C\u043E\u0442\u0440 DICOM: \u0441\u0442\u0440\u0435\u043B\u043A\u0438 \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0430\u044E\u0442 \u0441\u0440\u0435\u0437\u044B, Shift \u0441 \u043A\u043E\u043B\u0435\u0441\u043E\u043C \u043C\u0435\u043D\u044F\u0435\u0442 \u043C\u0430\u0441\u0448\u0442\u0430\u0431")} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} onKeyDown={(event) => {
             if (event.key === "ArrowDown" || event.key === "ArrowRight") {
                 event.preventDefault();
                 void goTo(current + 1);
@@ -435,6 +529,6 @@ export default function CornerstoneStack({ files, selectedIndex, onSliceChange, 
       <input id="cs-slice" type="range" min={0} max={Math.max(0, files.length - 1)} value={current} disabled={busy || files.length < 2} onChange={(event) => void goTo(Number(event.target.value))}/>
       <button type="button" disabled={busy || current === files.length - 1} onClick={() => void goTo(current + 1)}>→</button>
     </div>
-    <div className="cs-hint"><LocalizedUi value={"\u041A\u043E\u043B\u0435\u0441\u043E \u2014 \u0441\u0440\u0435\u0437\u044B \u00B7 Shift+\u043A\u043E\u043B\u0435\u0441\u043E \u2014 \u043C\u0430\u0441\u0448\u0442\u0430\u0431 \u00B7 \u0440\u0435\u0436\u0438\u043C \u00AB\u041F\u0435\u0440\u0435\u043C\u0435\u0449\u0435\u043D\u0438\u0435\u00BB \u2014 \u043F\u0435\u0440\u0435\u0442\u0430\u0441\u043A\u0438\u0432\u0430\u043D\u0438\u0435 \u00B7 WW/WC \u2014 \u0442\u043E\u043B\u044C\u043A\u043E \u043E\u0442\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u0435"}/></div>
+    <div className="cs-hint">{__ui("Колесо мыши или стрелки листают срезы. Shift + колесо приближает снимок.")}</div>
   </section>;
 }

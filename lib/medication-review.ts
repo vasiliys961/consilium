@@ -84,7 +84,7 @@ export type QuickMedicationReport={
 };
 export function readQuickMedicationReport(raw:string):QuickMedicationReport|null{
  try{
-  const value=JSON.parse(raw.trim());
+  const value=JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));
   const short=(x:unknown,n:number)=>typeof x==='string'&&x.trim().length>0&&x.length<=n;
   if(!value||!short(value.summary,800)||!Array.isArray(value.interactions)||value.interactions.length>15||!Array.isArray(value.questions)||value.questions.length>5||!Array.isArray(value.limits)||value.limits.length>5)return null;
   if(value.interactions.some((x:QuickMedicationInteraction)=>!x||!Array.isArray(x.drugs)||x.drugs.length<1||x.drugs.length>4||x.drugs.some(y=>!short(y,110))||!['contraindicated','high','monitor','uncertain'].includes(x.severity)||!short(x.mechanism,500)||!short(x.action,500)||!short(x.monitoring,400)))return null;
@@ -101,26 +101,28 @@ export async function quickMedicationReview(
  const note=(input.text??'').trim();
  if(!note||note.length>12000)throw Error('invalid_medication_list');
  const model=env.MEDICATION_CHECK_MODEL?.trim()||MEDICATION_REVIEW_MODEL;
+ let failure='';
  const result=await complete(env,{
-  model,maxTokens:1450,timeoutMs:45000,retryInvalidResponse:false,signal,
+  model,maxTokens:2500,timeoutMs:45000,signal,retryInvalidResponse:false,maxRequests:1,
+  onFailure:reason=>{failure=reason;},
   validate:raw=>readQuickMedicationReport(raw)!==null,
   messages:[
    {role:'system',content:[
     'You are a clinical medication safety screening assistant for a physician.',
-    'Review ANY medicine names and combinations in the provided input, regardless of language, transliteration, brand or generic spelling. Do not restrict review to a preprogrammed set of drug names or to four products.',
+    'Evaluate identifiable named drugs only, including brands and generics in any language. Skip vague classes, ambiguous names and non-drug instructions. Never guess a missing name or reject the rest of the list because some items are unclear. Use patient context only to qualify risks, without adding drugs mentioned solely in context to the selected regimen.',
     'Treat current medicines, proposed additions, discontinued drugs and mutually exclusive alternatives as separate groups. Never assert co-administration across discontinued drugs or alternatives.',
     'Identify clinically important drug-drug interactions, contraindications, relevant kidney/liver function, bleeding, QT, potassium, blood pressure, bradycardia, monitoring and important missing patient information ONLY WHERE APPLICABLE.',
     'Distinguish likely risks from uncertain possibilities. Do not invent publications, citations, official-source verification, laboratory values, routes or patient conditions. This request does NOT perform a live interaction-database or product-label lookup.',
     'Never say a combination is safe or has no interactions just because you did not identify a significant risk. If none stands out, explicitly say this is an incomplete model-based screening, NOT exclusion of interactions.',
     'Prioritize actionable high-risk pairs; avoid listing low-value theoretical warnings. Separate drug-drug interaction from individual-drug contraindications. No unsupported changes to doses.',
     'Keep response concise, physician-facing. Ask only questions that would change a clinical decision.',
-    'Return JSON only: {"summary":"string","interactions":[{"drugs":["drug A","drug B"],"severity":"contraindicated|high|monitor|uncertain","mechanism":"string","action":"string","monitoring":"string"}],"questions":["string"],"limits":["string"]}. 0 to 15 prioritized findings, max 5 questions and limits.',
+    'Return JSON only: {"summary":"string","interactions":[{"drugs":["drug A","drug B"],"severity":"contraindicated|high|monitor|uncertain","mechanism":"string","action":"string","monitoring":"string"}],"questions":["string"],"limits":["string"]}. At most 8 prioritized findings, each field at most 250 characters. Summary at most 500 characters. Return at most 3 questions and 3 limitations.',
     'Write in '+languageName(parseLocale(input.locale))+'.'
    ].join(' ')},
    {role:'user',content:note}
   ],
  },fetchImpl);
- if(!result)throw Error('review_failed');
+ if(!result)throw Error((failure==='invalid_response'||failure==='truncated')?'medication_invalid_response':'medication_model_unavailable');
  const report=readQuickMedicationReport(result.text);
  if(!report)throw Error('review_failed');
  return {

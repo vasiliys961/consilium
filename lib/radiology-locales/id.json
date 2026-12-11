@@ -3373,5 +3373,17 @@
   "Добавить одну проекцию": "Tambah satu proyeksi",
   "Анализировать исследование": "Analisis pemeriksaan",
   "Идёт анализ исследования…": "Sedang menganalisis pemeriksaan…",
-  "Описание слишком длинное для передачи.": "Deskripsi terlalu panjang untuk dikirim."
+  "Описание слишком длинное для передачи.": "Deskripsi terlalu panjang untuk dikirim.",
+  "Описание изображения": "Deskripsi gambar",
+  "Подтверждаю · получить описание (платно)": "Konfirmasi · dapatkan deskripsi (berbayar)",
+  "Формируется описание изображения…": "Menyiapkan deskripsi gambar…",
+  "Получить описание": "Dapatkan laporan",
+  "Подготовка изображения…": "Menyiapkan gambar…",
+  "Скрыть данные на снимке": "Sembunyikan data pribadi pada gambar",
+  "Проверка точной копии перед анализом": "Tinjau salinan persis sebelum analisis",
+  "Подготавливаем копию снимка…": "Menyiapkan salinan gambar…",
+  "OCR отметил возможные надписи. Скройте персональные данные или подтвердите, что отмеченные надписи не идентифицируют пациента.": "OCR menandai kemungkinan teks. Sembunyikan data pribadi atau konfirmasikan bahwa teks yang ditandai tidak mengidentifikasi pasien.",
+  "Запрос уже отправлен; автоматического повтора нет": "Permintaan sudah dikirim; tidak ada percobaan ulang otomatis",
+  "Ответ модели ссылается на другой снимок или не подтверждает проверенный кадр. HTTP 502. Автоматического повторного запроса нет.": "Model merujuk ke gambar lain atau tidak mengonfirmasi bingkai yang ditinjau. HTTP 502. Tidak ada percobaan ulang otomatis.",
+  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "Format pengamatan model gagal divalidasi. Deskripsi tidak disimpan. HTTP 502. Tidak ada percobaan ulang otomatis."
 }

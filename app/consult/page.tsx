@@ -1,5 +1,12 @@
 'use client';
+import {MODELS} from '@/lib/cost';
+import {readVaultDraft,writeVaultDraft,registerVaultFlush} from '@/lib/local-vault';
+import {useCaseSessionGuard} from '@/app/components/case-session-guard';
 
+import {LocalWhisperInput} from '@/app/components/local-whisper-input';
+import {insertLocalDictation} from '@/lib/local-dictation';
+import {PhoneImport} from '@/app/components/phone-import';
+import {prepareImage} from '@/lib/media-intake';
 import {LanguageSwitcher} from '@/app/components/language-switcher';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
@@ -11,14 +18,14 @@ import { useWorkspaceLanguage } from '@/app/components/workspace-language';
 import { requestStreamedJson } from '@/lib/analysis-stream';
 import { recordConsultQuestion } from '@/lib/consult-recording';
 import {consumeCopilotConsultDraft} from '@/lib/copilot-consult-handoff';
-import {storeSpecialistCaseDraft} from '@/lib/copilot-case-handoff';
+import {readCases,caseTitle,openNewCase,persistConsultationHandoff,type ClinicalCase} from '@/lib/casebook';
 import {suggestClinicalCase} from '@/lib/consult-case-suggestion';
 import {copilotText} from '@/lib/copilot-i18n';
 import { LOCALES, parseLocale, type Locale } from '@/lib/locale';
 import { cleanChatText } from '@/lib/privacy-chat';
 import { prepareChatSend, reviewBeforeSending } from '@/lib/privacy-client';
 import {
-  CONSULT_MODELS, REVIEW_MARKER, reviewModelFor, type ConsultDepth, type ConsultModel, type ConsultReply, type ConsultStage,
+  CONSULT_MODELS, REVIEW_MARKER, reviewModelFor, deepeningEstimate, consultationEstimate, type ConsultDepth, type ConsultModel, type ConsultReply, type ConsultStage,
 } from '@/lib/specialist-options';
 import {
   ANSWER_MARKER, QUESTION_LIMIT, QUESTION_MARKER, SPECIALIST_PROFILES, consultationTranscript,
@@ -45,12 +52,13 @@ function ReplyContent({ reply }: { reply: ConsultReply }) {
   const { t } = useWorkspaceLanguage();
   return <>
     <AnswerMarkdown text={reply.text} />
+    <p className={styles.hint} role="note">{t(reply.model===MODELS.haiku?'Учебный режим · Haiku 5.5. Те же сценарии станции; мнения консилиума — перспективы одной модели. Результат требует проверки врачом.':'Результат — черновик. Проверяйте диагнозы, дозы, противопоказания и ссылки.')}</p>
     <small>
       {CONSULT_MODELS.find(item => item.id === reply.model)?.label ?? reply.model}
       {reply.depth && ` · ${t(reply.depth === 'brief' ? 'Кратко' : 'Развёрнуто')}`}
       {reply.usageComplete && ` · ≈ $${reply.cost.toFixed(4)}`}
     </small>
-    {!!reply.sources.length && <details className={styles.sources}>
+    {!!reply.sources.length && <details open className={styles.sources}>
       <summary>{t('Источники для проверки')} · {reply.sources.length}</summary>
       <ol>
         {reply.sources.map(source => <li key={source.pmid ?? source.url ?? source.title}>
@@ -61,17 +69,19 @@ function ReplyContent({ reply }: { reply: ConsultReply }) {
         </li>)}
       </ol>
     </details>}
-    {reply.searched && !reply.sources.length && <p className={styles.hint}>{t('В ответе нет материалов академического поиска.')}</p>}
+    {!reply.sources.length && <p className={styles.hint}>{t('В ответе нет материалов академического поиска.')}</p>}
   </>;
 }
 
 export default function ConsultPage() {
   const router=useRouter();
+  const [training,setTraining]=useState(false);
+  useEffect(()=>setTraining(/(?:^|;\s*)consilium-training=1(?:;|$)/.test(document.cookie)),[]);
   const { language, setLanguage, t } = useWorkspaceLanguage();
   const [specialty, setSpecialty] = useState<SpecialistId>('universal');
   const [answerLanguage, setAnswerLanguage] = useState<Locale>();
   const [model, setModel] = useState<ConsultModel>('auto');
-  const [depth, setDepth] = useState<ConsultDepth>('auto');
+  const [depth, setDepth] = useState<ConsultDepth>('brief');
   const [academic, setAcademic] = useState(true);
   const [dialogues, setDialogues] = useState<Partial<Record<SpecialistId, Dialogue>>>({});
   const [drafts, setDrafts] = useState<Partial<Record<SpecialistId, string>>>({});
@@ -86,8 +96,23 @@ export default function ConsultPage() {
   const [clip, setClip] = useState<string>();
   const [editedCopy, setEditedCopy] = useState<{ original: string; text: string }>();
   const [sourceCaseId,setSourceCaseId]=useState<string>();
-  const [attachmentPreview,setAttachmentPreview]=useState<{name:string;text:string}>();
-  const [preparedDocuments,setPreparedDocuments]=useState<Partial<Record<SpecialistId,boolean>>>({});
+ useCaseSessionGuard(sourceCaseId);
+  const [destinationCases,setDestinationCases]=useState<ClinicalCase[]|null>(null);
+  async function chooseCaseDestination(){
+    try{setDestinationCases((await readCases()).filter(item=>item.status==='active'&&!item.deletedAt));}
+    catch{setError('Не удалось открыть список случаев.');}
+  }
+
+  type Attachment={id:string;specialty:SpecialistId;name:string;file?:import('@/lib/conductor').CaseFile;status:string;selected:boolean};
+  const [attachments,setAttachments]=useState<Attachment[]>([]);
+  const [showAttachmentMenu,setShowAttachmentMenu]=useState(false);
+  const chosenAttachments=attachments.filter(a=>a.specialty===specialty&&a.selected&&a.file);
+  const [photos, setPhotos] = useState<Partial<Record<SpecialistId, string[]>>>({});
+  const photoInput = useRef<HTMLInputElement>(null);
+  const photoPreparing = useRef(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [localVoiceBusy,setLocalVoiceBusy]=useState(false);
+  const localSpeechTarget=useRef({specialty,original:'',cursor:0});
   const [attachmentBusy,setAttachmentBusy]=useState(false);
   const [casePromptDismissed,setCasePromptDismissed]=useState<Partial<Record<SpecialistId,boolean>>>({});
 
@@ -99,10 +124,11 @@ export default function ConsultPage() {
   const conversation = useRef<HTMLDivElement>(null);
   const question = drafts[specialty] ?? '';
   const dialogue = dialogues[specialty] ?? EMPTY_DIALOGUE;
-  const offerCase= !casePromptDismissed[specialty]&&suggestClinicalCase(question,dialogue.turns.length,Boolean(attachmentPreview)||Boolean(preparedDocuments[specialty]));
+  const offerCase= !casePromptDismissed[specialty]&&suggestClinicalCase(question,dialogue.turns.length,chosenAttachments.length>0);
   const profile = SPECIALIST_PROFILES.find(item => item.id === specialty)!;
-  const busy = Boolean(action || mic);
-  const original = question.trim() ? consultationTranscript(dialogue.transcript, question) : '';
+  const busy = Boolean(action || mic || photoBusy || attachmentBusy || localVoiceBusy);
+  const attachedPhotos = [...(photos[specialty] ?? []),...chosenAttachments.flatMap(a=>a.file?.image?[a.file.image]:[])];
+  const original = question.trim() ? consultationTranscript(dialogue.transcript, [question,...chosenAttachments.flatMap(a=>a.file?.text?['Document excerpt · '+a.name+'\n'+a.file.text.slice(0,6000)]:[])].join('\n\n')) : '';
   const edited = editedCopy?.original === original ? editedCopy.text : undefined;
   const automatic = useMemo(() => cleanChatText(original), [original]);
   const outgoing = useMemo(() => edited === undefined ? automatic : cleanChatText(edited), [automatic, edited]);
@@ -116,6 +142,7 @@ export default function ConsultPage() {
     // before the specialist's ordinary consent and model action.
     const received=consumeCopilotConsultDraft();
     if(received){
+      if(received.caseId){void readCases().then(values=>{if(!values.some(v=>v.id===received.caseId&&v.status==='active')){setSourceCaseId(undefined);setDrafts({});}});}
       setSpecialty(received.specialty);
       setSourceCaseId(received.caseId);
       setDrafts(current=>({...current,[received.specialty]:current[received.specialty]?.trim()||received.text}));
@@ -142,13 +169,22 @@ export default function ConsultPage() {
     }
   }, [specialty, dialogue.turns.length, action?.kind, pending, preview]);
 
+  const [draftLoaded,setDraftLoaded]=useState(false);
+  const draftRef=useRef({drafts,dialogues,attachments,specialty,model,depth,academic});draftRef.current={drafts,dialogues,attachments,specialty,model,depth,academic};
+  useEffect(()=>{let active=true;void readVaultDraft<typeof draftRef.current>('consult').then(value=>{
+    if(!active)return;if(value){if(value.model===MODELS.opus||value.model===MODELS.sonnet||value.model==='auto')setModel(value.model);if(value.depth==='brief'||value.depth==='detailed')setDepth(value.depth);if(typeof value.academic==='boolean')setAcademic(value.academic);setDrafts(old=>({...value.drafts,...old}));setDialogues(old=>({...value.dialogues,...old}));setAttachments(old=>old.length?old:value.attachments??[]);if(SPECIALIST_PROFILES.some(p=>p.id===value.specialty))setSpecialty(value.specialty);}setDraftLoaded(true);
+  }).catch(()=>setError('Could not restore local draft / Не удалось восстановить локальный черновик'));return()=>{active=false;};},[]);
+  useEffect(()=>{if(!draftLoaded)return;void writeVaultDraft('consult',draftRef.current).catch(()=>setError('Draft not saved / Черновик не сохранён'));},[draftLoaded,drafts,dialogues,attachments,specialty,model,depth,academic]);
+  useEffect(()=>registerVaultFlush(async()=>{if(draftLoaded)await writeVaultDraft('consult',draftRef.current);}),[draftLoaded]);
   async function execute(next: Action) {
-    if (controller.current || recording.current || configured === false) return;
+    if (controller.current || recording.current || photoPreparing.current || configured === false) return;
     const turn = next.kind === 'verify' ? dialogue.turns[next.index] : undefined;
     const text = next.kind === 'ask' ? edited ?? original
       : turn ? turn.transcript + REVIEW_MARKER + turn.text : '';
     if (next.kind === 'transcribe' ? !clip : !text) return;
 
+    const images = next.kind === 'ask' ? attachedPhotos : [];
+    if(images.length>2){setError('Select at most two images / Выберите не более двух снимков');return;}
     const request = new AbortController();
     controller.current = request;
     setError('');
@@ -158,6 +194,10 @@ export default function ConsultPage() {
       const locale = answerLanguage ?? language;
       const reviewed = voice
         ? await reviewBeforeSending({ speech: { audio: clip }, locale, externalSearch: false }, 'chat-audio')
+        : images.length ? await reviewBeforeSending({
+            text: outgoing.text, locale, sourceLocale: language, externalSearch: academic,
+            files: images.map((image, index) => ({ name: `photo-${index + 1}.jpg`, image })),
+          })
         : await prepareChatSend({ text, locale, sourceLocale: language, externalSearch: academic }, request.signal);
       request.signal.throwIfAborted();
       const approvedText = reviewed.text ?? '';
@@ -166,7 +206,11 @@ export default function ConsultPage() {
         setError('Добавьте вопрос к отправляемому тексту.');
         return;
       }
-      if (next.kind === 'ask' && approvedText !== outgoing.text) {
+      if (images.length && !reviewed.files?.some(file => file.image)) {
+        setError('Фото не прошло проверку. Проверьте изображение или уберите вложение для текстового вопроса.');
+        return;
+      }
+      if (next.kind === 'ask' && !images.length && approvedText !== outgoing.text) {
         setEditedCopy({ original, text: approvedText });
         setError('Текст для отправки обновился. Проверьте его и повторите отправку.');
         return;
@@ -174,7 +218,7 @@ export default function ConsultPage() {
       setPending(approvedQuestion);
       setWorking(true);
       const result = await requestStreamedJson<ConsultReply>('/api/specialist-chat', {
-        specialty, reviewed, intent: next.kind, model: turn ? reviewModelFor(turn.model) : model,
+        specialty, reviewed, intent: next.kind, model: training ? 'auto' : turn ? reviewModelFor(turn.model) : model,
         depth: turn ? 'detailed' : depth,
       }, {
         signal: request.signal,
@@ -209,6 +253,7 @@ export default function ConsultPage() {
         }));
         setDrafts(current => ({ ...current, [specialty]: '' }));
         setEditedCopy(undefined);
+        setPhotos(current => ({ ...current, [specialty]: [] }));
       }
     } catch (failure) {
       if (request.signal.aborted) return;
@@ -226,52 +271,54 @@ export default function ConsultPage() {
     }
   }
 
+  async function attachPhoto(file: File) {
+    if (controller.current || recording.current || photoPreparing.current)
+      throw Error('Дождитесь завершения текущего действия.');
+    if (!file.type.startsWith('image/') || file.size > 8_000_000 || attachedPhotos.length >= 2)
+      throw Error('Можно добавить до двух изображений размером до 8 МБ каждое.');
+    photoPreparing.current = true;
+    setPhotoBusy(true);
+    setError('');
+    try {
+      const image = await prepareImage(file);
+      setPhotos(current => ({ ...current, [specialty]: [...(current[specialty] ?? []), image] }));
+    } finally {
+      photoPreparing.current = false;
+      setPhotoBusy(false);
+    }
+  }
+
+  function photoError(failure: unknown) {
+    setError(failure instanceof Error ? failure.message : 'Фото не удалось добавить.');
+  }
+
   async function prepareLocalDocument(file?:File){
     if(!file)return;
-    setError('');setAttachmentPreview(undefined);setAttachmentBusy(true);
+    setError('');setAttachmentBusy(true);const id=crypto.randomUUID();const owner=specialty;
     try{
-      if(file.size>8*1024*1024)throw Error('Файл больше 8 МБ. Добавьте его в материалы клинического случая.');
-      if(!/\.(pdf|docx|xlsx|txt|md|csv)$/i.test(file.name))
-        throw Error('Здесь можно извлечь текст из PDF, DOCX, XLSX, TXT или CSV. Изображения и DICOM добавляйте в клиническом случае.');
-      // Lazy import: the PDF / Office parsers never slow down the normal chat load.
+      if(file.size>8*1024*1024)throw Error('File exceeds 8 MB / Файл больше 8 МБ');
+      if(!/\.(pdf|docx|xlsx|txt|md|csv|png|jpe?g)$/i.test(file.name))throw Error('Unsupported file format / Формат не поддерживается');
       const {prepareFile}=await import('@/lib/case-intake');
       const prepared=await prepareFile(file);
-      if(!prepared.text?.trim())throw Error('Из документа не извлечён текст. Скан или изображение откройте в материалах случая.');
-      const excerpt=cleanChatText(prepared.text).text.trim().slice(0,2200);
-      if(!excerpt)throw Error('После удаления идентификаторов не осталось текста.');
-      setAttachmentPreview({name:file.name,text:excerpt});
-    }catch(e){setError(e instanceof Error?e.message:'Не удалось прочитать документ.')}
+      const status=prepared.image?'Image attached · review before sending / Снимок прикреплён · проверьте перед отправкой':prepared.text?.trim()?'Text extracted locally / Текст извлечён локально':'No text extracted. Scanned PDFs need OCR, which is unavailable here. / Текст не извлечён. Для скана PDF нужен OCR, здесь он недоступен.';
+      setAttachments(old=>[...old,{id,specialty:owner,name:file.name,file:prepared,status,selected:false}]);
+    }catch(e){setAttachments(old=>[...old,{id,specialty:owner,name:file.name,status:e instanceof Error?e.message:'Could not read file / Не удалось прочитать файл',selected:false}]);}
     finally{setAttachmentBusy(false);}
   }
-  function insertLocalDocument(){
-    if(!attachmentPreview)return;
-    // Explicit physician review: append only extracted and scrubbed TEXT to
-    // the editable question. The file itself is never uploaded here.
-    setDrafts(current=>{
-      const old=current[specialty]??'';
-      const inserted='\n\n[Фрагмент документа — проверьте извлечённый текст]\n'+attachmentPreview.text;
-      return {...current,[specialty]:(old+inserted).trim().slice(0,QUESTION_LIMIT)};
-    });
-    setPreparedDocuments(current=>({...current,[specialty]:true}));
-    setAttachmentPreview(undefined);
-  }
-  function continueInClinicalCase(){
-    // A deliberately bounded and clearly marked *draft*, not a clinical summary.
-    // Copy the latest turns without pretending this is the entire consultation.
-    const recent=dialogue.turns.slice(-2).map(turn=>
-      'Вопрос врача: '+turn.question.slice(0,700)+'\n' +
-      'Ответ специалиста (требует проверки врачом):\n'+turn.text.slice(0,1000));
-    const current=question.trim();
-    const doc=['Черновик для клинического случая. Последние реплики — не вся консультация; проверьте сведения перед разбором.',
-      ...recent,current?'Новый вопрос врача: '+current:''].filter(Boolean).join('\n\n');
-    if(!recent.length&&!current){setError('Сначала сформулируйте вопрос.');return}
-    if(doc.length>6000){
-      setError('Черновик слишком длинный. Сократите новый вопрос или перенесите документы через клинический случай.');return;
-    }
-    if(!storeSpecialistCaseDraft(doc,sourceCaseId)){
-      setError('Не удалось подготовить переход в случай. Скопируйте вопрос вручную.');return;
-    }
-    router.push(sourceCaseId?'/workspace?case='+encodeURIComponent(sourceCaseId):'/workspace?new=1');
+
+  const transferInFlight=useRef(false),createdTransferCase=useRef('');
+  async function continueInClinicalCase(targetId?:string){
+    if(transferInFlight.current)return;
+    if(!question.trim()&&!dialogue.turns.length&&!chosenAttachments.length){setError(t('Сначала сформулируйте вопрос.'));return;}
+    transferInFlight.current=true;setAttachmentBusy(true);setError('');
+    try{
+      const values=await readCases();const id=targetId||createdTransferCase.current;const target=id?values.find(c=>c.id===id):await openNewCase(values);
+      if(!targetId&&target)createdTransferCase.current=target.id;
+      if(!target)throw Error('Case unavailable / Случай недоступен');
+      await persistConsultationHandoff(target.id,question||dialogue.turns.at(-1)?.question||'',dialogue.turns,chosenAttachments.flatMap(a=>a.file?[a.file]:[]));
+      router.push('/workspace?case='+encodeURIComponent(target.id)+(target.question&&question&&target.question!==question?'#consult-handoff':'#saved-results'));
+    }catch(e){setError(e instanceof Error?e.message:'Transfer failed / Передача не удалась');}
+    finally{setAttachmentBusy(false);transferInFlight.current=false;}
   }
 
   function ask(event: FormEvent<HTMLFormElement>) {
@@ -309,6 +356,7 @@ export default function ConsultPage() {
     }
   }
 
+  if(!draftLoaded)return <main className={styles.shell}><p role="status">{error||t('Проверяем локальное хранилище…')}</p></main>;
   return <main className={styles.shell}>
     <header className={styles.header}>
       <nav aria-label={t('РАБОЧЕЕ ПРОСТРАНСТВО')}>
@@ -340,14 +388,13 @@ export default function ConsultPage() {
           </select>
         </label>
         <label>{t('Модель ответа')}
-          <select value={model} disabled={busy} onChange={event => setModel(event.target.value as ConsultModel)}>
-            <option value="auto">{t('По сложности вопроса')}</option>
-            {CONSULT_MODELS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+          <select aria-label={t('Модель ответа')} value={training?'haiku':model===MODELS.opus?MODELS.opus:'auto'} disabled={busy||training} onChange={event=>setModel(event.target.value as ConsultModel)}>
+            {training?<option value="haiku">{t('Учебная версия · Haiku 5.5')}</option>:<><option value="auto">{t('Стандартный · Sonnet 5.5')}</option><option value={MODELS.opus}>{t('Расширенный · Opus 5.5')}</option></>}
           </select>
         </label>
+        <p role="note">{t('Оценка стоимости (не квитанция): $')}{consultationEstimate(training?MODELS.haiku:model===MODELS.opus?MODELS.opus:MODELS.sonnet,original.length,academic,depth).toFixed(4)} · {t('Включая оценку поиска источников; цена зависит от контекста и ответа.')}</p>
         <label>{t('Формат ответа')}
           <select value={depth} disabled={busy} onChange={event => setDepth(event.target.value as ConsultDepth)}>
-            <option value="auto">{t('По сложности вопроса')}</option>
             <option value="brief">{t('Кратко')}</option>
             <option value="detailed">{t('Развёрнуто')}</option>
           </select>
@@ -356,13 +403,13 @@ export default function ConsultPage() {
           <input type="checkbox" checked={academic} disabled={busy} onChange={event => setAcademic(event.target.checked)} />
           {t('Академический поиск')}
         </label>
-        <button type="button" disabled={busy || !dialogue.turns.length && !question && !clip} onClick={() => {
+        <button type="button" disabled={busy || !dialogue.turns.length && !question && !clip && !attachedPhotos.length} onClick={() => {
           setDialogues(current => ({ ...current, [specialty]: EMPTY_DIALOGUE }));
           setDrafts(current => ({ ...current, [specialty]: '' }));
           setClip(undefined);
+          setPhotos(current => ({ ...current, [specialty]: [] }));
           setEditedCopy(undefined);
           setCasePromptDismissed(current=>({...current,[specialty]:false}));
-          setPreparedDocuments(current=>({...current,[specialty]:false}));
           setError('');
           promptInput.current?.focus();
         }}>{t('Новый диалог')}</button>
@@ -382,7 +429,8 @@ export default function ConsultPage() {
               {preview ? <AnswerMarkdown text={preview} streaming /> : <p role="status">{t(stageText)}</p>}
             </section> : <button type="button" className={styles.verifyButton} disabled={busy}
               onClick={() => void execute({ kind: 'verify', index })}>
-              {t('Проверить ответ')} · {CONSULT_MODELS.find(item => item.id === reviewModelFor(turn.model))?.label}
+              {t('Углубить разбор')} · {training?'Haiku 5.5':'Opus 5.5'}
+              {!training&&<small style={{display:'block'}}>{t('Оценка расхода OpenRouter, не квитанция')}: ≈ ${deepeningEstimate(turn.transcript.length+turn.text.length,academic).toFixed(3)}</small>}
             </button>}
           </article>
         </div>)}
@@ -402,32 +450,48 @@ export default function ConsultPage() {
           <button type="button" disabled={busy} onClick={()=>setCasePromptDismissed(current=>({...current,[specialty]:true}))}>
             {t('Продолжить диалог')}
           </button>
-          <button type="button" disabled={busy} onClick={continueInClinicalCase}>
-            {t(sourceCaseId?'Продолжить в моём клиническом случае':'Сформировать клинический случай')}
+          <button type="button" disabled={busy} onClick={()=>void chooseCaseDestination()}>
+            {t('Передать в клинический случай')}
           </button>
         </div>
       </section>}
       <section className={styles.composer} aria-label={t('Материалы и переход в случай')} style={{borderTop:'1px solid #d8e3d8',paddingBlock:12}}>
         <div className={styles.actions}>
-          <input ref={documentInput} hidden type="file" accept=".pdf,.docx,.xlsx,.txt,.md,.csv" onChange={e=>{void prepareLocalDocument(e.target.files?.[0]);e.target.value='';}}/>
-          <button type="button" disabled={busy||attachmentBusy} onClick={()=>documentInput.current?.click()}>
-            {attachmentBusy?t('Читаем документ…'):t('Добавить текст документа')}
+          <input ref={documentInput} hidden type="file" accept=".pdf,.docx,.xlsx,.txt,.md,.csv,.jpg,.jpeg,.png" onChange={e=>{void prepareLocalDocument(e.target.files?.[0]);e.target.value='';}}/>
+          <button type="button" disabled={busy||attachmentBusy} onClick={()=>setShowAttachmentMenu(value=>!value)}>
+            {attachmentBusy?t('Читаем документ…'):t('Добавить файл')}
           </button>
           <button type="button" disabled={busy||(!question.trim()&&!dialogue.turns.length)}
-            onClick={continueInClinicalCase}>{t(sourceCaseId?'Перейти к моему случаю':'Продолжить в клиническом случае')}</button>
+            onClick={()=>void chooseCaseDestination()}>{t('Передать в клинический случай')}</button>
         </div>
-        {attachmentPreview&&<div className={styles.outgoing} style={{paddingBlock:10}}>
-          <strong>{t('Текст извлечён локально')} · {attachmentPreview.name}</strong>
-          <textarea aria-label={t('Проверить текст документа')} rows={4} value={attachmentPreview.text} maxLength={2200}
-            onChange={e=>setAttachmentPreview(value=>value?{...value,text:e.target.value}:value)}/>
-          <div className={styles.actions}>
-            <button type="button" onClick={insertLocalDocument}>{t('Вставить проверенный текст в вопрос')}</button>
-            <button type="button" onClick={()=>setAttachmentPreview(undefined)}>{t('Отмена')}</button>
-          </div>
-          <p className={styles.hint}>{t('Документ не отправляется целиком. Вопрос можно исправить до запуска специалиста.')}</p>
+        {showAttachmentMenu&&<div className={styles.actions}>
+          <button type="button" disabled={attachmentBusy} onClick={()=>documentInput.current?.click()}>{t('Добавить файлы с компьютера')}</button>
+          <PhoneImport key={specialty} purpose="consult" sessionId={specialty} locale={language} disabled={busy||attachmentBusy} buttonLabel="Со смартфона · QR" onFile={prepareLocalDocument} onFileError={photoError}/>
         </div>}
+        {attachments.filter(a=>a.specialty===specialty).map(a=><div key={a.id} className={styles.outgoing}>
+          <strong>{a.name}</strong><p>{t(a.status.split(' / ')[1]??a.status)}</p>
+          {a.file&&<label><input type="checkbox" checked={a.selected} disabled={busy} onChange={e=>setAttachments(old=>old.map(v=>v.id===a.id?{...v,selected:e.target.checked}:v))}/>{t(a.file.text||a.file.image?'Будет использован в разборе':'Выбрано для переноса в случай')}</label>}
+          <button type="button" disabled={busy} onClick={()=>setAttachments(old=>old.filter(v=>v.id!==a.id))}>{t('Удалить')}</button>
+        </div>)}
+        {destinationCases&&<div className={styles.actions}>
+          <button type="button" disabled={busy} onClick={()=>continueInClinicalCase()}>{t('Создать новый случай')}</button>
+          {destinationCases.length>0&&<label>{t('Добавить в открытый случай')} <select disabled={busy} defaultValue="" onChange={event=>{if(event.target.value)continueInClinicalCase(event.target.value);}}>
+            <option value="">{t('Выберите случай')}</option>
+            {destinationCases.map(item=><option key={item.id} value={item.id}>{caseTitle(item,item.id.slice(0,8))}{item.id===sourceCaseId?' · '+t('Исходный случай'):''}</option>)}
+          </select></label>}
+          <button type="button" onClick={()=>setDestinationCases(null)}>{t('Отмена')}</button>
+        </div>}
+
       </section>
       <form className={styles.composer} onSubmit={ask}>
+        {attachedPhotos.length > 0 && <div className={styles.actions}>
+          {attachedPhotos.map((image, index) => <div key={index}>
+            <img src={image} alt={`${t('Фото')} ${index + 1}`} width={120} style={{objectFit:'contain',maxHeight:120}}/>
+            <button type="button" disabled={busy} onClick={() => {setAttachments(old=>old.filter(a=>a.file?.image!==image));setPhotos(current => ({
+              ...current, [specialty]: (current[specialty] ?? []).filter((_, position) => position !== index),
+            }));}}>{t('Убрать фото')} {index + 1}</button>
+          </div>)}
+        </div>}
         <label>{t('Ваш вопрос')}
           <textarea ref={promptInput} rows={4} dir="auto" value={question} maxLength={QUESTION_LIMIT} required
             disabled={busy} placeholder={t('Напишите вопрос специалисту…')} onChange={event => {
@@ -455,19 +519,11 @@ export default function ConsultPage() {
         {academic && <p className={styles.hint}>{t('При академическом поиске в Europe PMC отправляется короткая тема, выделенная из текста.')}</p>}
         {configured === false && <p role="status">{t('Для ответа подключите модель в настройках локального сервера.')}</p>}
         {error && <p role="alert">{t(error)}</p>}
-        {clip && <div className={styles.recording}>
-          <audio controls src={`data:audio/wav;base64,${clip}`} />
-          <button type="button" disabled={busy || configured === false} onClick={() => void execute({ kind: 'transcribe' })}>
-            {t(action?.kind === 'transcribe' && working ? 'Расшифровываем запись…' : 'Расшифровать запись')}
-          </button>
-        </div>}
         <div className={styles.actions}>
           <button className={styles.primary} disabled={busy || !outgoingQuestion || configured === false}>
             {t(action?.kind === 'ask' && working ? 'Готовим ответ…' : 'Задать вопрос')}
           </button>
-          <button type="button" disabled={Boolean(action) || mic === 'opening'} onClick={() => void toggleRecording()}>
-            {t(mic === 'recording' ? 'Остановить запись' : 'Записать голосом')}
-          </button>
+          <LocalWhisperInput key={specialty} disabled={busy} onBusy={setLocalVoiceBusy} onBeforeStart={()=>{localSpeechTarget.current={specialty,original:question,cursor:promptInput.current?.selectionStart??question.length};}} onText={text=>{const target=localSpeechTarget.current;setDrafts(current=>({...current,[target.specialty]:insertLocalDictation(current[target.specialty]??'',text,target.original,target.cursor).slice(0,QUESTION_LIMIT)}));}}/>
           {working && <button type="button" onClick={() => controller.current?.abort()}>{t('Остановить ответ')}</button>}
         </div>
       </form>

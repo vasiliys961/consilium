@@ -82,3 +82,5 @@
 .markdown{font-size:18px;line-height:1.7}
 .markdown table{font-size:16px}
 @media(max-width:700px){.shell{padding:14px}.question,.answer{margin-inline:0;font-size:17px}.settings,.composer{padding:16px}}
+
+.chat button,.chat label,.header nav a{font-weight:650}.chat button:not(:disabled){border-color:#719680}.header nav a{text-decoration:underline;text-underline-offset:4px}

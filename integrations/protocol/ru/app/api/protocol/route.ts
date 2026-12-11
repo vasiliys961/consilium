@@ -1,3 +1,4 @@
+import {withProtocolBilling} from '@/lib/concilium-billing';
 import {nativePrivacyGuard} from '@/lib/concilium-privacy';
 import { NextRequest, NextResponse } from 'next/server';
 import { sendTextRequest, sendTextRequestWithUsage, MODELS, type TextRequestUsage } from '@/lib/openrouter';
@@ -478,7 +479,7 @@ async function enforceStrictTemplateOutput(params: {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function executeProtocolPost(request: NextRequest) {
   const privacyError=await nativePrivacyGuard(request);if(privacyError)return privacyError;
   const body = await request.json();
   return runWithLlmProvider(body?.provider, () => createProtocol(body));
@@ -776,4 +777,8 @@ ${evidencePriorityDirective}
   } catch (error: any) {
     return NextResponse.json({ success: false, error: 'Ошибка генерации протокола' }, { status: 500 });
   }
+}
+
+export async function POST(request: NextRequest) {
+  return withProtocolBilling(request,'protocol.generate',()=>executeProtocolPost(request));
 }

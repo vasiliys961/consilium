@@ -60,7 +60,7 @@ export function StandaloneTool({tool}:{tool:'protocol'|'translator'}){
       <p>{t(edition==='ru'?'Полное самостоятельное русское приложение: шаблоны, голос, RAG, рецепты, взаимодействия и DOCX.':'Отдельный модуль Doctor Opus Global: рабочий диагностический черновик, дополнения врача и итоговая SOAP-запись. Собственные промпты, десять языков, стиль русского приложения.')}</p>
     </>:<p className={styles.warning}>{audioConsent[language].split(/[.。।]/,1)[0]}.</p>}
     {failed&&<p role="alert">{t('Не удалось запустить модуль.')}</p>}
-    {status?.running?<p><a href={`${status.origin}${isProtocol?'/protocol':'/'}`} target="_blank" rel="noreferrer">{t('Открыть отдельным окном ↗')}</a></p>:<button disabled={starting||!status?.installed} onClick={()=>void start()}>{t(starting?'Запускаем исходное приложение…':!status?'Проверяем подключение':'Запустить модуль')}</button>}
+    {status?.running?<p><a href={`${status.origin}${isProtocol?'/protocol':'/?uiLocale='+encodeURIComponent(language)}`} target="_blank" rel="noreferrer">{t('Открыть отдельным окном ↗')}</a></p>:<button disabled={starting||!status?.installed} onClick={()=>void start()}>{t(starting?'Запускаем исходное приложение…':!status?'Проверяем подключение':'Запустить модуль')}</button>}
     {status&&!status.installed&&<p>{t('Исходное приложение этой версии не установлено.')}</p>}
     {status?.running&&status.ready===false&&!isProtocol&&<p>{t('○ ИИ не подключён')}</p>}
   </main>;

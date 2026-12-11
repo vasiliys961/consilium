@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {protocolDocumentMessage,nativeProtocolText} from './protocol-bridge.ts';
+import test from 'node:test';import assert from 'node:assert/strict';import {protocolSnapshotMessage,protocolDocumentMessage,nativeProtocolText} from './protocol-bridge.ts';
 const session='12345678-1234-1234-1234-123456789abc',id='87654321-1234-1234-1234-123456789abc';
 test('a native protocol preserves its edited text and source snapshot with a stable id',()=>{const doc=protocolDocumentMessage({type:'concilium.protocol.document',session,id,text:'Жалобы: данные не переданы.\nОсмотр: нет данных.',source:'Synthetic case'},session,'ru');assert.equal(doc?.id,id);assert.equal(doc?.sections[0].id,'native');assert.equal(doc?.sourceSnapshot,'Synthetic case');assert.equal(doc?.locale,'ru');});
 test('protocol bridge refuses another session, errors and oversized texts rather than saving partial documents',()=>{const value={type:'concilium.protocol.document',session,id,text:'Draft',source:'Synthetic'};assert.equal(protocolDocumentMessage(value,'87654321-1234-1234-1234-123456789abc','en'),null);assert.equal(protocolDocumentMessage({...value,text:'Ошибка: provider'},session,'ru'),null);assert.equal(protocolDocumentMessage({...value,text:'A'.repeat(100001)},session,'ru'),null);assert.equal(protocolDocumentMessage({...value,id:'not-an-id'},session,'ru'),null);assert.equal(protocolDocumentMessage(value,session,'en')?.locale,'en');});
@@ -27,4 +27,12 @@ test('separate English, French and Russian saved protocols reopen only in their 
  assert.equal(protocolForEdition(docs,'ru','ru')?.sections[0].text,'Русский протокол');
  assert.equal(protocolForEdition(docs,'en','es'),undefined);
  assert.equal(protocolForEdition(docs,'en')?.locale,'fr');
+});
+
+test('Local draft snapshots preserve source and state but reject foreign sessions, oversized and non-string content',()=>{
+ const v={type:'concilium.protocol.snapshot',session,source:'Synthetic source',text:'Synthetic draft',state:{reasoningDraft:'Draft',finalNote:'SOAP'}};
+ assert.deepEqual(protocolSnapshotMessage(v,session),{source:v.source,text:v.text,state:v.state});
+ assert.equal(protocolSnapshotMessage({...v,session:id},session),null);
+ assert.equal(protocolSnapshotMessage({...v,source:'a'.repeat(100001)},session),null);
+ assert.equal(protocolSnapshotMessage({...v,state:{x:{unexpected:true}}},session),null);
 });
