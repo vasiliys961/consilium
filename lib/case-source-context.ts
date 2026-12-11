@@ -3,7 +3,8 @@ import type {ClinicalCase} from './casebook.ts';
 /** Local retrieval may use the clinical record; external searches receive a short topic. */
 export function caseLibraryQuery(value:ClinicalCase,question=''):string{
  const latest=question.trim()||value.workspaceDraft?.question?.trim()||value.events.slice().reverse().find(event=>event.kind==='question')?.text||value.question;
- const hypothesis=value.analyses.find(item=>item.result.clinicalDraft==='generated')?.result.draft.report?.problem;
+ const previous=value.analyses.find(item=>item.result.clinicalDraft==='generated')?.result.draft;
+ const hypothesis=previous?.report?.problem||previous?.summary;
  return [latest,hypothesis,value.context,...value.events.filter(event=>event.kind==='note').slice(-2).map(event=>event.text)].filter(Boolean).join('\n').slice(0,4000);
 }
 export function caseSourceTopic(value:ClinicalCase,question=''):string{

@@ -1,4 +1,5 @@
 'use client';
+import {citationLocatorText} from '@/lib/citation-locator';
 import Link from 'next/link';
 import type {Analysis,ClinicalCase} from '@/lib/casebook';
 import {clinicalSourcesForStage,makeGuidelineTopicHandoff,GUIDELINE_HANDOFF_KEY} from '@/lib/clinical-source-review';
@@ -19,10 +20,11 @@ export function ClinicalSourcesPanel({value,analysis,index}:{value:ClinicalCase;
  }
  function renderEntry(entry:ClinicalSourceEntry){
   const c=entry.citation,url=c.url?safeReferenceUrl(c.url):null;
+  const title=value.library?.find(file=>file.referenceSource?.url===c.url)?.referenceSource?.title||c.title;
   const passages=entry.passages.slice(0,5);
   return <li key={entry.analysisId+':'+(c.passageId||c.pmid||c.url||c.title)} style={{marginBottom:12}}>
-   <strong>{url?<a href={url} target="_blank" rel="noopener noreferrer">{c.title} ↗</a>:c.title}</strong>
-   <div><small>{[c.year,origins[c.shelf],c.journal,c.country,c.edition,c.chapter,c.page&&'стр. '+c.page].filter(Boolean).join(' · ')}</small></div>
+   <strong>{url?<a href={url} target="_blank" rel="noopener noreferrer">{title} ↗</a>:title}</strong>
+   <div><small>{[c.year,t(origins[c.shelf]),c.journal,c.country,c.edition,citationLocatorText(c.chapter,t),c.page&&'p. '+c.page].filter(Boolean).join(' · ')}</small></div>
    {passages.map((passage,i)=><div key={passage.citation.passageId||String(i)} style={{paddingLeft:8,borderLeft:'2px solid #d8e2dd',marginTop:8}}>
     {passages.length>1&&<small>{t('Место источника')} {i+1} / {entry.passages.length}</small>}
     {passage.matchedStatements.slice(0,3).map((statement,j)=>{
