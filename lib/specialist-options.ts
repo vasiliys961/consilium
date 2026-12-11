@@ -4,7 +4,6 @@ import type { Citation } from './literature.ts';
 export const CONSULT_MODELS = [
   { id: MODELS.sonnet, label: 'Claude Sonnet 5.5' },
   { id: MODELS.opus, label: 'Claude Opus 5.5' },
-  
 ] as const;
 export type ConsultModel = 'auto' | (typeof CONSULT_MODELS)[number]['id'];
 export type ConsultDepth = 'auto' | 'brief' | 'detailed';

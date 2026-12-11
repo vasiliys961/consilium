@@ -208,4 +208,6 @@ Current gate: implemented workstation UX and the accepted CSV pre-send route are
 
 Standard selects Sonnet 5.5; Advanced selects Opus 5.5 before the first question, independently of brief/detailed format. Model, format and search preference persist with the existing consultation draft without changing conversation context. Training still resolves all supported calls to Haiku. The answer and optional search-planning requests now reject invalid/truncated results without an automatic retry or hidden fallback. The visible price is a local estimate including optional planning, not a receipt; replies keep their actual model provenance.
 
-Validation: 16 focused specialist/mode/locale tests and root TypeScript passed. Tests exercise both initial models with both lengths, no-retry call counts and training policy. Browser verification follows installation; no new paid calls made.
+Validation: 16 focused specialist/mode/locale tests passed. Initial root TypeScript exposed a legacy test requiring Sol as a consultation choice; its expectation is updated to the owner-requested Standard/Sonnet and Advanced/Opus pair. Root TypeScript recheck follows that correction. Tests exercise both initial models with both lengths, no-retry call counts and training policy. Browser verification follows installation; no new paid calls made.
+
+Correction verified: root TypeScript passed after updating the stale Sol-choice assertion; all 19 related specialist/model/locale/role-guide tests passed.

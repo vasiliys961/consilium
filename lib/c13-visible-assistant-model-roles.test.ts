@@ -43,7 +43,7 @@ test('C13: model role guide matches the actually routed models',()=>{
  assert.equal(CONSILIUM_ROLES.find(r=>r.id==='checklist')?.model,MODELS.opus);
  assert.equal(CONSILIUM_ROLES.find(r=>r.id==='stewardship')?.model,MODELS.sonnet);
  assert.ok(CONSULT_MODELS.some(item=>item.id===MODELS.opus));
- assert.ok(CONSULT_MODELS.some(item=>item.id===MODELS.sol));
+ assert.deepEqual(CONSULT_MODELS.map(item=>item.id),[MODELS.sonnet,MODELS.opus]);
  const choices=source('app/components/gemini-model-choice.tsx');
  for(const model of ['Claude Opus 5.5','GPT-6.1 Sol','Gemini 4 Argon','Claude Sonnet 5.5'])
   assert.ok(choices.includes(model),model);
