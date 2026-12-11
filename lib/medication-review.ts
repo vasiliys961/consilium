@@ -103,7 +103,7 @@ export async function quickMedicationReview(
  const model=env.MEDICATION_CHECK_MODEL?.trim()||MEDICATION_REVIEW_MODEL;
  let failure='';
  const result=await complete(env,{
-  model,maxTokens:2500,timeoutMs:45000,signal,
+  model,maxTokens:2500,timeoutMs:45000,signal,retryInvalidResponse:false,maxRequests:1,
   onFailure:reason=>{failure=reason;},
   validate:raw=>readQuickMedicationReport(raw)!==null,
   messages:[

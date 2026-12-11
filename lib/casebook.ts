@@ -158,7 +158,7 @@ export function caseAnalysisInput(value: ClinicalCase, rereadImages = false) {
         ? 'ECGFounder — ранее сохранённое техническое измерение по неизменённому файлу, в текущем проходе не повторено:\n'+ecgEvidenceText(analysis.result.ecgEvidence)
         : `ECGFounder · ${analysis.result.ecgEvidence.source} — исторический результат, не подтверждённый текущим SHA-256. Прежние классы и измерения НЕ относятся к новому файлу; при необходимости выполните повторный анализ. Полные результаты остались в истории случая.`
       : '',
-    ...analysis.result.voices.filter(voice=>analysis.result.clinicalDraft!=='generated'&&voice.status==='done').map(voice=>`${voice.id}: ${voice.text}`),
+    ...analysis.result.voices.filter(voice=>voice.status==='done').map(voice=>`${voice.id}: ${voice.text}`),
     ...(analysis.result.voices.some(voice=>voice.status!=='done')
       ? [`Earlier consilium INCOMPLETE: ${analysis.result.voices.filter(voice=>voice.status!=='done').map(voice=>voice.id).join(', ')} were not assessed. Their silence is not agreement and must not be reconstructed as a clinical opinion.`]
       : []),

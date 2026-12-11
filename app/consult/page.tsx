@@ -107,8 +107,6 @@ export default function ConsultPage() {
   const [attachments,setAttachments]=useState<Attachment[]>([]);
   const [showAttachmentMenu,setShowAttachmentMenu]=useState(false);
   const chosenAttachments=attachments.filter(a=>a.specialty===specialty&&a.selected&&a.file);
-  const attachmentPreview=undefined;
-  const [preparedDocuments,setPreparedDocuments]=useState<Partial<Record<SpecialistId,boolean>>>({});
   const [photos, setPhotos] = useState<Partial<Record<SpecialistId, string[]>>>({});
   const photoInput = useRef<HTMLInputElement>(null);
   const photoPreparing = useRef(false);
@@ -126,7 +124,7 @@ export default function ConsultPage() {
   const conversation = useRef<HTMLDivElement>(null);
   const question = drafts[specialty] ?? '';
   const dialogue = dialogues[specialty] ?? EMPTY_DIALOGUE;
-  const offerCase= !casePromptDismissed[specialty]&&suggestClinicalCase(question,dialogue.turns.length,Boolean(attachmentPreview)||Boolean(preparedDocuments[specialty]));
+  const offerCase= !casePromptDismissed[specialty]&&suggestClinicalCase(question,dialogue.turns.length,chosenAttachments.length>0);
   const profile = SPECIALIST_PROFILES.find(item => item.id === specialty)!;
   const busy = Boolean(action || mic || photoBusy || attachmentBusy || localVoiceBusy);
   const attachedPhotos = [...(photos[specialty] ?? []),...chosenAttachments.flatMap(a=>a.file?.image?[a.file.image]:[])];
@@ -412,7 +410,6 @@ export default function ConsultPage() {
           setPhotos(current => ({ ...current, [specialty]: [] }));
           setEditedCopy(undefined);
           setCasePromptDismissed(current=>({...current,[specialty]:false}));
-          setPreparedDocuments(current=>({...current,[specialty]:false}));
           setError('');
           promptInput.current?.focus();
         }}>{t('Новый диалог')}</button>

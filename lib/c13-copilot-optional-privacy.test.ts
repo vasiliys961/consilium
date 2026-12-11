@@ -68,7 +68,7 @@ test('C13: specialist handoff is a prepared local draft, never an automatic clin
  const specialist=file('app/consult/page.tsx');
  const handoff=file('lib/copilot-consult-handoff.ts');
  assert.match(copilot,/storeCopilotConsultDraft\(draft,Date\.now\(\),\{specialty:target\?\.specialty,caseId\}\)/);
- assert.match(copilot,/router\.push\('\/consult'\)/);
+ assert.match(copilot,/openModule\('\/consult'\)/);
  assert.match(specialist,/consumeCopilotConsultDraft\(\)/);
  assert.match(specialist,/setDrafts\(current=>/);
  assert.match(handoff,/window\.sessionStorage\.removeItem\(KEY\)/);
@@ -78,10 +78,11 @@ test('C13: specialist handoff is a prepared local draft, never an automatic clin
 
 test('C13: microphone is opt-in dictation and cannot send text or trigger a clinical action',()=>{
  const source=file('app/components/physician-task-assistant.tsx');
- assert.match(source,/onClick=\{toggleVoice\}/);
- assert.doesNotMatch(source,/checked=\{voiceConsent\}/);
- assert.match(source,/instance\.start\(\)/);
- assert.match(source,/setText\(previous=>/);
- assert.doesNotMatch(source,/Распознавание может выполняться службой браузера/);
+ assert.match(source,/<CaseVoiceInput/);
+ assert.match(source,/onText=\{phrase=>setText\(previous=>/);
+ const voice=file('app/components/case-voice-input.tsx');
+ assert.match(voice,/active\.current\|\|disabled\|\|!consent/);
+ assert.match(voice,/recipient\.current\(result\.text\.trim\(\)\)/);
+ assert.doesNotMatch(voice,/requestAnalysis|analyzeCase/);
  assert.doesNotMatch(source,/MediaRecorder|\/api\/transcribe/);
 });
