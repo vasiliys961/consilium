@@ -1,4 +1,5 @@
 'use client';
+import {observationSnapshot,pendingObservations,saveCaseFollowup} from '@/lib/case-followup';
 import {caseSourceLinks} from '@/lib/case-source-links';
 import {CaseSavedModuleResults} from './case-saved-module-results';
 import {setCaseTrashed} from '@/lib/casebook';
@@ -466,7 +467,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
                 throw new Error('Сервис вернул неполный результат.');
             const newestQuestion=snapshot.events.slice().reverse().find(event=>event.kind==='question')?.text||snapshot.question;
             const title=kind==='summary'?'Резюме разбора':newestQuestion||'Разбор материалов и клинических данных';
-            const entry:Analysis={id:crypto.randomUUID(),at:new Date().toISOString(),question:title,kind,dynamics,clinicalContext:snapshot.context,newFacts:snapshot.events.filter(event=>event.kind==='note'&&(!snapshot.analyses[0]||event.at>snapshot.analyses[0].at)).map(event=>event.text).join('\n\n'),context:input.text,inputSignature:caseSignature(snapshot),requestOptionsKey,materialsKey:input.materialsKey,visualEvidence:input.visualEvidence(value.visualReadings),reusedSources:input.reusedSources,result:value};
+            const entry:Analysis={observationSnapshot:observationSnapshot(snapshot),id:crypto.randomUUID(),at:new Date().toISOString(),question:title,kind,dynamics,clinicalContext:snapshot.context,newFacts:pendingObservations(snapshot).map(event=>event.text).join('\n\n'),context:input.text,inputSignature:caseSignature(snapshot),requestOptionsKey,materialsKey:input.materialsKey,visualEvidence:input.visualEvidence(value.visualReadings),reusedSources:input.reusedSources,result:value};
             const {value:next,stored}=await commitClinicalAnalysis(snapshot,entry,{
                 question:pendingQuestion&&kind!=='summary'?'':caseQuestion,
                 note:newObservation?'':eventDrafts.note,decision:eventDrafts.decision,tab:'analysis',
@@ -525,10 +526,22 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         }
     }
     const dynamicsFiles=tab==='followup'&&current?newDynamicsFiles(current):[];
-    function analyzeDynamics(){
-        if(!current||!canAnalyze||saving||editingCurrent||(!eventDrafts.note.trim()&&!dynamicsFiles.length))return;
-        const dynamics={startedAt:new Date().toISOString(),files:dynamicsFiles.map(file=>file.name)};
-        void analyze(current,task,false,'analysis',caseQuestion.trim(),dynamics);
+    const dynamicsNotes=current?pendingObservations(current):[];
+    const followupSaving=useRef(false);
+    async function saveFollowup(){
+        if(!current||busy||saving||uploading||followupSaving.current||current.status!=='active')return null;
+        followupSaving.current=true;setSaving(true);
+        try{await flushDraft();const next=await saveCaseFollowup({...current,workspaceDraft:latestDraft.current?.workspaceDraft},eventDrafts.note);
+          setCurrent(next);setCases(old=>[next,...old.filter(value=>value.id!==next.id)]);setEventDrafts(old=>({...old,note:''}));setDirty(false);setNotice(t('Дополнение сохранено без анализа.'));return next;
+        }catch{setNotice(t('Не удалось сохранить дополнение. Текст сохранён в черновике; проверьте случай.'));return null;}
+        finally{followupSaving.current=false;setSaving(false);}
+    }
+    async function analyzeDynamics(){
+        if(!current||!canAnalyze||editingCurrent||(!eventDrafts.note.trim()&&!dynamicsNotes.length&&!dynamicsFiles.length))return;
+        const snapshot=eventDrafts.note.trim()?await saveFollowup():current;
+        if(!snapshot)return;
+        const dynamics={startedAt:new Date().toISOString(),files:newDynamicsFiles(snapshot).map(file=>file.name)};
+        void analyze(snapshot,task,false,'analysis',caseQuestion.trim()||goalQuestion,dynamics);
     }
     const previousQuestion=current?.events.slice().reverse().find(event=>event.kind==='question')?.text;
     const councilQuestion=(current?.analyses[0]?.kind==='summary'?'':previousQuestion)||current?.question||'Разберите клинические данные случая и предложите следующий шаг.';
@@ -632,9 +645,6 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         <details><summary>{t('Поиск публикаций и ссылки')}</summary>
           <Link href={moduleHref('link-collection',current.id)}>{t('Открыть поиск публикаций и коллекцию ссылок')} ↗</Link>
         </details>
-        <details><summary>{t('Медицинские калькуляторы')}</summary>
-          <Link href={moduleHref('calculators',current.id)}>{t('Открыть калькуляторы')} ↗</Link>
-        </details>
         <div hidden={!mainView}><CaseMedicationPanel key={current.id} value={current} disabled={busy||current.status==='closed'} onCurrentChange={currentMedications=>update({currentMedications})} onLabelsChange={drugLabels=>update({drugLabels})} onSaveReview={async(id,text)=>{
           const latest=latestDraft.current;
           if(!latest||latest.id!==current.id||latest.status!=='active'||latest.deletedAt)return false;
@@ -693,18 +703,20 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         </p></details>}
       </section>
       {current.analyses.some(analysis=>analysis.result.clinicalDraft==='generated')&&
-        <button disabled={!canAnalyze} onClick={()=>askCase('summary')}>{t('Резюме разбора')}</button>}
+        <details><summary>{t('Сводка всей истории · платный запрос')}</summary><button disabled={!canAnalyze} onClick={()=>askCase('summary')}>{t('Сводка всей истории · платный запрос')}</button></details>}
       {runCase===current.id&&noticeBox}
     <div className={styles.heading}><div><p className={styles.eyebrow}>{t("СЛУЧАЙ ·")}{current.id.slice(0, 8)} {dirty ? t("· СОХРАНЯЕМ") : ''}</p><h1>{caseTitle(current,t('Новый клинический случай'))}</h1><p>{t("Создан")} {date(current.created)} · {current.status === 'active' ? t("В работе") : t("Завершён")}</p></div><details><summary>{t("Действия со случаем")}</summary><div className={styles.actions}><button disabled={busy} onClick={() => download(exportCase(current), `case-${current.id.slice(0, 8)}.md`, 'text/markdown')}>{t("↓ Экспорт")}</button><button disabled={busy} onClick={()=>void downloadDocx(current.title||t("Протокол осмотра"),exportCase(current),answerLocale).catch(()=>setNotice(t("Не удалось создать DOCX")))}>{t("Бланк DOCX")}</button>{current.analyses[0]?.result.clinicalDraft==='generated'?<button type="button" className={styles.primary} disabled={busy} onClick={()=>setProtocolOffer({caseId:current.id,analysisId:current.analyses[0].id})}>{t("Протокол осмотра")}</button>:<Link className={styles.primary} href={`/protocol/case?case=${encodeURIComponent(current.id)}&locale=${encodeURIComponent(answerLocale)}`} onClick={event=>{if(dirty||!cases.some(item=>item.id===current.id)){event.preventDefault();void save().then(saved=>{if(saved)router.push(`/protocol/case?case=${encodeURIComponent(current.id)}&locale=${encodeURIComponent(answerLocale)}`);});}}}>{t("Протокол осмотра")}</Link>}<button type="button" disabled={busy||uploading||saving||current.status!=='active'} onClick={()=>void openExistingAmbientFromCase()}>{t("Записать приём")}</button><Link href={moduleHref('radiology',current.id)} onClick={event=>{if(dirty){event.preventDefault();void save().then(saved=>{if(saved)router.push(moduleHref('radiology',current.id));});}}}>{t("Opus Radiology")}</Link><button className={styles.primary} disabled={busy || uploading} onClick={() => void save()}>{t("Сохранить случай")}</button></div></details></div>
       {current.analyses.length>0&&<CaseFeed value={current} busy={busy} onDecision={()=>goToTab('decision')}/>}
     </>}
-    {(tab === 'followup' || tab === 'decision') && <>{tab==='decision'&&<div className={styles.decisionDraft}><h3>{t('Проект решения по резюме')}</h3>{current.decisionDraft?<><p>{t('Это предложение модели. Перенесите его в поле ниже, проверьте и отредактируйте перед добавлением записи.')}</p>{current.analyses[0]?.id!==current.decisionDraft.analysisId&&<p role="status">{t('После этого резюме появились новые этапы. Обновите резюме перед решением.')}</p>}<details><summary>{t('Посмотреть проект и уточняющие вопросы')}</summary><pre>{current.decisionDraft.text}</pre></details><button disabled={busy||current.status==='closed'} onClick={()=>setEventDrafts(value=>({...value,decision:current.decisionDraft!.text}))}>{t('Взять за основу и редактировать')}</button></>:<p>{t('Сначала нажмите «Резюме разбора» во вкладке «Разбор». Здесь появится проект решения и вопросы для уточнения.')}</p>}</div>}<h2>{tab === 'followup' ? t("Наблюдение в динамике") : t("Решение лечащего врача")}</h2><p className={styles.muted}>{tab === 'followup' ? t("Добавьте наблюдение, файлы обследований или и то и другое.") : t("Зафиксируйте принятый план, изменения к черновику и сроки контроля. Запись не является электронной подписью.")}</p><textarea rows={5} disabled={busy||saving} aria-label={t("Новая запись")} readOnly={current.status==='closed'} value={eventText} onChange={e => {const text=e.target.value;setEventDrafts(value=>({...value,[eventKind]:text}));}} placeholder={tab === 'followup' ? t("Что изменилось с предыдущего визита?") : t("Ваше решение и обоснование…")}/>{tab==='followup'&&!editingCurrent&&<>
+    {(tab === 'followup' || tab === 'decision') && <>{tab==='decision'&&<div className={styles.decisionDraft}><h3>{t('Проект решения по резюме')}</h3>{current.decisionDraft?<><p>{t('Это предложение модели. Перенесите его в поле ниже, проверьте и отредактируйте перед добавлением записи.')}</p>{current.analyses[0]?.id!==current.decisionDraft.analysisId&&<p role="status">{t('После этого резюме появились новые этапы. Обновите резюме перед решением.')}</p>}<details><summary>{t('Посмотреть проект и уточняющие вопросы')}</summary><pre>{current.decisionDraft.text}</pre></details><button disabled={busy||current.status==='closed'} onClick={()=>setEventDrafts(value=>({...value,decision:current.decisionDraft!.text}))}>{t('Взять за основу и редактировать')}</button></>:<p>{t('Сначала нажмите «Резюме разбора» во вкладке «Разбор». Здесь появится проект решения и вопросы для уточнения.')}</p>}</div>}<h2>{tab === 'followup' ? t("Дополнить случай") : t("Решение лечащего врача")}</h2><p className={styles.muted}>{tab === 'followup' ? t("Добавьте наблюдение, файлы обследований или и то и другое.") : t("Зафиксируйте принятый план, изменения к черновику и сроки контроля. Запись не является электронной подписью.")}</p><textarea rows={5} disabled={busy||saving} aria-label={t("Новая запись")} readOnly={current.status==='closed'} value={eventText} onChange={e => {const text=e.target.value;setEventDrafts(value=>({...value,[eventKind]:text}));}} placeholder={tab === 'followup' ? t("Что изменилось с предыдущего визита?") : t("Ваше решение и обоснование…")}/>{tab==='followup'&&!editingCurrent&&<>
       <CaseFilePicker label="Добавить файлы" disabled={busy||uploading||saving||current.status==='closed'} onFiles={files=>addFiles(files)}/>
       {uploading&&<p role="status">{t('Подготавливаем материалы…')}</p>}
+      <details><summary>{t('Цель разбора')}</summary><select aria-label={t('Цель разбора')} value={goal} disabled={busy} onChange={event=>setGoal(event.target.value as typeof goal)}><option value="question">{t('Ответить на вопрос')}</option><option value="clinical">{t('Диагноз')}</option><option value="workup">{t('План обследований')}</option><option value="management">{t('Лечебная тактика')}</option></select></details>
+      {dynamicsNotes.length>0&&<p role="status">{t('Ожидает разбора')} · {dynamicsNotes.length}</p>}
       {dynamicsFiles.length>0&&<section aria-label={t('Файлы для разбора в динамике')}>{renderMaterialRows(current,dynamicsFiles)}</section>}
     </>}
-    <div className={styles.actions}>{(tab==='decision'||editingCurrent)&&<button disabled={busy||saving||current.status==='closed'||!eventText.trim()} onClick={()=>addEvent()}>{t(editingCurrent?'Сохранить правку':'Добавить запись')}</button>}{editingCurrent&&<button onClick={()=>{setEditingEvent(undefined);setEventDrafts(value=>({...value,[eventKind]:''}));}}>{t('Отменить правку')}</button>}{!editingCurrent&&(tab==='followup'
-      ?<button type="button" className={styles.primary} disabled={!canAnalyze||saving||(!eventText.trim()&&!dynamicsFiles.length)} onClick={analyzeDynamics}>{t('Добавить в разбор и продолжить')}</button>
+    <div className={styles.actions}>{(tab==='decision'||editingCurrent)&&<button disabled={busy||saving||current.status==='closed'||!eventText.trim()} onClick={()=>addEvent()}>{t(editingCurrent?'Сохранить правку':'Добавить запись')}</button>}{tab==='followup'&&!editingCurrent&&<button disabled={busy||saving||uploading||current.status==='closed'||(!eventText.trim()&&!dynamicsFiles.length)} onClick={()=>void saveFollowup()}>{t('Сохранить дополнение')}</button>}{editingCurrent&&<button onClick={()=>{setEditingEvent(undefined);setEventDrafts(value=>({...value,[eventKind]:''}));}}>{t('Отменить правку')}</button>}{!editingCurrent&&(tab==='followup'
+      ?<button type="button" className={styles.primary} disabled={!canAnalyze||saving||(!eventText.trim()&&!dynamicsNotes.length&&!dynamicsFiles.length)} onClick={()=>void analyzeDynamics()}>{t('Разобрать обновление')}</button>
       :<button type="button" className={styles.primary} disabled={!canAnalyze||!eventText.trim()} onClick={()=>addEvent(true)}>{t('Добавить запись и разобрать')}</button>)}</div><div className={styles.timeline}>{current.events.filter(e => e.kind === eventKind).slice().reverse().map(e => <article key={e.id}><small>{date(e.at)}{e.editedAt?' · '+t('Изменено')+' '+date(e.editedAt):''}</small><p>{e.text}</p><button disabled={busy||current.status==='closed'} onClick={()=>{setEditingEvent(e.id);setEventDrafts(value=>({...value,[eventKind]:e.text}));}}>{t('Редактировать запись')}</button>{e.revisions?.length?<details><summary>{t('История правок')} · {e.revisions.length}</summary>{e.revisions.map((revision,index)=><section key={index}><small>{date(revision.at)}</small><p>{revision.text}</p></section>)}</details>:null}</article>)}</div>{tab==='decision'&&current.status==='active'&&<button className={styles.primary} disabled={busy||saving} onClick={()=>void finishCase()}>{t('Завершить и сохранить случай')}</button>}{tab === 'decision' && <label>{t("Статус случая")}<select disabled={busy} value={current.status} onChange={e => {if(e.target.value==='closed')void finishCase();else void storeTransition({...current,status:'active',closedAt:undefined,updated:new Date().toISOString()},'Случай возвращён в работу.');}}><option value="active">{t("В работе")}</option><option value="closed">{t("Завершён")}</option></select></label>}</>}
 
     </section></div>

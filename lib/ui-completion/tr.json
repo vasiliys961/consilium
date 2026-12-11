@@ -893,5 +893,17 @@
   "Ранее сохранённые результаты": "Önceden kaydedilen sonuçlar",
   "Стандартный · Sonnet 5.5": "Standart · Sonnet 5.5",
   "Расширенный · Opus 5.5": "Gelişmiş · Opus 5.5",
-  "Включая оценку поиска источников; цена зависит от контекста и ответа.": "Kaynak arama tahminini içerir; maliyet bağlama ve yanıta bağlıdır."
+  "Включая оценку поиска источников; цена зависит от контекста и ответа.": "Kaynak arama tahminini içerir; maliyet bağlama ve yanıta bağlıdır.",
+  "Дополнить случай": "Vakayı güncelle",
+  "Сохранить дополнение": "Güncellemeyi kaydet",
+  "Разобрать обновление": "Güncellemeyi analiz et",
+  "Дополнение сохранено без анализа.": "Güncelleme analiz yapılmadan kaydedildi.",
+  "Не удалось сохранить дополнение. Текст сохранён в черновике; проверьте случай.": "Güncelleme kaydedilemedi. Metin taslakta duruyor; vakayı kontrol edin.",
+  "Ожидает разбора": "Analiz bekliyor",
+  "Итог разбора": "Analiz özeti",
+  "Предыдущий итог · новые данные ещё не учтены": "Önceki özet · yeni veriler henüz dahil değil",
+  "Сводка всей истории · платный запрос": "Tüm geçmişi özetle · ücretli istek",
+  "Сохраните новые наблюдения без анализа. Позже нажмите «Разобрать обновление»: сохранённый текст не нужно вводить повторно.": "Gözlemleri analiz yapmadan kaydedin. Daha sonra metni tekrar girmeden Güncellemeyi analiz et seçeneğini kullanın.",
+  "Выберите Standard (Sonnet) или Advanced (Opus) до первого вопроса. Длина ответа выбирается отдельно. В учебном режиме используется Haiku. Проверьте оценку стоимости и отправляемые материалы.": "İlk sorudan önce Standard (Sonnet) veya Advanced (Opus) seçin. Yanıt uzunluğu ayrıdır. Eğitimde Haiku kullanılır. Göndermeden önce tahmini ve materyalleri inceleyin.",
+  "Итог уже входит в завершённый разбор. После новых данных или неудачной попытки прежний итог отмечен как предыдущий. Сводка всей истории — отдельный платный запрос.": "Tamamlanan analiz özeti içerir. Yeni veri veya başarısız denemeden sonra eski özet önceki olarak işaretlenir. Tüm geçmişi özetlemek ayrı ücretli istektir."
 }

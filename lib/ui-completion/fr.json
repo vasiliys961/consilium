@@ -900,5 +900,17 @@
   "Ранее сохранённые результаты": "Résultats enregistrés précédents",
   "Стандартный · Sonnet 5.5": "Standard · Sonnet 5.5",
   "Расширенный · Opus 5.5": "Avancé · Opus 5.5",
-  "Включая оценку поиска источников; цена зависит от контекста и ответа.": "Inclut une estimation de recherche ; le coût dépend du contexte et de la réponse."
+  "Включая оценку поиска источников; цена зависит от контекста и ответа.": "Inclut une estimation de recherche ; le coût dépend du contexte et de la réponse.",
+  "Дополнить случай": "Compléter le cas",
+  "Сохранить дополнение": "Enregistrer l’ajout",
+  "Разобрать обновление": "Analyser l’ajout",
+  "Дополнение сохранено без анализа.": "Ajout enregistré sans analyse.",
+  "Не удалось сохранить дополнение. Текст сохранён в черновике; проверьте случай.": "Enregistrement impossible. Le texte reste dans le brouillon ; vérifiez le cas.",
+  "Ожидает разбора": "En attente d’analyse",
+  "Итог разбора": "Synthèse de l’analyse",
+  "Предыдущий итог · новые данные ещё не учтены": "Synthèse précédente · nouvelles données non intégrées",
+  "Сводка всей истории · платный запрос": "Résumer tout l’historique · requête payante",
+  "Сохраните новые наблюдения без анализа. Позже нажмите «Разобрать обновление»: сохранённый текст не нужно вводить повторно.": "Enregistrez les observations sans analyse. Choisissez ensuite Analyser l’ajout sans ressaisir le texte.",
+  "Выберите Standard (Sonnet) или Advanced (Opus) до первого вопроса. Длина ответа выбирается отдельно. В учебном режиме используется Haiku. Проверьте оценку стоимости и отправляемые материалы.": "Choisissez Standard (Sonnet) ou Advanced (Opus) avant la première question. La longueur est indépendante. Le mode formation utilise Haiku. Vérifiez l’estimation et les éléments envoyés.",
+  "Итог уже входит в завершённый разбор. После новых данных или неудачной попытки прежний итог отмечен как предыдущий. Сводка всей истории — отдельный платный запрос.": "L’analyse terminée contient déjà sa synthèse. Après de nouvelles données ou un échec, l’ancienne synthèse reste indiquée comme précédente. Résumer tout l’historique est une requête payante distincte."
 }

@@ -896,5 +896,17 @@
   "Ранее сохранённые результаты": "Hasil tersimpan sebelumnya",
   "Стандартный · Sonnet 5.5": "Standar · Sonnet 5.5",
   "Расширенный · Opus 5.5": "Lanjutan · Opus 5.5",
-  "Включая оценку поиска источников; цена зависит от контекста и ответа.": "Termasuk perkiraan pencarian sumber; biaya bergantung pada konteks dan jawaban."
+  "Включая оценку поиска источников; цена зависит от контекста и ответа.": "Termasuk perkiraan pencarian sumber; biaya bergantung pada konteks dan jawaban.",
+  "Дополнить случай": "Perbarui kasus",
+  "Сохранить дополнение": "Simpan pembaruan",
+  "Разобрать обновление": "Analisis pembaruan",
+  "Дополнение сохранено без анализа.": "Pembaruan disimpan tanpa analisis.",
+  "Не удалось сохранить дополнение. Текст сохранён в черновике; проверьте случай.": "Pembaruan gagal disimpan. Teks tetap di draf; periksa kasus.",
+  "Ожидает разбора": "Menunggu analisis",
+  "Итог разбора": "Ringkasan analisis",
+  "Предыдущий итог · новые данные ещё не учтены": "Ringkasan sebelumnya · data baru belum disertakan",
+  "Сводка всей истории · платный запрос": "Ringkas seluruh riwayat · permintaan berbayar",
+  "Сохраните новые наблюдения без анализа. Позже нажмите «Разобрать обновление»: сохранённый текст не нужно вводить повторно.": "Simpan pengamatan tanpa analisis. Nanti pilih Analisis pembaruan tanpa mengetik ulang teks.",
+  "Выберите Standard (Sonnet) или Advanced (Opus) до первого вопроса. Длина ответа выбирается отдельно. В учебном режиме используется Haiku. Проверьте оценку стоимости и отправляемые материалы.": "Pilih Standard (Sonnet) atau Advanced (Opus) sebelum pertanyaan pertama. Panjang jawaban terpisah. Mode latihan memakai Haiku. Periksa estimasi dan materi sebelum mengirim.",
+  "Итог уже входит в завершённый разбор. После новых данных или неудачной попытки прежний итог отмечен как предыдущий. Сводка всей истории — отдельный платный запрос.": "Analisis selesai sudah memuat ringkasan. Setelah data baru atau kegagalan, ringkasan lama ditandai sebagai sebelumnya. Ringkasan seluruh riwayat adalah permintaan berbayar terpisah."
 }

@@ -1,6 +1,7 @@
 'use client';
 import {imageModelLabel} from '@/packages/medical-images/routing';
 import {memo} from 'react';
+import {latestCaseSummary} from '@/lib/case-followup';
 import {analysisDisplayTitle} from '@/lib/case-result-display';
 import ReactMarkdown from 'react-markdown';
 import {caseSignature,type ClinicalCase} from '@/lib/casebook';
@@ -17,6 +18,7 @@ import styles from '@/app/workspace.module.css';
 const roleNames={hypothesis:'Гипотезы',testChooser:'Обследования',challenger:'Критическая проверка',stewardship:'Безопасность лечения',checklist:'Итог консилиума'};
 export const CaseFeed=memo(function CaseFeed({value,busy,onCouncil,onDecision}:{value:ClinicalCase;busy:boolean;onCouncil?:()=>void;onDecision:()=>void}){
  const {t,language}=useWorkspaceLanguage();
+ const savedSummary=latestCaseSummary(value);
  const dynamicsLabel=(analysis:ClinicalCase['analyses'][number])=>analysis.dynamics
   ? ' · '+t('Разбор в динамике')+' · '+new Date(analysis.dynamics.startedAt).toLocaleString(language,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
   : '';
@@ -24,6 +26,7 @@ export const CaseFeed=memo(function CaseFeed({value,busy,onCouncil,onDecision}:{
  const firstStudy=new Map<string,string>();
  for(const analysis of value.analyses.slice().reverse())for(const report of analysis.result.draft.studyReports??[]){const key=JSON.stringify(report);if(!firstStudy.has(key))firstStudy.set(key,analysis.id);}
  return <section aria-label={t('Лента разбора')} className={styles.feed}>
+  {savedSummary&&savedSummary.analysis!==value.analyses[0]&&<section role="note"><h3>{t('Предыдущий итог · новые данные ещё не учтены')}</h3><ReactMarkdown skipHtml disallowedElements={['img','a']} unwrapDisallowed>{savedSummary.analysis.result.draft.summary}</ReactMarkdown></section>}
   {value.analyses.map((analysis,index)=>{
    const result=analysis.result;const number=value.analyses.length-index;const newest=index===0;
    const reports=result.draft.studyReports??[];
@@ -46,7 +49,7 @@ export const CaseFeed=memo(function CaseFeed({value,busy,onCouncil,onDecision}:{
     </details>}
     {newest&&analysis.inputSignature&&analysis.inputSignature!==caseSignature(value)&&<p role="status">{t('После этого разбора данные случая изменились. Учтите новые сведения перед решением; прежний ответ не пересчитывался.')}</p>}
     <section className={styles.feedAnswer}>
-      <h4>{t(result.clinicalDraft==='generated'?'Ответ на вопрос врача':'Разбор не завершён')}</h4>
+      <h4>{t(result.clinicalDraft==='generated'?(newest&&latestCaseSummary(value)?.previous?'Предыдущий итог · новые данные ещё не учтены':'Итог разбора'):'Разбор не завершён')}</h4>
       <ReactMarkdown skipHtml disallowedElements={['img','a']} unwrapDisallowed>{result.draft.summary}</ReactMarkdown>
     </section>
     <ClinicalSourcesPanel value={value} analysis={analysis} index={index}/>
@@ -102,7 +105,7 @@ export const CaseFeed=memo(function CaseFeed({value,busy,onCouncil,onDecision}:{
 
     {result.draft.statements.length>0&&<details><summary>{t('Утверждения и привязка к источникам')} · {result.draft.statements.length}</summary>{result.draft.statements.map((statement,i)=><p key={i}>{statement.text}<br/><small>{statement.source||t('Источник не подтверждён · вывод модели')}{statement.held?' · '+t('ТРЕБУЕТ ПРОВЕРКИ'):''}</small></p>)}</details>}
     <details><summary>{t('Что обработано и расход')}</summary>{result.ledger.map((entry,i)=><p key={i}>{entry.source} · {entry.status==='read'?t('прочитано'):t('не оценено')}{entry.reason?' · '+entry.reason:''}</p>)}{result.unassessed.length>0&&<p>{t('Не оценено:')} {result.unassessed.join(', ')}</p>}<p>${result.cost.totalUsd.toFixed(4)}{result.cost.usageComplete===false?' · '+t('Расчётная стоимость неполная'):''}</p><details><summary>{t('Контекст этого этапа')}</summary><pre>{analysis.context}</pre></details></details>
-    {newest&&analysis.kind==='summary'&&<button disabled={busy} onClick={onDecision}>{t('Открыть проект решения врача →')}</button>}
+    {newest&&analysis.kind==='summary'&&result.clinicalDraft==='generated'&&<button disabled={busy} onClick={onDecision}>{t('Открыть проект решения врача →')}</button>}
     {newest&&value.analyses.length>1&&<nav aria-label={t('Перейти к предыдущему разбору')} className={styles.feedIndex}><h4>{t('Ранее в разборе')}</h4>{value.analyses.slice(1).map((earlier,i)=><div key={earlier.id}><a href={`#analysis-${earlier.id}`}>{value.analyses.length-i-1}. {t(analysisDisplayTitle(earlier))}{dynamicsLabel(earlier)}</a>{(earlier.result.draft.studyReports??[]).filter(report=>firstStudy.get(JSON.stringify(report))===earlier.id).map((report,j)=><small key={j}> · {report.source} · {report.modality}</small>)}</div>)}</nav>}
    </article>;
    return newest ? entry : <details key={analysis.id}><summary>{t('Предыдущий разбор')} {number} · {t(analysisDisplayTitle(analysis))}{dynamicsLabel(analysis)}</summary>{entry}</details>;

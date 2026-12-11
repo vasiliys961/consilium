@@ -11,7 +11,7 @@ import { ecgEvidenceText, radiologyEvidenceText, type RadiologyModuleReport } fr
 export type Event = { moduleResult?:{module:'ecg'|'images'|'ultrasound'|'sonopus';sources:Array<{key:string;name:string}>}; id: string; at: string; kind: 'note' | 'decision' | 'question'; text: string; editedAt?:string; revisions?:Array<{at:string;text:string}> };
 type VisualEvidence = { key: string; readings: NonNullable<CaseResult['visualReadings']>; items?: Array<{fileKey:string; reading:NonNullable<CaseResult['visualReadings']>[number]}> };
 export type AnalysisKind = 'question' | 'analysis' | 'management' | 'council' | 'summary';
-export type Analysis = { requestOptionsKey?: string; question?:string; kind?:AnalysisKind; clinicalContext?:string; newFacts?:string; dynamics?:{startedAt:string;files:string[]}; reusedSources?:string[]; inputSignature?: string; materialsKey?: string; visualEvidence?: VisualEvidence; id: string; at: string; context: string; result: CaseResult };
+export type Analysis = { observationSnapshot?:Array<{id:string;text:string;editedAt?:string}>; requestOptionsKey?: string; question?:string; kind?:AnalysisKind; clinicalContext?:string; newFacts?:string; dynamics?:{startedAt:string;files:string[]}; reusedSources?:string[]; inputSignature?: string; materialsKey?: string; visualEvidence?: VisualEvidence; id: string; at: string; context: string; result: CaseResult };
 export type ClinicalCase = {
   hubExternalResults?:import('../packages/intelligence-hub/external-result.ts').HubExternalResult[];
   hubImports?:import('../packages/intelligence-hub/types.ts').HubResult[];
@@ -278,6 +278,20 @@ export async function persistCase(value:ClinicalCase,remove=false,lifecycle=fals
   // Late module returns and old tabs must never resurrect or modify an inactive case.
   if(!remove&&!lifecycle&&latest&&(latest.deletedAt||latest.status==='closed'))throw Error('case_not_active');
   await writeVaultCase(value,remove,lifecycle);
+ });
+}
+/** Append an observation atomically; stale editors cannot overwrite another tab's work. */
+export async function persistFollowupObservation(snapshot:ClinicalCase,text:string,id:string):Promise<ClinicalCase>{
+ return serialCaseWrite(snapshot.id,async()=>{
+  const latest=await readVaultCaseById(snapshot.id);
+  if(!latest||latest.deletedAt||latest.status!=='active')throw Error('case_not_active');
+  if(latest.events.some(event=>event.id===id))return latest;
+  if(caseSignature(latest)!==caseSignature(snapshot))throw Error('case_followup_changed');
+  const at=new Date(Math.max(Date.now(),Date.parse(latest.updated)+1)).toISOString();
+  const note=text.trim();const editor=latest.workspaceDraft??snapshot.workspaceDraft;
+  const next:ClinicalCase={...latest,updated:at,events:note?[...latest.events,{id,at,kind:'note',text:note}]:latest.events,
+   workspaceDraft:{question:'',decision:'',tab:'followup',...editor,note:editor?.note.trim()===note?'':editor?.note??''}};
+  await writeVaultCase(next);return next;
  });
 }
 export async function setCaseTrashed(id:string,restore=false):Promise<ClinicalCase>{

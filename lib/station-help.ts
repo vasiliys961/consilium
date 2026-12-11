@@ -8,6 +8,9 @@ export const stationHelpTasks=[
 ] as const;
 
 export const stationHelpSections=[
+ {title:'Модель ответа',en:'Choose Standard (Sonnet) or Advanced (Opus) before the first question. Answer length is separate. Training uses Haiku. Check the estimate and review outgoing materials before sending.',ru:'Выберите Standard (Sonnet) или Advanced (Opus) до первого вопроса. Длина ответа выбирается отдельно. В учебном режиме используется Haiku. Проверьте оценку стоимости и отправляемые материалы.'},
+ {title:'Дополнить случай',en:'Save observations without analysis. Later select Analyze update without re-entering saved text.',ru:'Сохраните новые наблюдения без анализа. Позже нажмите «Разобрать обновление»: сохранённый текст не нужно вводить повторно.'},
+ {title:'Итог разбора',en:'The completed analysis already contains its summary. New data or a failed attempt leave the earlier summary marked as previous. Summarizing the full history is a separate paid request.',ru:'Итог уже входит в завершённый разбор. После новых данных или неудачной попытки прежний итог отмечен как предыдущий. Сводка всей истории — отдельный платный запрос.'},
   {
     "title": "Самостоятельные инструменты",
     "en": "Open a tool from Home without creating a case. Home opens the start screen; Return to case returns without saving. To keep a result, choose Save and return.",

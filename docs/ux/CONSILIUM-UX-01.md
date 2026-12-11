@@ -211,3 +211,12 @@ Standard selects Sonnet 5.5; Advanced selects Opus 5.5 before the first question
 Validation: 16 focused specialist/mode/locale tests passed. Initial root TypeScript exposed a legacy test requiring Sol as a consultation choice; its expectation is updated to the owner-requested Standard/Sonnet and Advanced/Opus pair. Root TypeScript recheck follows that correction. Tests exercise both initial models with both lengths, no-retry call counts and training policy. Browser verification follows installation; no new paid calls made.
 
 Correction verified: root TypeScript passed after updating the stale Sol-choice assertion; all 19 related specialist/model/locale/role-guide tests passed.
+
+
+## Owner follow-up: durable observations and existing summaries · 11 December 2026
+
+The visible Update case route separates Save update from Analyze update. Text-only observations persist atomically without a configured model or analysis; the original event history and case ID remain intact. A stale editor cannot overwrite a concurrently changed case. New requests record the exact observation revision snapshot; only a successful clinical synthesis consumes that snapshot. Reload, failed/unavailable output, cancellation before completion and later corrections keep unassessed observations available for an explicit retry without retyping. Files remain on the existing selected-material/review path. The default case flow no longer embeds calculators; the independent tool remains accessible through modules.
+
+A completed answer is visibly labelled Analysis summary. After new data or a failed attempt, the last complete summary remains explicitly previous, never silently recalculated. Summarize full history is a separate disclosed paid command. An unavailable summary cannot offer a generated physician-decision project. Short EN-first Help and all nine additional locale catalogs describe the new workflow.
+
+Validation: 21 focused persistence/continuity/casebook/locale tests and root TypeScript passed; the three locale checks passed again after Help additions. The text-only regression saves, reloads, commits an explicit mocked failure, then mocked success without re-entry, checks one event, and makes a later correction pending again. Another test edits an observation while a delayed earlier request succeeds; that correction stays pending. Stale/closed writes are refused. These are offline synthetic outcomes, not provider/model responses. Browser acceptance follows source installation.

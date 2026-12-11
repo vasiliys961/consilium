@@ -895,5 +895,17 @@
   "Ранее сохранённые результаты": "Resultados guardados anteriores",
   "Стандартный · Sonnet 5.5": "Estándar · Sonnet 5.5",
   "Расширенный · Opus 5.5": "Avanzado · Opus 5.5",
-  "Включая оценку поиска источников; цена зависит от контекста и ответа.": "Incluye una estimación de búsqueda; el coste depende del contexto y la respuesta."
+  "Включая оценку поиска источников; цена зависит от контекста и ответа.": "Incluye una estimación de búsqueda; el coste depende del contexto y la respuesta.",
+  "Дополнить случай": "Actualizar caso",
+  "Сохранить дополнение": "Guardar actualización",
+  "Разобрать обновление": "Analizar actualización",
+  "Дополнение сохранено без анализа.": "Actualización guardada sin análisis.",
+  "Не удалось сохранить дополнение. Текст сохранён в черновике; проверьте случай.": "No se pudo guardar. El texto sigue en el borrador; revise el caso.",
+  "Ожидает разбора": "Pendiente de análisis",
+  "Итог разбора": "Resumen del análisis",
+  "Предыдущий итог · новые данные ещё не учтены": "Resumen anterior · datos nuevos aún no incluidos",
+  "Сводка всей истории · платный запрос": "Resumir todo el historial · solicitud de pago",
+  "Сохраните новые наблюдения без анализа. Позже нажмите «Разобрать обновление»: сохранённый текст не нужно вводить повторно.": "Guarde observaciones sin análisis. Después seleccione Analizar actualización sin volver a introducir el texto.",
+  "Выберите Standard (Sonnet) или Advanced (Opus) до первого вопроса. Длина ответа выбирается отдельно. В учебном режиме используется Haiku. Проверьте оценку стоимости и отправляемые материалы.": "Elija Standard (Sonnet) o Advanced (Opus) antes de preguntar. La longitud es independiente. El modo educativo usa Haiku. Revise la estimación y los materiales antes de enviar.",
+  "Итог уже входит в завершённый разбор. После новых данных или неудачной попытки прежний итог отмечен как предыдущий. Сводка всей истории — отдельный платный запрос.": "El análisis completado ya contiene su resumen. Tras datos nuevos o un fallo, el resumen anterior se marca como previo. Resumir todo el historial es una solicitud de pago separada."
 }

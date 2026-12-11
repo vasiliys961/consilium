@@ -896,5 +896,17 @@
   "Ранее сохранённые результаты": "Resultados salvos anteriores",
   "Стандартный · Sonnet 5.5": "Padrão · Sonnet 5.5",
   "Расширенный · Opus 5.5": "Avançado · Opus 5.5",
-  "Включая оценку поиска источников; цена зависит от контекста и ответа.": "Inclui estimativa de busca; o custo depende do contexto e da resposta."
+  "Включая оценку поиска источников; цена зависит от контекста и ответа.": "Inclui estimativa de busca; o custo depende do contexto e da resposta.",
+  "Дополнить случай": "Atualizar caso",
+  "Сохранить дополнение": "Salvar atualização",
+  "Разобрать обновление": "Analisar atualização",
+  "Дополнение сохранено без анализа.": "Atualização salva sem análise.",
+  "Не удалось сохранить дополнение. Текст сохранён в черновике; проверьте случай.": "Não foi possível salvar. O texto permanece no rascunho; confira o caso.",
+  "Ожидает разбора": "Aguardando análise",
+  "Итог разбора": "Resumo da análise",
+  "Предыдущий итог · новые данные ещё не учтены": "Resumo anterior · novos dados ainda não incluídos",
+  "Сводка всей истории · платный запрос": "Resumir todo o histórico · solicitação paga",
+  "Сохраните новые наблюдения без анализа. Позже нажмите «Разобрать обновление»: сохранённый текст не нужно вводить повторно.": "Salve observações sem análise. Depois selecione Analisar atualização sem redigitar o texto.",
+  "Выберите Standard (Sonnet) или Advanced (Opus) до первого вопроса. Длина ответа выбирается отдельно. В учебном режиме используется Haiku. Проверьте оценку стоимости и отправляемые материалы.": "Escolha Standard (Sonnet) ou Advanced (Opus) antes da primeira pergunta. O tamanho é independente. O treinamento usa Haiku. Confira a estimativa e os materiais antes de enviar.",
+  "Итог уже входит в завершённый разбор. После новых данных или неудачной попытки прежний итог отмечен как предыдущий. Сводка всей истории — отдельный платный запрос.": "A análise concluída já contém o resumo. Após novos dados ou falha, o resumo anterior fica marcado. Resumir todo o histórico é uma solicitação paga separada."
 }

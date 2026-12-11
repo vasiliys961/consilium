@@ -717,5 +717,17 @@
   "Ранее сохранённые результаты": "Earlier saved results",
   "Стандартный · Sonnet 5.5": "Standard · Sonnet 5.5",
   "Расширенный · Opus 5.5": "Advanced · Opus 5.5",
-  "Включая оценку поиска источников; цена зависит от контекста и ответа.": "Includes an estimate for source search; cost depends on context and response."
+  "Включая оценку поиска источников; цена зависит от контекста и ответа.": "Includes an estimate for source search; cost depends on context and response.",
+  "Дополнить случай": "Update case",
+  "Сохранить дополнение": "Save update",
+  "Разобрать обновление": "Analyze update",
+  "Дополнение сохранено без анализа.": "Update saved without analysis.",
+  "Не удалось сохранить дополнение. Текст сохранён в черновике; проверьте случай.": "Could not save update. Text remains in the draft; check the case.",
+  "Ожидает разбора": "Awaiting analysis",
+  "Итог разбора": "Analysis summary",
+  "Предыдущий итог · новые данные ещё не учтены": "Previous summary · new data not yet included",
+  "Сводка всей истории · платный запрос": "Summarize full history · paid request",
+  "Сохраните новые наблюдения без анализа. Позже нажмите «Разобрать обновление»: сохранённый текст не нужно вводить повторно.": "Save observations without analysis. Later select Analyze update without re-entering saved text.",
+  "Выберите Standard (Sonnet) или Advanced (Opus) до первого вопроса. Длина ответа выбирается отдельно. В учебном режиме используется Haiku. Проверьте оценку стоимости и отправляемые материалы.": "Choose Standard (Sonnet) or Advanced (Opus) before the first question. Answer length is separate. Training uses Haiku. Check the estimate and review outgoing materials before sending.",
+  "Итог уже входит в завершённый разбор. После новых данных или неудачной попытки прежний итог отмечен как предыдущий. Сводка всей истории — отдельный платный запрос.": "The completed analysis already contains its summary. New data or a failed attempt leave the earlier summary marked as previous. Summarizing the full history is a separate paid request."
 }
