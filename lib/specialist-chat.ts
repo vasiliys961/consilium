@@ -92,7 +92,7 @@ async function planQuestion(input: ApprovedQuestion, env: Record<string, string 
   const result = await complete(env, {
     model: MODELS.sonnet,
     maxTokens: 700,
-    timeoutMs: 15000,
+    timeoutMs: 15000, retryInvalidResponse:false, maxRequests:1,
     messages: [
       { role: 'system', content: [
         'Classify the latest question from a physician. Use the earlier questions to resolve short follow-ups and abbreviations.',
@@ -136,14 +136,14 @@ export async function consultSpecialist(
   }
   const simple = plan?.complexity === 'simple' && !DECISION_REQUEST.test(latestQuestion(input.transcript));
   const depth = input.depth === 'auto' ? simple ? 'brief' : 'detailed' : input.depth;
-  const model = input.draft!==null ? MODELS.opus : MODELS.sonnet;
+  const model = input.draft!==null || input.model===MODELS.opus ? MODELS.opus : MODELS.sonnet;
   const userText = [input.transcript, input.draft ? REVIEW_MARKER + input.draft : '',
     sources.length ? '\n\nRetrieved source material:\n' + sourcePacket(sources) : '\n\nNo retrieved source material.'].join('');
   onStage?.('answering');
   const result = await complete(env, {
     model,
     maxTokens: depth === 'brief' && !input.draft ? 3200 : 6500,
-    timeoutMs: 100000,
+    timeoutMs: 100000, retryInvalidResponse:false, maxRequests:1,
     messages: [
       {
         role: 'system',

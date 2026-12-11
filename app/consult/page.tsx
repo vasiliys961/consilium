@@ -25,7 +25,7 @@ import { LOCALES, parseLocale, type Locale } from '@/lib/locale';
 import { cleanChatText } from '@/lib/privacy-chat';
 import { prepareChatSend, reviewBeforeSending } from '@/lib/privacy-client';
 import {
-  CONSULT_MODELS, REVIEW_MARKER, reviewModelFor, deepeningEstimate, type ConsultDepth, type ConsultModel, type ConsultReply, type ConsultStage,
+  CONSULT_MODELS, REVIEW_MARKER, reviewModelFor, deepeningEstimate, consultationEstimate, type ConsultDepth, type ConsultModel, type ConsultReply, type ConsultStage,
 } from '@/lib/specialist-options';
 import {
   ANSWER_MARKER, QUESTION_LIMIT, QUESTION_MARKER, SPECIALIST_PROFILES, consultationTranscript,
@@ -172,11 +172,11 @@ export default function ConsultPage() {
   }, [specialty, dialogue.turns.length, action?.kind, pending, preview]);
 
   const [draftLoaded,setDraftLoaded]=useState(false);
-  const draftRef=useRef({drafts,dialogues,attachments,specialty});draftRef.current={drafts,dialogues,attachments,specialty};
+  const draftRef=useRef({drafts,dialogues,attachments,specialty,model,depth,academic});draftRef.current={drafts,dialogues,attachments,specialty,model,depth,academic};
   useEffect(()=>{let active=true;void readVaultDraft<typeof draftRef.current>('consult').then(value=>{
-    if(!active)return;if(value){setDrafts(old=>({...value.drafts,...old}));setDialogues(old=>({...value.dialogues,...old}));setAttachments(old=>old.length?old:value.attachments??[]);if(SPECIALIST_PROFILES.some(p=>p.id===value.specialty))setSpecialty(value.specialty);}setDraftLoaded(true);
+    if(!active)return;if(value){if(value.model===MODELS.opus||value.model===MODELS.sonnet||value.model==='auto')setModel(value.model);if(value.depth==='brief'||value.depth==='detailed')setDepth(value.depth);if(typeof value.academic==='boolean')setAcademic(value.academic);setDrafts(old=>({...value.drafts,...old}));setDialogues(old=>({...value.dialogues,...old}));setAttachments(old=>old.length?old:value.attachments??[]);if(SPECIALIST_PROFILES.some(p=>p.id===value.specialty))setSpecialty(value.specialty);}setDraftLoaded(true);
   }).catch(()=>setError('Could not restore local draft / Не удалось восстановить локальный черновик'));return()=>{active=false;};},[]);
-  useEffect(()=>{if(!draftLoaded)return;void writeVaultDraft('consult',draftRef.current).catch(()=>setError('Draft not saved / Черновик не сохранён'));},[draftLoaded,drafts,dialogues,attachments,specialty]);
+  useEffect(()=>{if(!draftLoaded)return;void writeVaultDraft('consult',draftRef.current).catch(()=>setError('Draft not saved / Черновик не сохранён'));},[draftLoaded,drafts,dialogues,attachments,specialty,model,depth,academic]);
   useEffect(()=>registerVaultFlush(async()=>{if(draftLoaded)await writeVaultDraft('consult',draftRef.current);}),[draftLoaded]);
   async function execute(next: Action) {
     if (controller.current || recording.current || photoPreparing.current || configured === false) return;
@@ -389,7 +389,12 @@ export default function ConsultPage() {
             {LOCALES.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
           </select>
         </label>
-        <p aria-label={t('Модель ответа')}>{training?t('Учебная версия · Haiku 5.5'):'Claude Sonnet 5.5'}</p>
+        <label>{t('Модель ответа')}
+          <select aria-label={t('Модель ответа')} value={training?'haiku':model===MODELS.opus?MODELS.opus:'auto'} disabled={busy||training} onChange={event=>setModel(event.target.value as ConsultModel)}>
+            {training?<option value="haiku">{t('Учебная версия · Haiku 5.5')}</option>:<><option value="auto">{t('Стандартный · Sonnet 5.5')}</option><option value={MODELS.opus}>{t('Расширенный · Opus 5.5')}</option></>}
+          </select>
+        </label>
+        <p role="note">{t('Оценка стоимости (не квитанция): $')}{consultationEstimate(training?MODELS.haiku:model===MODELS.opus?MODELS.opus:MODELS.sonnet,original.length,academic,depth).toFixed(4)} · {t('Включая оценку поиска источников; цена зависит от контекста и ответа.')}</p>
         <label>{t('Формат ответа')}
           <select value={depth} disabled={busy} onChange={event => setDepth(event.target.value as ConsultDepth)}>
             <option value="brief">{t('Кратко')}</option>

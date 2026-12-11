@@ -202,3 +202,10 @@ Actual Preview browser acceptance on the existing synthetic Haiku case:
 Before installation, **13 focused offline tests and root TypeScript passed**. New regressions verify complete newest-first history without event/source mutation and distinguish system module IDs from physician-authored questions. All 16 changed source files were compared against the installed Preview and matched. This is a focused check, not a full-suite or clinical-validation claim.
 
 Current gate: implemented workstation UX and the accepted CSV pre-send route are ready for continued independent acceptance. Codex owns reproduced UX blockers and current short physician help; Avdey's separately coordinated independent clinical/model comparison is not duplicated here. Remaining unverified areas include original live Radiology 502 cause, clinically representative ECG/radiology/image interpretation, physical phone/microphone/UVC/window capture and complete legacy-module training parity. Protocol Global/template stage 2, Academy and future Live Camera are outside this release. No main merge, deploy, payment, 3107 or external source-app change.
+
+
+## Owner follow-up: explicit initial specialist model · 11 December 2026
+
+Standard selects Sonnet 5.5; Advanced selects Opus 5.5 before the first question, independently of brief/detailed format. Model, format and search preference persist with the existing consultation draft without changing conversation context. Training still resolves all supported calls to Haiku. The answer and optional search-planning requests now reject invalid/truncated results without an automatic retry or hidden fallback. The visible price is a local estimate including optional planning, not a receipt; replies keep their actual model provenance.
+
+Validation: 16 focused specialist/mode/locale tests and root TypeScript passed. Tests exercise both initial models with both lengths, no-retry call counts and training policy. Browser verification follows installation; no new paid calls made.

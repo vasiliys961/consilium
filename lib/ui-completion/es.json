@@ -892,5 +892,8 @@
   "Проверка перед отправкой и хранение": "Revisión antes del envío y almacenamiento",
   "Перед отправкой осмотрите точные копии текста и снимков, скройте данные или исключите материал. Оригиналы не меняются. Случаи остаются в этом браузере; для переноса используйте зашифрованную копию. Окончательное решение врач записывает отдельно.": "Antes de enviar, revise las copias exactas de texto e imágenes; oculte identificadores o excluya el material. Los originales no cambian. Los casos quedan en este navegador; use copias cifradas para transferirlos. El médico registra su decisión por separado.",
   "Локальная подготовка не завершилась вовремя. Отправка заблокирована; исходные материалы сохранены. Закройте проверку и повторите позже.": "La preparación local no terminó a tiempo. El envío está bloqueado; los originales se conservan. Cierre la revisión e inténtelo más tarde.",
-  "Ранее сохранённые результаты": "Resultados guardados anteriores"
+  "Ранее сохранённые результаты": "Resultados guardados anteriores",
+  "Стандартный · Sonnet 5.5": "Estándar · Sonnet 5.5",
+  "Расширенный · Opus 5.5": "Avanzado · Opus 5.5",
+  "Включая оценку поиска источников; цена зависит от контекста и ответа.": "Incluye una estimación de búsqueda; el coste depende del contexto y la respuesta."
 }

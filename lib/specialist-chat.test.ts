@@ -198,12 +198,14 @@ test('a quick consultation forwards only signed, locally reviewed image attachme
   assert.equal(reply.text, 'Synthetic photo reply');
 });
 
-test('answer length never selects an expensive model; only explicit review uses Opus',async()=>{
+test('explicit initial model selection is independent of answer length and never retries invalid answers',async()=>{
  const {specialistAnswerModel}=await import('./specialist-options.ts');
  assert.equal(specialistAnswerModel(false),MODELS.sonnet);assert.equal(specialistAnswerModel(true),MODELS.opus);
- for(const depth of ['brief','detailed'] as const){
-  const payload={text:QUESTION_MARKER+'Synthetic route check',locale:'en'};const parsed=readSpecialistRequest({specialty:'universal',depth,model:MODELS.opus,reviewed:{...payload,privacy:{consent:true,token:signPrivacy(payload)}}});
+ for(const depth of ['brief','detailed'] as const)for(const selected of ['auto',MODELS.opus] as const){
+  const payload={text:QUESTION_MARKER+'Synthetic route check',locale:'en'};const parsed=readSpecialistRequest({specialty:'universal',depth,model:selected,reviewed:{...payload,privacy:{consent:true,token:signPrivacy(payload)}}});
   assert.ok('input' in parsed);const seen:string[]=[];
-  await consultSpecialist(parsed.input,{OPENROUTER_API_KEY:'synthetic'},async(_url,init)=>{seen.push(JSON.parse(String(init?.body)).model);return Response.json({choices:[{finish_reason:'stop',message:{content:'Synthetic route result'}}]});});assert.deepEqual(seen,[MODELS.sonnet]);
+  await consultSpecialist(parsed.input,{OPENROUTER_API_KEY:'synthetic'},async(_url,init)=>{seen.push(JSON.parse(String(init?.body)).model);return Response.json({choices:[{finish_reason:'stop',message:{content:'Synthetic route result'}}]});});assert.deepEqual(seen,[selected==='auto'?MODELS.sonnet:MODELS.opus]);
  }
 });
+
+test('invalid specialist output makes exactly one answer request',async()=>{const payload={text:QUESTION_MARKER+'Synthetic no-retry check',locale:'en'};const parsed=readSpecialistRequest({specialty:'universal',depth:'brief',model:MODELS.opus,reviewed:{...payload,privacy:{consent:true,token:signPrivacy(payload)}}});assert.ok('input' in parsed);let calls=0;await assert.rejects(()=>consultSpecialist(parsed.input,{OPENROUTER_API_KEY:'synthetic'},async()=>{calls++;return Response.json({choices:[{finish_reason:'length',message:{content:'partial'}}]});}));assert.equal(calls,1);});
