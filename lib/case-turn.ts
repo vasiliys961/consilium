@@ -35,7 +35,7 @@ export async function caseTurnPlan(value:ClinicalCase,force=false){
 /** Only observations returned by prior processing are reused, never pixel/base64 data.
  * A report about a replaced/excluded source remains history, not current evidence.
  */
-export function retainedCaseReadings(value:ClinicalCase,versions:MaterialVersions,alreadyApproved=''):string{
+export function retainedCaseReadings(value:ClinicalCase,versions:MaterialVersions,alreadyApproved='',newAnalyses=value.analyses):string{
  const active=value.files.filter(file=>file.includeInAnalysis!==false);
  const records=new Set<string>(),unbound=new Set<string>();
  for(const analysis of value.analyses){
@@ -47,6 +47,7 @@ export function retainedCaseReadings(value:ClinicalCase,versions:MaterialVersion
   };
   const result=analysis.result;
   for(const entry of result.ledger)if(!current(entry.source,entry.clientId))unbound.add(entry.source);
+  if(!newAnalyses.includes(analysis))continue;
   for(const entry of result.ledger)if(current(entry.source,entry.clientId))records.add(JSON.stringify({source:entry.source,status:entry.status,reason:entry.reason,labs:entry.labs,prose:entry.prose,printed:entry.printed,reading:entry.reading}));
   for(const reading of result.visualReadings??[])if(current(reading.source))records.add(JSON.stringify(reading));
   for(const reading of result.readings??[])if(current(reading.source))records.add(JSON.stringify(reading));
@@ -107,6 +108,6 @@ export function caseDiscussionInput(value:ClinicalCase,versions:MaterialVersions
   ...freshNotes.map(note=>'NEW PHYSICIAN OBSERVATION:\n'+note.text),
   !baseline?'LEGACY CASE: the earlier exact approved input was not retained. Only returned processing results and model answers are available below. Do not reconstruct omitted original notes or identifiers; ask a focused question if essential information is absent.':'',
   outputs&&'PRIOR DISCUSSION — saved provisional model answers, not new patient facts:\n'+outputs,
-  retainedCaseReadings(value,versions,baseline),
+  retainedCaseReadings(value,versions,baseline,baseline?additions:value.analyses),
  ].filter(Boolean).join('\n\n')};
 }

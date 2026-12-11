@@ -76,3 +76,11 @@ test('twenty discussion turns keep one approved baseline and one copy of each re
   value.analyses.unshift({id:crypto.randomUUID(),at:value.updated,clinicalContext:value.context,execution:'discussion',context:text,approvedText:text,materialVersions:(await caseTurnPlan(value)).versions,result});
  }
 });
+
+
+test('manual deletion from a previously reviewed historical reading survives serialization and subsequent discussion',async()=>{
+ const value=record();remember(value);value.analyses[0].result.ledger=[{...conduct({files:[file()]}).ledger[0],source:'ct-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.dcm',reason:'PRIVATE_MANUALLY_REMOVED_READING'}];
+ value.analyses.unshift({id:crypto.randomUUID(),at:value.updated,context:'Reviewed safe text',approvedText:'Reviewed safe text',clinicalContext:value.context,execution:'discussion',materialVersions:(await caseTurnPlan(value)).versions,result:{...conduct({text:'SYNTHETIC'}),clinicalDraft:'generated'}});
+ const reopened=JSON.parse(JSON.stringify(value)) as ClinicalCase;
+ const text=caseDiscussionInput(reopened,(await caseTurnPlan(reopened)).versions,{question:'Clarify safe history'}).text;assert.match(text,/Reviewed safe text/);assert.doesNotMatch(text,/PRIVATE_MANUALLY_REMOVED_READING/);
+});
