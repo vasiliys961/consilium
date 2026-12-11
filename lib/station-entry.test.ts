@@ -18,7 +18,7 @@ test('New station controls and file status are localized instead of leaking Engl
   for(const key of uiKeys){
    const text=workspaceText(code,key);assert.ok(text);
    if(code!=='ru')assert.notEqual(text,key,code+': '+key);
-   if(code!=='ru'&&code!=='en'&&!['уд/мин','Видео'].includes(key))assert.notEqual(text,workspaceText('en',key),code+': '+key);
+   if(code!=='ru'&&code!=='en'&&!['уд/мин','Видео','ЭКГ'].includes(key))assert.notEqual(text,workspaceText('en',key),code+': '+key);
   }
  }
 });

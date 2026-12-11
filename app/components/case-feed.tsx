@@ -1,8 +1,9 @@
 'use client';
 import {imageModelLabel} from '@/packages/medical-images/routing';
 import {memo} from 'react';
+import {analysisDisplayTitle} from '@/lib/case-result-display';
 import ReactMarkdown from 'react-markdown';
-import {analysisQuestion,caseSignature,type ClinicalCase} from '@/lib/casebook';
+import {caseSignature,type ClinicalCase} from '@/lib/casebook';
 import {ClinicalReportView} from './clinical-report';
 import {GenomicReviewView} from './genomic-review';
 import {MedicationReviewView} from './drug-label-picker';
@@ -36,7 +37,7 @@ export const CaseFeed=memo(function CaseFeed({value,busy,onCouncil,onDecision}:{
    const medicationRisks=medicationRisksForFeed(result.draft.report);
    const entry = <article key={analysis.id} id={`analysis-${analysis.id}`} tabIndex={-1} className={`${styles.feedEntry} ${newest?styles.feedLatest:''}`}>
     <header className={styles.feedHeader}><span>{t('Разбор')} {number}{dynamicsLabel(analysis)}{analysis.kind==='summary'?' · '+t('Резюме'):analysis.kind==='council'?' · '+t('Консилиум'):''}</span><time dateTime={analysis.at}>{new Date(analysis.at).toLocaleString(language,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</time></header>
-    <h3>{t(analysisQuestion(analysis))}</h3>
+    <h3>{t(analysisDisplayTitle(analysis))}</h3>
     <small>{result.clinicalDraft==='generated'?t('ЧЕРНОВИК · ПРОВЕРИТЬ ВРАЧУ'):t('РАЗБОР НЕ ЗАВЕРШЁН')}</small>
     {(analysis.newFacts||Boolean(analysis.dynamics?.files.length))&&<details open={analysis.dynamics?true:undefined}>
       <summary>{t('Новые данные этого этапа')}</summary>
@@ -102,9 +103,9 @@ export const CaseFeed=memo(function CaseFeed({value,busy,onCouncil,onDecision}:{
     {result.draft.statements.length>0&&<details><summary>{t('Утверждения и привязка к источникам')} · {result.draft.statements.length}</summary>{result.draft.statements.map((statement,i)=><p key={i}>{statement.text}<br/><small>{statement.source||t('Источник не подтверждён · вывод модели')}{statement.held?' · '+t('ТРЕБУЕТ ПРОВЕРКИ'):''}</small></p>)}</details>}
     <details><summary>{t('Что обработано и расход')}</summary>{result.ledger.map((entry,i)=><p key={i}>{entry.source} · {entry.status==='read'?t('прочитано'):t('не оценено')}{entry.reason?' · '+entry.reason:''}</p>)}{result.unassessed.length>0&&<p>{t('Не оценено:')} {result.unassessed.join(', ')}</p>}<p>${result.cost.totalUsd.toFixed(4)}{result.cost.usageComplete===false?' · '+t('Расчётная стоимость неполная'):''}</p><details><summary>{t('Контекст этого этапа')}</summary><pre>{analysis.context}</pre></details></details>
     {newest&&analysis.kind==='summary'&&<button disabled={busy} onClick={onDecision}>{t('Открыть проект решения врача →')}</button>}
-    {newest&&value.analyses.length>1&&<nav aria-label={t('Перейти к предыдущему разбору')} className={styles.feedIndex}><h4>{t('Ранее в разборе')}</h4>{value.analyses.slice(1).map((earlier,i)=><div key={earlier.id}><a href={`#analysis-${earlier.id}`}>{value.analyses.length-i-1}. {t(analysisQuestion(earlier))}{dynamicsLabel(earlier)}</a>{(earlier.result.draft.studyReports??[]).filter(report=>firstStudy.get(JSON.stringify(report))===earlier.id).map((report,j)=><small key={j}> · {report.source} · {report.modality}</small>)}</div>)}</nav>}
+    {newest&&value.analyses.length>1&&<nav aria-label={t('Перейти к предыдущему разбору')} className={styles.feedIndex}><h4>{t('Ранее в разборе')}</h4>{value.analyses.slice(1).map((earlier,i)=><div key={earlier.id}><a href={`#analysis-${earlier.id}`}>{value.analyses.length-i-1}. {t(analysisDisplayTitle(earlier))}{dynamicsLabel(earlier)}</a>{(earlier.result.draft.studyReports??[]).filter(report=>firstStudy.get(JSON.stringify(report))===earlier.id).map((report,j)=><small key={j}> · {report.source} · {report.modality}</small>)}</div>)}</nav>}
    </article>;
-   return newest ? entry : <details key={analysis.id}><summary>{t('Предыдущий разбор')} {number} · {analysisQuestion(analysis)}{dynamicsLabel(analysis)}</summary>{entry}</details>;
+   return newest ? entry : <details key={analysis.id}><summary>{t('Предыдущий разбор')} {number} · {t(analysisDisplayTitle(analysis))}{dynamicsLabel(analysis)}</summary>{entry}</details>;
   })}
   <details className={styles.feedInitial}><summary>{t('Исходные жалобы, анамнез и данные осмотра')}</summary><p>{value.analyses.at(-1)?.clinicalContext||value.context||t('Не добавлены')}</p><p>{value.question}</p></details>
  </section>;
