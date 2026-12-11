@@ -88,6 +88,6 @@ test('manual deletion from a previously reviewed historical reading survives ser
 
 test('a follow-up refers to a previously processed local file by its source-bound outgoing name',async()=>{
  const value=record();remember(value);const safe='ct-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.dcm';value.analyses[0].result.ledger=[{...conduct({files:[file()]}).ledger[0],source:safe}];
- const input=caseDiscussionInput(value,(await caseTurnPlan(value)).versions,{question:'Clarify same.dcm without reading it again'});assert.ok(input.text.startsWith('NEW PHYSICIAN QUESTION: Clarify '+safe));assert.doesNotMatch(input.text,/same\.dcm/);
+ const input=caseDiscussionInput(value,(await caseTurnPlan(value)).versions,{question:'Clarify same.dcm without reading it again'});assert.ok(input.text.startsWith('NEW PHYSICIAN QUESTION: Clarify '+safe));assert.doesNotMatch(input.text,/same\.dcm/);assert.match(input.text,/same attachments renamed for privacy/);
  value.files=[file('b')];const changed=caseDiscussionInput(value,(await caseTurnPlan(value)).versions,{question:'Clarify same.dcm'});assert.ok(changed.text.startsWith('NEW PHYSICIAN QUESTION: Clarify same.dcm'));
 });

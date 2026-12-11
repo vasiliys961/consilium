@@ -359,3 +359,11 @@ The generated summary nevertheless incorrectly said the original local filename 
 - Questions about an already processed file resolve to its saved outgoing source name only when its current byte version and UUID agree; a replaced same-name file cannot inherit that mapping.
 
 Focused identity/history/privacy **29/29**, full root **1609/1609**, TypeScript and whitespace passed. A corrected text-only follow-up is checked after installation; the earlier incorrect generated answer remains in synthetic history for inspection.
+
+### Final follow-up after the new file
+
+Analysis `927db898-b228-4cbc-bfcd-0877cfe5fbe6` completed as `discussion`, one real Haiku synthesis, **0 imaging/evidence calls**, empty ledger, external search off, nine retained text source records. OpenRouter-billed **$0.003136**, call duration **12.213 s**, complete usage. One send click, no privacy dialog. Reload retained both phantom files, six analysis/discussion entries and “Send question”; the inspected latest result and second file each appeared once. Total observed provider-billed usage for this stage's three discussion turns and one new-file turn: **$0.011850**. Earlier-stage runs and account-wide usage are separate.
+
+The follow-up acknowledged that the safe-ID file had been processed but continued to quote the older local-name wording. The application now explicitly supplies the verified current source binding (same attachment renamed for privacy) when resolving a question, and the controlled discussion instruction prioritizes saved processing status over an older model's assertion of absence. This final wording refinement is checked offline, without another paid replay. It is not claimed as a clinically validated answer. The malformed historical synthetic answer remains visible for honest inspection.
+
+Final focused identity/history/privacy suite **18/18**, full root **1609/1609**, TypeScript and whitespace passed after that refinement. Temporary inspection/attachment UI was removed; synthetic cases and test books remain. Original user CT, private Safari case, real devices/microphone and clinical treatment accuracy were not tested or transmitted by this stage. Main, 3107, deployment, payment activation and protocol templates remain unchanged.
