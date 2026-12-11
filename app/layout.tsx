@@ -1,3 +1,4 @@
+import {LiveCameraLayout} from './components/live-camera-layout';
 import {ModuleNavigation} from './components/module-navigation';
 import {CaseSessionControls} from './components/case-session-guard';
 import {CaseModuleConfirmation} from './components/case-module-confirmation';
@@ -16,7 +17,7 @@ export const metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body><LocalVault><PrivacyReview/><ApplicationMode/><CaseSessionControls/><ModuleNavigation/>{children}<CaseModuleConfirmation/><GuidedTour/></LocalVault></body>
+      <body>{process.env.NEXT_PUBLIC_CONSILIUM_LC1A==='1'?<LiveCameraLayout phone={children}><LocalVault><PrivacyReview/><ApplicationMode/><CaseSessionControls/><ModuleNavigation/>{children}<CaseModuleConfirmation/><GuidedTour/></LocalVault></LiveCameraLayout>:<LocalVault><PrivacyReview/><ApplicationMode/><CaseSessionControls/><ModuleNavigation/>{children}<CaseModuleConfirmation/><GuidedTour/></LocalVault>}</body>
     </html>
   );
 }

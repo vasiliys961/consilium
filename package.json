@@ -23,7 +23,9 @@
     "setup:hub:biomcp": "python3 scripts/hub/setup-biomcp.py",
     "build:hub:bridge": "python3 scripts/hub/build-universal.py",
     "test:hub:bridge": "dotnet run --project native/hub-universal/Tests/HubBridge.Tests.csproj",
-    "setup:dictation": "node --require ./scripts/openrouter-only.cjs scripts/setup-local-whisper.mjs"
+    "setup:dictation": "node --require ./scripts/openrouter-only.cjs scripts/setup-local-whisper.mjs",
+    "dev:live-camera": "CONSILIUM_LC1A=1 node --require ./scripts/openrouter-only.cjs --experimental-strip-types scripts/live-camera-server.ts",
+    "test:live-camera": "node --require ./scripts/openrouter-only.cjs --experimental-strip-types --test lib/live-camera*.test.ts"
   },
   "dependencies": {
     "@noble/hashes": "2.4.0",
