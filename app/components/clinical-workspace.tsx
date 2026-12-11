@@ -15,6 +15,7 @@ import {PhysicianTaskAssistant} from './physician-task-assistant';
 import {physicianTaskHref} from '@/lib/physician-task-router';
 import {consumeSpecialistCaseDraft} from '@/lib/copilot-case-handoff';
 import {PortableCaseExport,PortableCaseImport} from './portable-case-file';
+import {caseLibraryQuery} from '@/lib/case-source-context';
 import {LibrarySuggestions} from './library-suggestions';
 import {attachCaseLibraryPages,caseLibraryContext} from '@/lib/casebook';
 import {EcgAtlas, findEcgAtlasReference} from './ecg-atlas';
@@ -396,9 +397,6 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         const continueFromFiles=kind!=='summary'&&!pendingQuestion&&!newObservation&&snapshot.files.length>0;
         const wantsProtocol=!dynamics&&!continueFromFiles&&requestsCareProtocol(pendingQuestion||snapshot.events.slice().reverse().find(event=>event.kind==='question')?.text||snapshot.question);
         if(wantsProtocol && requestedTask==='auto')requestedTask='management';
-        // Pending Radiology materials must not block clinical reasoning about other
-        // supplied data. caseAnalysisInput() explicitly marks the unassessed
-        // imaging; the physician opens Radiology separately when needed.
         if(pendingQuestion)snapshot=stagePhysicianQuestion(snapshot,pendingQuestion);
         const request = new AbortController();
         analysisRequest.current = request;
@@ -406,7 +404,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         setProtocolOffer(null);setBusy(true);setProgress([]);setFragments({});setRunCase(snapshot.id);
         setNotice('');
         try {
-            const input = caseAnalysisInput(snapshot, imageSecondOpinion);
+            const input = caseAnalysisInput(snapshot, imageSecondOpinion, true);
             const followUpInstruction=dynamics
                 ? 'This is a longitudinal follow-up. Compare the new physician observations and available study results with previous findings. State what changed, what could affect the next decision, and what could not be assessed. Use the prior physician question if no new one was provided.'
                 : continueFromFiles
@@ -425,7 +423,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
                 // question event stays in memory until a complete response arrives.
                 await preservePendingQuestion(originalSnapshot,pendingQuestion,eventDrafts.note,eventDrafts.decision);
             }
-            const libraryQuestion=snapshot.events.slice().reverse().find(event=>event.kind==='question')?.text||snapshot.question||caseContext(snapshot).slice(0,1000);
+            const libraryQuestion=caseLibraryQuery(snapshot,pendingQuestion);
             const ecg = snapshot.files.find(file =>
                 (file.image && (file.imageProfile === 'ecg' || snapshot.imageProfile === 'ecg' || /(?:ecg|ekg|экг)/i.test(file.name))) ||
                 (/\.csv$/i.test(file.name) && /(?:^|[,;])\s*(?:aVR|V1)\s*(?:[,;]|$)/im.test(file.text?.slice(0,800) ?? '')));
@@ -633,14 +631,14 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     </nav>
     {(!runCase||runCase!==current.id||!mainView)&&noticeBox}
     <div className={styles.caseGrid}><section id="case-section-content" className={styles.panel}>    {mainView && <><h2>{t("Клинический контекст")}</h2><p className={styles.muted}>{t("Используйте код случая вместо ФИО и других идентификаторов пациента.")}</p><label>{t("Название случая")}<input disabled={busy} value={current.title} placeholder={t("Например: повторный приём · случай 024")} onChange={e => update({ title: e.target.value })}/></label><label>{t("Жалобы, анамнез и данные осмотра")}<textarea rows={8} disabled={busy} value={current.context} placeholder={t("Возраст, симптомы и сроки, анамнез, препараты и дозы, аллергии, жизненные показатели…")} onChange={e => update({ context: e.target.value })}/></label></>}
-    {mainView && <><h2>{t("Материалы и источники")}</h2><h3>{t("Исследования и документы")}</h3><p className={styles.muted}>{t("PDF, DOCX, XLSX, TXT, CSV, XML, JSON, VCF, JPG/PNG/WebP, TIFF, DICOM, ZIP, цифровая ЭКГ, короткое аудио и видео. До 24 МБ на файл. DICOM для Opus Radiology — до 64 МБ на файл. До 40 МБ на запрос с учётом подготовки и кодирования. Книги до 250 МБ добавляйте в Личную библиотеку.")}</p><div hidden={!mainView}><details><summary>{t("Добавить материал или источник")}</summary><CaseMaterialIntake key={current.id} caseId={current.id} disabled={busy||uploading||current.status==='closed'} onFiles={files=>addFiles(files)}/><Link href={moduleHref('library',current.id)}>{t('Личная библиотека')}</Link><p><Link href={moduleHref('link-collection',current.id)}>{t('Только ссылка')}</Link></p><button disabled={busy} onClick={openGuidelinesForCase}>{t('Подобрать рекомендации')}</button></details></div><p className={styles.muted}>{t('Материалы для разбора подготавливаются автоматически. Для DICOM используйте «Открыть в Opus Radiology». Книги и руководства можно добавить через «Выбрать источник из библиотеки».')}</p><div className={styles.actions}>
+    {mainView && <><h2>{t("Материалы и источники")}</h2><h3>{t("Исследования и документы")}</h3><p className={styles.muted}>{t("PDF, DOCX, XLSX, TXT, CSV, XML, JSON, VCF, JPG/PNG/WebP, TIFF, DICOM, ZIP, цифровая ЭКГ, короткое аудио и видео. До 24 МБ на файл. DICOM для Opus Radiology — до 64 МБ на файл. До 40 МБ на запрос с учётом подготовки и кодирования. Книги до 250 МБ добавляйте в Личную библиотеку.")}</p><div hidden={!mainView}><details><summary>{t("Добавить материал или источник")}</summary><CaseMaterialIntake key={current.id} caseId={current.id} disabled={busy||uploading||current.status==='closed'} onFiles={files=>addFiles(files)}/><Link href={moduleHref('library',current.id)}>{t('Личная библиотека')}</Link><p><Link href={moduleHref('link-collection',current.id)}>{t('Только ссылка')}</Link></p><button disabled={busy} onClick={openGuidelinesForCase}>{t('Подобрать рекомендации')}</button></details></div><p className={styles.muted}>{t('По кнопке разбора исследования обрабатываются внутри случая. Проверьте подготовленные материалы один раз перед отправкой. Для DICOM оцениваются только доступные кадры; ограничения будут в ответе.')}</p><div className={styles.actions}>
 
       <button type="button" disabled={busy||uploading||saving} onClick={()=>void openMaterial(moduleHref('scanner',current.id))}>{t('Открыть папку приёма файлов')}</button>
     </div><p className={styles.muted}>{t('Рекомендации можно найти по теме случая. Для загруженных книг и руководств используйте Личную библиотеку.')}</p>
     {renderMaterialRows(current,current.files)}<>{current.files.filter(f=>/\.vcf(?:\.gz)?$/i.test(f.name)).map(f=><GeneticExtraction key={f.sha256} file={f}/>)}</>
     </>}
     {mainView && <>
-        <h3>{t("Книги, руководства и ссылки")}</h3><ul>{caseSourceLinks(current.events).map(url=><li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{url}</a> · {t('Только ссылка')}</li>)}</ul><p>{t("Ссылка не означает, что документ прочитан.")}</p><details className={helpStyles.referencePanel}><summary>{t("Выбрать источник из библиотеки")}</summary><LibrarySuggestions allowImport renderSelectedBook={book=><EcgAtlas key={book.id} book={book} files={current.files} locale={answerLocale} training={training} disabled={busy||uploading||current.status==='closed'}/>} onOptionsChange={setLibraryOptions} key={current.id} context={caseLibraryContext(current)} query={caseQuestion.trim()||current.events.slice().reverse().find(event=>event.kind==='question')?.text||current.question||caseContext(current).slice(0,1000)} onSelectionChange={(files,question)=>setSelectedLibrary({caseId:current.id,question,files})} disabled={busy||uploading||current.status==='closed'}/>{!libraryOptions.automatic&&libraryOptions.enabled&&selectedLibrary.files.length>0&&
+        <h3>{t("Книги, руководства и ссылки")}</h3><ul>{caseSourceLinks(current.events).map(url=><li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{url}</a> · {t('Только ссылка')}</li>)}</ul><p>{t("Ссылка не означает, что документ прочитан.")}</p><details className={helpStyles.referencePanel}><summary>{t("Выбрать источник из библиотеки")}</summary><LibrarySuggestions allowImport renderSelectedBook={book=><EcgAtlas key={book.id} book={book} files={current.files} locale={answerLocale} training={training} disabled={busy||uploading||current.status==='closed'}/>} onOptionsChange={setLibraryOptions} key={current.id} context={caseLibraryContext(current)} query={caseLibraryQuery(current,caseQuestion)} onSelectionChange={(files,question)=>setSelectedLibrary({caseId:current.id,question,files})} disabled={busy||uploading||current.status==='closed'}/>{libraryOptions.enabled&&selectedLibrary.files.length>0&&
           <button type="button" disabled={busy||uploading||saving||current.status==='closed'} onClick={()=>void pinLibraryPages()}>{t('Закрепить выбранные страницы в случае')}</button>}</details>
         {current.library?.map((file, i) => <div className={styles.fileRow} key={file.sha256}><span>{file.name} · {t('Фрагмент прикреплён')}</span><label><input type="checkbox" checked={file.includeInAnalysis!==false} disabled={busy} onChange={e=>update({library:current.library?.map((f,j)=>j===i?{...f,includeInAnalysis:e.target.checked}:f)})}/>{t('Будет использован в разборе')}</label><button disabled={busy} onClick={() => update({ library: current.library?.filter((_, j) => j !== i) })}>{t("Удалить")}</button></div>)}
         <details><summary>{t('Поиск публикаций и ссылки')}</summary>
@@ -671,12 +669,6 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         </label>
         {uploading&&<p role="status">{t('Подготавливаем материалы…')}</p>}
         <CaseVoiceInput key={current.id+'-voice-question'} disabled={busy||uploading||current.status==='closed'} onText={text=>setCaseQuestion(previous=>[(previous||(!current.analyses.length?current.question:'')).trim(),text].filter(Boolean).join('\n'))}/>
-        <label>{t('Цель разбора')}<select value={goal} disabled={busy} onChange={event=>setGoal(event.target.value as typeof goal)}>
-          <option value="question">{t('Ответить на вопрос')}</option>
-          <option value="clinical">{t('Диагноз')}</option>
-          <option value="workup">{t('План обследований')}</option>
-          <option value="management">{t('Лечебная тактика')}</option>
-        </select></label>
         {busy&&runCase===current.id&&<div role="status" style={{color:'#144d43',background:'#e3f4ee',border:'1px solid #77ad9f',padding:12,borderRadius:8}}>
           <strong>{t('Разбор вопроса идёт')}</strong><div>{t(runStage)}</div>
           <progress aria-label={t('Разбор вопроса идёт')} style={{width:'100%',accentColor:'#167d6e'}}/>
@@ -686,6 +678,13 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
           <figcaption>{t('Пример для сравнения')} · {atlasReference.librarySource.title} · PDF {atlasReference.librarySource.page}</figcaption>
           <img src={atlasReference.image} alt={t('ЭКГ и найденный фрагмент атласа')} style={{width:'100%',maxWidth:900}}/>
         </figure>}
+        <details><summary>{t('Варианты разбора')}</summary>
+        <label>{t('Цель разбора')}<select value={goal} disabled={busy} onChange={event=>setGoal(event.target.value as typeof goal)}>
+          <option value="question">{t('Ответить на вопрос')}</option>
+          <option value="clinical">{t('Диагноз')}</option>
+          <option value="workup">{t('План обследований')}</option>
+          <option value="management">{t('Лечебная тактика')}</option>
+        </select></label>
         <label>{t('Модель заключения')}<select disabled={busy||trainingLocked} value={training?'haiku':clinicalModel} onChange={event=>{
           const model=event.target.value;
           if(model==='haiku'||model==='sonnet'||model==='opus')update({analysisModel:model});
@@ -694,6 +693,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         }}><option value="haiku">Haiku · {t('учебный режим')}</option><option value="sonnet">Sonnet</option><option value="opus">Opus</option></select></label>
 
         <small>{t(training?'В учебном режиме модельные этапы выполняет Haiku.':'Sonnet или Opus формирует заключение. Исследования при необходимости читают отдельные модели.')}</small>
+        </details>
         <div className={styles.actions}>
           <button className={styles.primary} disabled={!canAnalyze||!hasCaseAnalysisInput(current,caseQuestion,goalQuestion,eventDrafts.note)} onClick={()=>askCase('question')}>{t(current.analyses.length?'Продолжить разбор':'Обычный разбор')}</button>
           <button disabled={!canAnalyze||(!caseQuestion.trim()&&!current.question.trim()&&!goalQuestion&&!eventDrafts.note.trim()&&!current.context.trim()&&!current.files.length&&!current.analyses.length)} onClick={()=>askCase('council')}>{t('Консилиум')}</button>

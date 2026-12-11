@@ -190,3 +190,5 @@ const dynamicUiPatterns=Object.keys(english).flatMap(key=>{
  }).join('');
  return [{key,ids,pattern:new RegExp('^'+pattern+'$','s')}];
 });
+
+Object.assign(english,{'По кнопке разбора исследования обрабатываются внутри случая. Проверьте подготовленные материалы один раз перед отправкой. Для DICOM оцениваются только доступные кадры; ограничения будут в ответе.':'Analysis processes studies within this case. Review the prepared material once before sending. Only available DICOM frames are assessed; the answer will state the limitations.'});

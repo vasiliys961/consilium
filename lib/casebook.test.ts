@@ -190,3 +190,14 @@ test('C2: partial multi-series Radiology report cannot silently cover the remain
  assert.match(changed.text,/Исторический отчёт/);
  assert.doesNotMatch(changed.text,/JOINT STUDY REPORT/);
 });
+
+test('case orchestration automatically submits DICOM for shared local preparation and reuses only a source-bound completed reading',()=>{
+ const value=newCase();value.context='SYNTHETIC';const sha='a'.repeat(64);
+ value.files=[{name:'slice.dcm',sha256:sha,binary:'SYNTHETIC',processingModule:'radiology'},{name:'bad.dcm',sha256:'b'.repeat(64),binary:'INVALID'}];
+ const input=caseAnalysisInput(value,false,true);assert.equal(input.files.length,2);assert.equal(input.pendingModules.length,0);assert.doesNotMatch(input.text,/IMAGING NOT ASSESSED BY RADIOLOGY/);
+ const reading={source:'ct-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.dcm',status:'read' as const,seen:['Synthetic'],reading:'Single-frame synthetic observation'};
+ value.analyses=[{id:'step',at:value.created,context:input.text,result:conduct({text:'Synthetic'}),visualEvidence:input.visualEvidence([reading])}];
+ const next=caseAnalysisInput(value,false,true);assert.deepEqual(next.files.map(file=>file.name),['bad.dcm']);assert.match(next.text,/Single-frame synthetic observation/);
+ assert.equal(caseAnalysisInput(value,true,true).files.length,2);
+ value.files[0]={...value.files[0],sha256:'c'.repeat(64)};assert.equal(caseAnalysisInput(value,false,true).files.length,2);
+});

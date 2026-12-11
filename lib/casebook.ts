@@ -128,10 +128,15 @@ export function newDynamicsFiles(value:ClinicalCase):CaseFile[]{
   const names=new Set([...previous.result.ledger.map(item=>item.source),...previous.reusedSources??[]]);
   return value.files.filter(file=>!names.has(file.name));
 }
-export function caseAnalysisInput(value: ClinicalCase, rereadImages = false) {
+export function caseAnalysisInput(value: ClinicalCase, rereadImages = false, automaticModules = false) {
   value={...value,files:value.files.filter(f=>f.includeInAnalysis!==false),library:value.library?.filter(f=>f.includeInAnalysis!==false)};
   const moduleHandled=(file:CaseFile)=>(value.moduleReports??[]).some(report=>radiologyReportIsCurrent(value, report) && Boolean(sourceHash(file.sha256) && report.fileKeys.some(key=>sourceHash(key)===sourceHash(file.sha256))));
-  const images = value.files.filter(file => file.image && !file.text && !file.frames?.length&&!moduleHandled(file)&&materialRoute(file)!=='radiology');
+  // Case orchestration reuses the same local DICOM decoder and image readers
+  // as independent instruments. Raw bytes still pass through exact-copy privacy
+  // preparation before any external request; unsupported files are not inferred.
+  const images = value.files.filter(file => !file.frames?.length&&!moduleHandled(file)&&
+    ((file.image&&!file.text&&(automaticModules||materialRoute(file)!=='radiology'))||
+     (automaticModules&&/\.(dcm|dicom|tiff?)$/i.test(file.name)&&Boolean(file.binary))));
   const key = JSON.stringify(['medical-image-routing-v1',value.imageProfile ?? 'auto', images.map(file => [file.name, file.sha256, file.imageProfile, file.masks])]);
   const materialsKey = JSON.stringify([value.imageProfile ?? 'auto', ...[value.files,value.library??[]].map(files=>files.map(file=>[file.name,file.sha256,file.imageProfile,file.masks,file.intakeNote]))]);
   const cached = new Map<CaseFile,NonNullable<CaseResult['visualReadings']>[number]>();
@@ -164,8 +169,8 @@ export function caseAnalysisInput(value: ClinicalCase, rereadImages = false) {
       ? [`Earlier consilium INCOMPLETE: ${analysis.result.voices.filter(voice=>voice.status!=='done').map(voice=>voice.id).join(', ')} were not assessed. Their silence is not agreement and must not be reconstructed as a clinical opinion.`]
       : []),
   ].filter(Boolean).join('\n')).join('\n\n');
-  const sent=value.files.filter(file=>!cached.has(file)&&!moduleHandled(file)&&materialRoute(file)!=='radiology').map(file=>({...file,...(file.sha256&&!file.clientId?{clientId:`${file.sha256.slice(0,8)}-${file.sha256.slice(8,12)}-${file.sha256.slice(12,16)}-${file.sha256.slice(16,20)}-${file.sha256.slice(20,32)}`}:{})}));
-  const pendingRadiology=value.files.filter(file=>materialRoute(file)==='radiology'&&!moduleHandled(file));
+  const sent=value.files.filter(file=>!cached.has(file)&&!moduleHandled(file)&&(automaticModules||materialRoute(file)!=='radiology')).map(file=>({...file,...(file.sha256&&!file.clientId?{clientId:`${file.sha256.slice(0,8)}-${file.sha256.slice(8,12)}-${file.sha256.slice(12,16)}-${file.sha256.slice(16,20)}-${file.sha256.slice(20,32)}`}:{})}));
+  const pendingRadiology=automaticModules?[]:value.files.filter(file=>materialRoute(file)==='radiology'&&!moduleHandled(file));
   const pendingImagingNotice=pendingRadiology.length
     ? `IMAGING NOT ASSESSED BY RADIOLOGY: ${pendingRadiology.length} file(s): ${pendingRadiology.slice(0,8).map(file=>file.name).join(', ')}${pendingRadiology.length>8?' (and others)':''}. No completed source-bound Radiology report is available for these materials. Continue clinical reasoning using separately documented observations, ECG, laboratory data and history, but do NOT infer image findings, normality, measurements or detector output. Clearly identify that imaging has not been assessed; the physician may open the existing Radiology module separately.`
     : '';
@@ -177,7 +182,13 @@ export function caseAnalysisInput(value: ClinicalCase, rereadImages = false) {
     reusedStudyReports:value.analyses.flatMap(analysis=>analysis.result.draft.studyReports??[]).filter((report,index,all)=>[...cached.values()].some(reading=>reading.source===report.source)&&all.findIndex(other=>JSON.stringify(other)===JSON.stringify(report))===index),
     visualEvidence:(readings:CaseResult['visualReadings']):VisualEvidence|undefined=>{
       const items=[...cached].map(([file,reading])=>({fileKey:imageKey(file,value.imageProfile),reading}));
-      if(readings?.length===pending.length)pending.forEach((file,index)=>{if(file.sha256&&readings[index].status==='read')items.push({fileKey:imageKey(file,value.imageProfile),reading:readings[index]});});
+      pending.forEach((file,index)=>{
+        const id=file.clientId??(file.sha256?.length===64?`${file.sha256.slice(0,8)}-${file.sha256.slice(8,12)}-${file.sha256.slice(12,16)}-${file.sha256.slice(16,20)}-${file.sha256.slice(20,32)}`:undefined);
+        // Failed/excluded images must not shift another file's cached reading.
+        const reading=readings?.find(item=>item.source===file.name||Boolean(id&&item.source.includes(id)))??
+          (!automaticModules&&readings?.length===pending.length?readings[index]:undefined);
+        if(file.sha256&&reading?.status==='read')items.push({fileKey:imageKey(file,value.imageProfile),reading});
+      });
       return items.length?{key,items,readings:items.map(item=>item.reading)}:undefined;
     },
   };

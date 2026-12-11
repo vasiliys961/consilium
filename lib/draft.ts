@@ -169,7 +169,9 @@ Reply with one JSON object containing studyReports, summary, statements${structu
   const primaryDeadline = AbortSignal.timeout(input.primaryModel?Math.min(120_000,budgetMs):Math.min(68_000, Math.max(1, Math.floor(budgetMs / 2))));
   const teaching=input.primaryModel===MODELS.haiku||env.CONCILIUM_TRAINING_MODE==='1'||trainingModelContext();
   const options = {
-    preferJsonObject:teaching,allowSchemaFallback:false,maxRequests:1,
+    // Use JSON mode from the first request: large provider grammars can fail
+    // before generation. The full local clinical validator still runs below.
+    preferJsonObject:true,allowSchemaFallback:false,maxRequests:1,
     retryInvalidResponse: false,
     jsonSchema: { name: `concilium_${input.task ?? 'general'}_draft`, schema: clinicalDraftSchema(input.task) },
     validate: (raw: string) => { const draft = readDraft(raw, allowed); return draft !== null && (!structuredReport || Boolean(draft.report)); },

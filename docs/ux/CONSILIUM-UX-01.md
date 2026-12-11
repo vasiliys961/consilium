@@ -276,3 +276,16 @@ A separate real UX defect was found: in a globally Clinical station, a per-reque
 After the model-preference/planner fixes: 18 focused persistence/gateway/mode/continuity tests, root TypeScript and the complete suite **1578/1578** passed. Browser preference-only recheck follows installation; no third paid run is planned.
 
 Browser recheck on installed 4d9ff6b passed: explicitly selected Haiku, opened Update case, reloaded, saw the Haiku label beside follow-up controls and Haiku still selected on returning to the clinical view. Both live analyses and the one observation remain; pending is empty and Analyze update is disabled without new input. Global Clinical/RU was not changed. Final telemetry after the preference-only check still has exactly the same five Haiku model starts and $0.002103 billed usage, with no third run.
+
+
+## 11 December — physician dialogue, first corrective stage
+
+Owner acceptance exposed two independent failures: case orchestration excluded every Radiology-routed material and sent a pending-module notice instead of available pixels; clinical Sonnet/Opus synthesis still requested the large strict provider grammar, unlike training Haiku.
+
+- Workspace analyses now opt into the existing local DICOM/TIFF preparation and shared medical-image readers, under the single existing exact-material privacy review. Independent instrument pages and create-case actions are retained. No new external service, model weights, admin grant or detector is enabled.
+- Supported uncompressed single-frame monochrome DICOM is rendered locally, CT/MR/US profile is retained, and raw DICOM/tags never enter the approved provider payload. Other slices/windows and detector output are explicitly unassessed. Unsupported/compressed/multiframe files remain unavailable; never imply a normal study.
+- Subsequent case questions reuse source-bound completed image readings; failed/excluded images cannot shift another file's cached reading. Changed SHA or masks invalidate reuse.
+- All clinical synthesis requests use JSON-object mode from the first attempt and still require the complete local clinical validator. No hidden compatibility retry. Invalid/truncated output remains unavailable, never a fabricated clinical summary.
+- Basic composer keeps the physician question and ordinary/council actions; task and model controls are inside Analysis options. Local library retrieval includes clinical context when the doctor's question is generic.
+
+Validation: focused offline regression set 20/20 and root TypeScript passed. Provider responses were synthetic in these tests; no original user DICOM or clinical accuracy was tested. Contextual source search/return and library attachment are the next corrective stage.
