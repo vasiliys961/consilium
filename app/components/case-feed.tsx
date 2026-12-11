@@ -43,8 +43,9 @@ export const CaseFeed=memo(function CaseFeed({value,busy,onCouncil,onDecision}:{
    const missing=result.voices.filter(voice=>voice.status!=='done');
    const medicationRisks=medicationRisksForFeed(result.draft.report);
    const entry = <article key={analysis.id} id={`analysis-${analysis.id}`} tabIndex={-1} className={`${styles.feedEntry} ${newest?styles.feedLatest:''}`}>
-    <header className={styles.feedHeader}><span>{t('Разбор')} {number}{dynamicsLabel(analysis)}{analysis.kind==='summary'?' · '+t('Резюме'):analysis.kind==='council'?' · '+t('Консилиум'):''}</span><time dateTime={analysis.at}>{new Date(analysis.at).toLocaleString(language,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</time></header>
+    <header className={styles.feedHeader}><span>{t(analysis.execution==='discussion'?'Обсуждение':'Разбор')} {number}{dynamicsLabel(analysis)}{analysis.kind==='summary'?' · '+t('Резюме'):analysis.kind==='council'?' · '+t('Консилиум'):''}</span><time dateTime={analysis.at}>{new Date(analysis.at).toLocaleString(language,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</time></header>
     <h3>{t(analysisDisplayTitle(analysis))}</h3>
+    {analysis.execution==='discussion'&&<p>{t('Ответ по сохранённым результатам. Файлы и источники повторно не обрабатываются; новый поиск не запускается.')}</p>}
     <small>{result.clinicalDraft==='generated'?t('ЧЕРНОВИК · ПРОВЕРИТЬ ВРАЧУ'):t('РАЗБОР НЕ ЗАВЕРШЁН')}</small>
     {(analysis.newFacts||Boolean(analysis.dynamics?.files.length))&&<details open={analysis.dynamics?true:undefined}>
       <summary>{t('Новые данные этого этапа')}</summary>

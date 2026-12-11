@@ -1,3 +1,4 @@
+import {CASE_DISCUSSION_PURPOSE,isCaseDiscussionBody} from '@/lib/case-discussion-privacy';
 import {terminalEvent,writeTerminalEvent} from '@/lib/telemetry';
 import {readCaseRequest} from '@/lib/case-material-limits';
 import {validCaseInput} from '@/lib/input-validation';
@@ -19,6 +20,12 @@ export async function POST(request:Request){
   const value=JSON.parse(raw);
   if(!validCaseInput(value.body))return reply({error:'input'},400);
   files=value.body.files?.length??0;referenceFiles=value.body.referenceFiles?.length??0;
+  if(value.purpose===CASE_DISCUSSION_PURPOSE){
+   if(value.consent!==true||!isCaseDiscussionBody(value.body))return reply({error:'discussion_text_only'},400);
+   const prepared=await preparePrivacy(value.body);
+   if(!isCaseDiscussionBody(prepared.body))return reply({error:'discussion_text_only'},400);
+   return reply({body:prepared.body,token:signPrivacy({purpose:CASE_DISCUSSION_PURPOSE,body:prepared.body})});
+  }
   if(value.purpose===CHAT_TEXT_PURPOSE){
    const {text,locale,sourceLocale,externalSearch}=value.body;
    if(value.consent!==true||!text?.trim()||text.length>REVIEW_LIMIT)return reply({error:'input'},400);

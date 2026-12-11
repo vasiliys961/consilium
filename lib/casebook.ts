@@ -11,7 +11,7 @@ import { ecgEvidenceText, radiologyEvidenceText, type RadiologyModuleReport } fr
 export type Event = { moduleResult?:{module:'ecg'|'images'|'ultrasound'|'sonopus';sources:Array<{key:string;name:string}>}; id: string; at: string; kind: 'note' | 'decision' | 'question'; text: string; editedAt?:string; revisions?:Array<{at:string;text:string}> };
 type VisualEvidence = { key: string; readings: NonNullable<CaseResult['visualReadings']>; items?: Array<{fileKey:string; reading:NonNullable<CaseResult['visualReadings']>[number]}> };
 export type AnalysisKind = 'question' | 'analysis' | 'management' | 'council' | 'summary';
-export type Analysis = { observationSnapshot?:Array<{id:string;text:string;editedAt?:string}>; requestOptionsKey?: string; question?:string; kind?:AnalysisKind; clinicalContext?:string; newFacts?:string; dynamics?:{startedAt:string;files:string[]}; reusedSources?:string[]; inputSignature?: string; materialsKey?: string; visualEvidence?: VisualEvidence; id: string; at: string; context: string; result: CaseResult };
+export type Analysis = { approvedText?:string;execution?:'discussion'|'materials'|'analysis';materialVersions?:import('./case-turn.ts').MaterialVersions; observationSnapshot?:Array<{id:string;text:string;editedAt?:string}>; requestOptionsKey?: string; question?:string; kind?:AnalysisKind; clinicalContext?:string; newFacts?:string; dynamics?:{startedAt:string;files:string[]}; reusedSources?:string[]; inputSignature?: string; materialsKey?: string; visualEvidence?: VisualEvidence; id: string; at: string; context: string; result: CaseResult };
 export type ClinicalCase = {
   analysisModel?:'haiku'|'sonnet'|'opus';
   hubExternalResults?:import('../packages/intelligence-hub/external-result.ts').HubExternalResult[];
@@ -130,7 +130,7 @@ export function newDynamicsFiles(value:ClinicalCase):CaseFile[]{
 }
 export function caseAnalysisInput(value: ClinicalCase, rereadImages = false, automaticModules = false) {
   value={...value,files:value.files.filter(f=>f.includeInAnalysis!==false),library:value.library?.filter(f=>f.includeInAnalysis!==false)};
-  const moduleHandled=(file:CaseFile)=>(value.moduleReports??[]).some(report=>radiologyReportIsCurrent(value, report) && Boolean(sourceHash(file.sha256) && report.fileKeys.some(key=>sourceHash(key)===sourceHash(file.sha256))));
+  const moduleHandled=(file:CaseFile)=>!rereadImages&&(value.moduleReports??[]).some(report=>radiologyReportIsCurrent(value, report) && Boolean(sourceHash(file.sha256) && report.fileKeys.some(key=>sourceHash(key)===sourceHash(file.sha256))));
   // Case orchestration reuses the same local DICOM decoder and image readers
   // as independent instruments. Raw bytes still pass through exact-copy privacy
   // preparation before any external request; unsupported files are not inferred.
@@ -158,7 +158,7 @@ export function caseAnalysisInput(value: ClinicalCase, rereadImages = false, aut
     analysis.result.clinicalDraft==='generated'
       ? analysis.result.draft.summary
       : `Prior step INCOMPLETE — no validated clinical synthesis was received. Available provisional module observations and failure context follow; do not treat these as a completed assessment:\n${analysis.result.draft.summary.slice(0,2500) || '(no partial text preserved)'}`,
-    analysis===value.analyses.find(item=>item.result.clinicalDraft==='generated')&&analysis.result.draft.report?clinicalReportText(analysis.result.draft.report):'',
+    analysis===value.analyses.find(item=>item.result.clinicalDraft==='generated'&&item.result.draft.report)&&analysis.result.draft.report?clinicalReportText(analysis.result.draft.report):'',
     analysis.result.ecgEvidence
       ? hasSourceHash(value, analysis.result.ecgEvidence.sha256)
         ? 'ECGFounder — ранее сохранённое техническое измерение по неизменённому файлу, в текущем проходе не повторено:\n'+ecgEvidenceText(analysis.result.ecgEvidence)

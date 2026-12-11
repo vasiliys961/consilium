@@ -1,3 +1,4 @@
+import {CASE_DISCUSSION_INSTRUCTION} from './case-discussion-privacy.ts';
 import {sourcePopulation,sourcePopulationMatches} from './source-population.ts';
 import {trainingRequest} from "./model-mode.ts";
 import {clinicalRoute} from "./clinical-routing.ts";
@@ -196,7 +197,7 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
   const cleanedSpeech = (heard?automaticRedactText:redactText)(speechSource(typedSpeech, heard?.text ?? null));
   let redactions = cleanedNote.removed + cleanedSpeech.removed;
   const note = [cleanedNote.text.trim(), cleanedSpeech.text.trim() ? `Visit transcript: ${cleanedSpeech.text.trim()}` : ""].filter(Boolean).join("\n\n");
-  const plan = planCase(note, sheetFiles ?? [], body.task);
+  const plan = {...planCase(note, sheetFiles ?? [], body.task),...(body.execution==='discussion'?{needsInput:false}:{})};
   emit("run.planned",{task:plan.task,files:sheetFiles?.length??0,consilium:body.consilium===true});
   let citations = result.citations;
   let steps = result.cost.steps;
@@ -350,7 +351,7 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
     .join("\n");
   // Reference documents never enter the patient observation ledger.
   const references = await withDocuments(await withSpreadsheets(body.referenceFiles), true);
-  const passages = retrievePassages([note, observation].join("\n"), references ?? []);
+  const passages = retrievePassages([note, observation].join("\n"), references ?? [],body.execution==='discussion'?32:6);
   const localReferences = passageCitations(passages, new Date().toISOString().slice(0,10));
   const sourceLocale = body.sourceLocale;
   const subject = body.externalSearch === false ? null : searchTopic(note, observation, plan.task, plan.search, Boolean(sourceLocale));
@@ -379,7 +380,7 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
   const visual = frame?.accounts ?? [];
   const visualReadable = visual.filter(account => account.status !== "unreadable");
   const hasOtherEvidence = copiedLabs.length > 0 || copiedProse.length > 0 || ledger.some(entry => entry.genetics && entry.status === "read") || specialist.readings.some(reading => reading.status === "done");
-  const blockedInterpretation = plan.task === "interpret" && prepared.some(file => file.image) && !visualReadable.length && !hasOtherEvidence;
+  const blockedInterpretation = !(body.execution==='materials'&&note.includes('PRIOR DISCUSSION')) && plan.task === "interpret" && prepared.some(file => file.image) && !visualReadable.length && !hasOtherEvidence;
   const failedFiles = ledger.filter(entry => entry.status !== "read").map(entry => `${entry.source}: ${entry.reason}`).join("\n");
   const route=clinicalRoute([note,observation].join("\n"),body.clinicalModel,training);
   if (blockedInterpretation) {
@@ -404,7 +405,7 @@ export async function analyzeCase(body: ConductInput, deps: AnalysisDependencies
       referenceImages:(references??[]).filter(file=>file.image&&file.librarySource).map(file=>({image:file.image!,key:`library:${file.librarySource!.documentId}:${file.librarySource!.chunkId}`,title:file.librarySource!.title,page:file.librarySource!.page})),
       files: ledger.filter(entry => entry.status === "read").map(entry => entry.source),
       observation: [observation, `Processing ledger (status is authoritative):\n${evidenceIndex(ledger)}`].filter(Boolean).join("\n\n"),
-      caution: [eyeCaution, failedFiles ? `Files not assessed (never describe as normal):\n${failedFiles}` : "",
+      caution: [body.execution==='discussion'?CASE_DISCUSSION_INSTRUCTION:'',eyeCaution, failedFiles ? `Files not assessed (never describe as normal):\n${failedFiles}` : "",
         medicationReview?.unavailable.length ? 'One or more selected medication labels could not be retrieved. Do not imply those labels were checked.' : '',
       ].filter(Boolean).join("\n"),
     }, stageFetch("synthesis")).catch(() => null);

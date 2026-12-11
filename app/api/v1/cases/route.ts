@@ -1,3 +1,4 @@
+import {CASE_DISCUSSION_PURPOSE,isCaseDiscussionBody} from '@/lib/case-discussion-privacy';
 import {readCaseRequest} from '@/lib/case-material-limits';
 import {withModelMode} from "@/lib/model-mode";
 import {verifyPrivacy} from '@/lib/privacy-ticket';
@@ -62,10 +63,13 @@ async function handlePost(request: Request) {
     try { body = JSON.parse(raw); } catch { return reject("invalid_json",400); }
     if (!validCaseInput(body))return reject("invalid_case",400);
     const {privacy,...reviewed}=body as ConductInput&{privacy?:{consent?:boolean;token?:string}};
-    if(!(body.equipment?.name&&body.draft?.summary)&&(!privacy?.consent||!verifyPrivacy(reviewed,privacy.token)))return reject('privacy_review_required',428);
+    const approved=body.execution==='discussion'
+      ? isCaseDiscussionBody(body)&&verifyPrivacy({purpose:CASE_DISCUSSION_PURPOSE,body:reviewed},privacy?.token)
+      : verifyPrivacy(reviewed,privacy?.token);
+    if(!(!body.execution&&body.equipment?.name&&body.draft?.summary)&&(!privacy?.consent||!approved))return reject('privacy_review_required',428);
     if(privacy?.consent)writeTerminalEvent(terminalEvent(runId,'privacy.approved'));
     const deadline = deadlineOf(body.deadlineMs);
-    const selection=await geminiRequestEnv(request);if(selection.response)return selection.response;
+    const selection=body.execution==='discussion'?{env:{OPENROUTER_API_KEY:process.env.OPENROUTER_API_KEY},response:undefined}:await geminiRequestEnv(request);if(selection.response)return selection.response;
     const env=selection.env!;
     if(request.headers.get('accept')?.includes('text/event-stream')){
       handedOff=true;const encoder=new TextEncoder();let closed=false;

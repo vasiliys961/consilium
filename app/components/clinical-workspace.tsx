@@ -1,4 +1,5 @@
 'use client';
+import {caseTurnPlan,caseDiscussionInput,retainedCaseReadings,retainedCaseReferences} from '@/lib/case-turn';
 import {caseAnalysisModel,hasCaseAnalysisInput,observationSnapshot,pendingObservations,saveCaseFollowup} from '@/lib/case-followup';
 import {caseSourceLinks} from '@/lib/case-source-links';
 import {CaseSavedModuleResults} from './case-saved-module-results';
@@ -89,6 +90,7 @@ import {clearCaseTransfers} from '@/lib/case-session';
 export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     const router=useRouter();
     const [libraryOptions,setLibraryOptions]=useState({enabled:true,automatic:true,documentId:''});
+    const [libraryPickerOpen,setLibraryPickerOpen]=useState(false);
     const [selectedLibrary,setSelectedLibrary]=useState<{caseId?:string;question:string;files:CaseFile[]}>({question:'',files:[]});
     const storageAvailable=useCaseStorageAvailable();
     const { t, language, setLanguage } = useWorkspaceLanguage();
@@ -102,6 +104,8 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     const [workspaceLoaded,setWorkspaceLoaded]=useState(false);
     const [cases, setCases] = useState<ClinicalCase[]>([]);
     const [current, setCurrent] = useState<ClinicalCase | null>(null);
+    const [nextTurn,setNextTurn]=useState<'analysis'|'materials'|'discussion'>('analysis');
+    useEffect(()=>{let active=true;if(current)void caseTurnPlan(current).then(plan=>{if(active)setNextTurn(plan.mode);}).catch(()=>{if(active)setNextTurn('materials');});else setNextTurn('analysis');return()=>{active=false;};},[current]);
     useCaseSessionGuard(current?.id,true);
     const [section, setSection] = useState('cases');
     const [helpOpen,setHelpOpen]=useState(false);
@@ -128,7 +132,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     const councilSpecialty='auto' as CouncilSpecialty;
     const councilFallback=false;
     useEffect(()=>{
-      setGoal('question');setSelectedLibrary({question:'',files:[]});
+      setLibraryPickerOpen(false);setGoal('question');setSelectedLibrary({question:'',files:[]});
       setLibraryOptions({enabled:true,automatic:true,documentId:''});
       setAtlasReference(undefined);setAtlasMessage('');setProtocolOffer(null);
       setProgress([]);setFragments({});
@@ -386,7 +390,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         return added.length>0;
     }
     const canAnalyze = Boolean(current && !current.deletedAt && current.status==='active' && configured && workspaceLoaded && !saving && !busy && !uploading);
-    async function analyze(snapshot = current, requestedTask = task, withCouncil = false, kind:AnalysisKind = 'analysis', explicitQuestion?:string, dynamics?:Analysis['dynamics']) {
+    async function analyze(snapshot = current, requestedTask = task, withCouncil = false, kind:AnalysisKind = 'analysis', explicitQuestion?:string, dynamics?:Analysis['dynamics'],forceFull=false) {
         if (!snapshot || !canAnalyze || analysisRequest.current)
             return;
         const originalSnapshot=snapshot;
@@ -405,7 +409,15 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         setProtocolOffer(null);setBusy(true);setProgress([]);setFragments({});setRunCase(snapshot.id);
         setNotice('');
         try {
-            const input = caseAnalysisInput(snapshot, imageSecondOpinion, true);
+            const retainedReferences=retainedCaseReferences(snapshot);
+            const manuallySelected=libraryOptions.enabled&&!libraryOptions.automatic&&selectedLibrary.caseId===snapshot.id?newCaseReferences(snapshot.library??[],selectedLibrary.files):[];
+            const planSnapshot=manuallySelected.length?{...snapshot,library:[...(snapshot.library??[]),...manuallySelected]}:snapshot;
+            const turn=await caseTurnPlan(planSnapshot,forceFull);
+            const discussion=turn.mode==='discussion'&&!withCouncil&&kind!=='summary';
+            const rawInput=caseAnalysisInput(snapshot,forceFull||imageSecondOpinion,true);
+            const input=discussion||turn.mode==='materials'?caseDiscussionInput(snapshot,turn.versions,{question:pendingQuestion,note:newObservation}):{...rawInput,text:[rawInput.text,retainedCaseReadings(snapshot,turn.versions)].filter(Boolean).join('\n\n')};
+            const sentFiles=rawInput.files.filter(file=>forceFull||turn.files.some(newFile=>newFile.name===file.name&&(newFile.sha256?newFile.sha256===file.sha256:true)));
+            setRunStage(discussion?'Ответ по истории случая…':'Подготавливаем новые материалы…');
             const followUpInstruction=dynamics
                 ? 'This is a longitudinal follow-up. Compare the new physician observations and available study results with previous findings. State what changed, what could affect the next decision, and what could not be assessed. Use the prior physician question if no new one was provided.'
                 : continueFromFiles
@@ -429,7 +441,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
                 (file.image && (file.imageProfile === 'ecg' || snapshot.imageProfile === 'ecg' || /(?:ecg|ekg|экг)/i.test(file.name))) ||
                 (/\.csv$/i.test(file.name) && /(?:^|[,;])\s*(?:aVR|V1)\s*(?:[,;]|$)/im.test(file.text?.slice(0,800) ?? '')));
             let atlas: Awaited<ReturnType<typeof findEcgAtlasReference>>;
-            if (ecg && libraryOptions.enabled && libraryOptions.automatic && libraryOptions.documentId) {
+            if (!discussion && turn.files.length>0 && ecg && libraryOptions.enabled && libraryOptions.automatic && libraryOptions.documentId) {
                 setRunStage('Ищем иллюстрацию ЭКГ в выбранной книге…');
                 try {
                     atlas = await findEcgAtlasReference(ecg, libraryOptions.documentId, request.signal);
@@ -439,11 +451,11 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
                     setAtlasMessage(error instanceof Error ? error.message : 'Поиск иллюстраций недоступен.');
                 }
             }
-            setRunStage('Подбираем источники…');
-            const automaticEvidence=libraryOptions.enabled&&libraryOptions.automatic?await retrieveLibraryEvidence(libraryQuestion,{focused:true,limit:3,documentId:libraryOptions.documentId||undefined,signal:request.signal}):null;
-            const selectedSources=automaticEvidence?.files??(libraryOptions.enabled&&selectedLibrary.caseId===snapshot.id&&selectedLibrary.question===libraryQuestion?selectedLibrary.files:[]);
-            const libraryFiles=newCaseReferences(snapshot.library??[],atlas?[atlas,...selectedSources.filter(file=>file.librarySource?.documentId!==atlas.librarySource.documentId||file.librarySource?.page!==atlas.librarySource.page)]:selectedSources);
-            const requestOptionsKey=runOptionsKey({rereadImages:false,analysisMode:training?'training':'clinical',clinicalModel,task:requestedTask,kind,consilium:withCouncil,councilSpecialty:withCouncil?councilSpecialty:'auto',councilFallback:withCouncil&&councilFallback,secondOpinion:imageSecondOpinion,externalSearch,answerLocale,sourceLocale:language,retrievedSources:libraryFiles});
+            if(!discussion)setRunStage('Подбираем источники…');
+            const automaticEvidence=!discussion&&(forceFull||!snapshot.analyses.length||turn.files.length>0)&&libraryOptions.enabled&&libraryOptions.automatic?await retrieveLibraryEvidence(libraryQuestion,{focused:true,limit:3,documentId:libraryOptions.documentId||undefined,signal:request.signal}):null;
+            const selectedSources=automaticEvidence?.files??manuallySelected;
+            const libraryFiles=newCaseReferences([...(snapshot.library??[]),...retainedReferences],atlas?[atlas,...selectedSources.filter(file=>file.librarySource?.documentId!==atlas.librarySource.documentId||file.librarySource?.page!==atlas.librarySource.page)]:selectedSources);
+            const requestOptionsKey=JSON.stringify([turn.mode,runOptionsKey({rereadImages:forceFull,analysisMode:training?'training':'clinical',clinicalModel,task:requestedTask,kind,consilium:withCouncil,councilSpecialty:withCouncil?councilSpecialty:'auto',councilFallback:withCouncil&&councilFallback,secondOpinion:imageSecondOpinion,externalSearch:discussion?false:externalSearch,answerLocale,sourceLocale:language,retrievedSources:libraryFiles})]);
             const latest=originalSnapshot.analyses[0];
             // Repeating the same completed question must warn before any paid
             // request, even when the UI stages a new question event for that run.
@@ -454,9 +466,12 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
               setNotice('Повторный запрос отменён. Предыдущее заключение сохранено.');
               return;
             }
-            setRunStage('Проверьте данные в окне перед отправкой…');
-            const value = await requestAnalysis({ analysisMode:training?'training':'clinical',clinicalModel,imageProfile:snapshot.imageProfile,caseId: snapshot.id, text: requestText, files: input.files, referenceFiles: [...(snapshot.library??[]),...libraryFiles], drugLabels:snapshot.drugLabels, externalSearch, locale: answerLocale, sourceLocale: language, consilium:withCouncil,councilSpecialty:withCouncil?councilSpecialty:'auto',councilFallback:withCouncil&&councilFallback,secondOpinion:imageSecondOpinion, ...(requestedTask !== 'auto' ? { task:requestedTask } : {}), retain: false },{reviewNotices:libraryOptions.enabled&&libraryOptions.documentId&&![...(snapshot.library??[]),...libraryFiles].some(file=>file.librarySource?.documentId===libraryOptions.documentId)?['В выбранной книге не найден подходящий фрагмент. Книга не будет использована в этом разборе.']:[],signal:request.signal,onProgress:event=>{
+            setRunStage(discussion?'Ответ по истории случая…':'Проверьте новые материалы перед отправкой…');
+            const references=discussion?retainedReferences:[...turn.references,...newCaseReferences(turn.references,[...retainedReferences,...libraryFiles])];
+            let approvedText='';
+            const value = await requestAnalysis({ ...(discussion?{execution:'discussion' as const}:turn.mode==='materials'?{execution:'materials' as const}:{}),analysisMode:training?'training':'clinical',clinicalModel,imageProfile:snapshot.imageProfile,caseId: snapshot.id, text: requestText, files:discussion?[]:sentFiles, referenceFiles:references, drugLabels:discussion||snapshot.analyses.length&&!forceFull&&!turn.drugLabelsChanged?undefined:snapshot.drugLabels, externalSearch:discussion?false:externalSearch, locale: answerLocale, sourceLocale: language, consilium:withCouncil,councilSpecialty:withCouncil?councilSpecialty:'auto',councilFallback:withCouncil&&councilFallback,secondOpinion:discussion?false:imageSecondOpinion, ...(discussion?{task:'interpret' as const}:requestedTask !== 'auto' ? { task:requestedTask } : {}), retain: false },{onApprovedText:text=>{approvedText=text;},reviewNotices:libraryOptions.enabled&&libraryOptions.documentId&&![...(snapshot.library??[]),...libraryFiles].some(file=>file.librarySource?.documentId===libraryOptions.documentId)?['В выбранной книге не найден подходящий фрагмент. Книга не будет использована в этом разборе.']:[],signal:request.signal,onProgress:event=>{
                 if(event.event==='stage.started'){
+                    if(discussion){setRunStage('Ответ по истории случая…');return;}
                     setProgress(old=>[...old,event]);
                     setRunStage(stageLabel(String(event.stage??'')));
                 }
@@ -467,7 +482,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
                 throw new Error('Сервис вернул неполный результат.');
             const newestQuestion=snapshot.events.slice().reverse().find(event=>event.kind==='question')?.text||snapshot.question;
             const title=kind==='summary'?'Резюме разбора':newestQuestion||'Разбор материалов и клинических данных';
-            const entry:Analysis={observationSnapshot:observationSnapshot(snapshot),id:crypto.randomUUID(),at:new Date().toISOString(),question:title,kind,dynamics,clinicalContext:snapshot.context,newFacts:pendingObservations(snapshot).map(event=>event.text).join('\n\n'),context:input.text,inputSignature:caseSignature(snapshot),requestOptionsKey,materialsKey:input.materialsKey,visualEvidence:input.visualEvidence(value.visualReadings),reusedSources:input.reusedSources,result:value};
+            const entry:Analysis={approvedText,execution:discussion?'discussion':turn.mode,materialVersions:turn.versions,observationSnapshot:observationSnapshot(snapshot),id:crypto.randomUUID(),at:new Date().toISOString(),question:title,kind,dynamics,clinicalContext:snapshot.context,newFacts:pendingObservations(snapshot).map(event=>event.text).join('\n\n'),context:input.text,inputSignature:caseSignature(snapshot),requestOptionsKey,materialsKey:input.materialsKey,visualEvidence:input.visualEvidence(value.visualReadings),reusedSources:input.reusedSources,result:value};
             const {value:next,stored}=await commitClinicalAnalysis(snapshot,entry,{
                 question:pendingQuestion&&kind!=='summary'?'':caseQuestion,
                 note:newObservation?'':eventDrafts.note,decision:eventDrafts.decision,tab:'analysis',
@@ -658,7 +673,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     {renderMaterialRows(current,current.files)}<>{current.files.filter(f=>/\.vcf(?:\.gz)?$/i.test(f.name)).map(f=><GeneticExtraction key={f.sha256} file={f}/>)}</>
     </>}
     {mainView && <>
-        <h3>{t("Книги, руководства и ссылки")}</h3><div className={styles.actions}><button disabled={busy||saving} onClick={openGuidelinesForCase}>{t('Подобрать рекомендации')}</button><button disabled={busy||saving} onClick={()=>void openMaterial(moduleHref('library',current.id))}>{t('Личная библиотека')}</button><button disabled={busy||saving} onClick={()=>void openMaterial(moduleHref('link-collection',current.id)+'&lookup=1')}>{t('Поиск публикаций и ссылки')}</button></div><ul>{caseSourceLinks(current.events).map(url=><li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{url}</a> · {t(current.library?.some(file=>file.referenceSource?.url===url)?'Аннотация':'Только ссылка')}</li>)}</ul><p>{t("Ссылка не означает, что документ прочитан.")}</p><details className={helpStyles.referencePanel}><summary>{t("Выбрать источник из библиотеки")}</summary><LibrarySuggestions caseId={current.id} allowImport renderSelectedBook={book=><EcgAtlas key={book.id} book={book} files={current.files} locale={answerLocale} training={training} disabled={busy||uploading||current.status==='closed'}/>} onOptionsChange={setLibraryOptions} key={current.id} context={caseLibraryContext(current)} query={caseLibraryQuery(current,caseQuestion)} onSelectionChange={(files,question)=>setSelectedLibrary({caseId:current.id,question,files})} disabled={busy||uploading||current.status==='closed'}/>{libraryOptions.enabled&&selectedLibrary.files.length>0&&
+        <h3>{t("Книги, руководства и ссылки")}</h3><div className={styles.actions}><button disabled={busy||saving} onClick={openGuidelinesForCase}>{t('Подобрать рекомендации')}</button><button disabled={busy||saving} onClick={()=>void openMaterial(moduleHref('library',current.id))}>{t('Личная библиотека')}</button><button disabled={busy||saving} onClick={()=>void openMaterial(moduleHref('link-collection',current.id)+'&lookup=1')}>{t('Поиск публикаций и ссылки')}</button></div><ul>{caseSourceLinks(current.events).map(url=><li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{url}</a> · {t(current.library?.some(file=>file.referenceSource?.url===url)?'Аннотация':'Только ссылка')}</li>)}</ul><p>{t("Ссылка не означает, что документ прочитан.")}</p><details className={helpStyles.referencePanel} onToggle={event=>setLibraryPickerOpen(event.currentTarget.open)}><summary>{t("Выбрать источник из библиотеки")}</summary>{libraryPickerOpen&&<LibrarySuggestions caseId={current.id} allowImport renderSelectedBook={book=><EcgAtlas key={book.id} book={book} files={current.files} locale={answerLocale} training={training} disabled={busy||uploading||current.status==='closed'}/>} onOptionsChange={setLibraryOptions} key={current.id} context={caseLibraryContext(current)} query={caseLibraryQuery(current,caseQuestion)} onSelectionChange={(files,question)=>setSelectedLibrary({caseId:current.id,question,files})} disabled={busy||uploading||current.status==='closed'}/>}{libraryOptions.enabled&&selectedLibrary.files.length>0&&
           <button type="button" disabled={busy||uploading||saving||current.status==='closed'} onClick={()=>void pinLibraryPages()}>{t('Закрепить выбранные страницы в случае')}</button>}</details>
         {current.library?.map((file, i) => <div className={styles.fileRow} key={file.sha256}><span>{file.name} · {t(file.referenceSource?'Аннотация':'Фрагмент прикреплён')}</span><label><input type="checkbox" checked={file.includeInAnalysis!==false} disabled={busy} onChange={e=>update({library:current.library?.map((f,j)=>j===i?{...f,includeInAnalysis:e.target.checked}:f)})}/>{t('Будет использован в разборе')}</label><button disabled={busy} onClick={() => update({ library: current.library?.filter((_, j) => j !== i) })}>{t("Удалить")}</button></div>)}
 
@@ -683,6 +698,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
           <img src={atlasReference.image} alt={t('ЭКГ и найденный фрагмент атласа')} style={{width:'100%',maxWidth:900}}/>
         </figure>}
         <details><summary>{t('Варианты разбора')}</summary>
+        {current.analyses.length>0&&<button disabled={!canAnalyze} onClick={()=>void analyze(current,task,false,'analysis',caseQuestion.trim()||previousQuestion||current.question,undefined,true)}>{t('Повторно обработать все материалы')}</button>}
         <label>{t('Цель разбора')}<select value={goal} disabled={busy} onChange={event=>setGoal(event.target.value as typeof goal)}>
           <option value="question">{t('Ответить на вопрос')}</option>
           <option value="clinical">{t('Диагноз')}</option>
@@ -698,8 +714,9 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
 
         <small>{t(training?'В учебном режиме модельные этапы выполняет Haiku.':'Sonnet или Opus формирует заключение. Исследования при необходимости читают отдельные модели.')}</small>
         </details>
+        {nextTurn==='discussion'&&!busy&&<p>{t('Ответ по сохранённым результатам. Файлы и источники повторно не обрабатываются; новый поиск не запускается.')}</p>}
         <div className={styles.actions}>
-          <button className={styles.primary} disabled={!canAnalyze||!hasCaseAnalysisInput(current,caseQuestion,goalQuestion,eventDrafts.note)} onClick={()=>askCase('question')}>{t(current.analyses.length?'Продолжить разбор':'Обычный разбор')}</button>
+          <button className={styles.primary} disabled={!canAnalyze||!hasCaseAnalysisInput(current,caseQuestion,goalQuestion,eventDrafts.note)} onClick={()=>askCase('question')}>{t(nextTurn==='discussion'?'Отправить вопрос':nextTurn==='materials'?'Разобрать новые материалы':'Обычный разбор')}</button>
           <button disabled={!canAnalyze||(!caseQuestion.trim()&&!current.question.trim()&&!goalQuestion&&!eventDrafts.note.trim()&&!current.context.trim()&&!current.files.length&&!current.analyses.length)} onClick={()=>askCase('council')}>{t('Консилиум')}</button>
           {busy&&<button onClick={()=>analysisRequest.current?.abort()}>{t('Остановить разбор')}</button>}
         </div>

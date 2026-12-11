@@ -39,7 +39,7 @@ export type Modality =
 export type GatewayProvider = "polza" | "openrouter" | "unconfigured";
 
 export interface CaseFile {
-  referenceSource?:{title:string;url:string;year?:string;doi?:string;pmid?:string;kind:'abstract'};
+  referenceSource?:{title:string;url:string;year?:string;doi?:string;pmid?:string;kind:'abstract'|'excerpt';locator?:string};
   includeInAnalysis?:boolean;
   processingModule?:'radiology';
   librarySource?: {documentId:string;chunkId:string;title:string;page:number};
@@ -81,6 +81,7 @@ export interface CaseReading {
 }
 
 export interface ConductInput {
+  execution?:'discussion'|'materials';
   drugLabels?: DrugLabelSelection[];
   imageProfile?:import("../packages/medical-images/profiles.ts").ImageProfile;
   text?: string;

@@ -1,0 +1,58 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {newCase,caseAnalysisInput,caseSignature,type ClinicalCase} from './casebook.ts';import {conduct} from './conductor.ts';
+import {caseTurnPlan,caseDiscussionInput,retainedCaseReferences} from './case-turn.ts';
+const file=(hash='a')=>({name:'same.dcm',sha256:hash.repeat(64),binary:'SYNTHETIC DICOM'});
+function record():ClinicalCase{const value=newCase();value.context='SYNTHETIC documented observations';value.files=[file()];return value;}
+function remember(value:ClinicalCase){const input=caseAnalysisInput(value,false,true);value.analyses.unshift({id:crypto.randomUUID(),at:value.updated,context:input.text,materialsKey:input.materialsKey,result:conduct({text:'SYNTHETIC'})});}
+test('legacy case history answers a new question without sending unchanged or previously unread DICOM again',async()=>{
+ const value=record();assert.equal((await caseTurnPlan(value)).mode,'analysis');remember(value);value.question='Why did this differ?';
+ const follow=await caseTurnPlan(value);assert.equal(follow.mode,'discussion');assert.equal(follow.files.length,0);assert.equal(follow.references.length,0);
+ const forced=await caseTurnPlan(value,true);assert.equal(forced.mode,'analysis');assert.equal(forced.files.length,1);
+});
+test('one new file, changed mask or replacement routes only that version, retaining the old case history',async()=>{
+ const value=record();remember(value);value.files.push({...file('b'),name:'new.dcm'});
+ assert.deepEqual((await caseTurnPlan(value)).files.map(file=>file.sha256),['b'.repeat(64)]);assert.equal((await caseTurnPlan(value)).mode,'materials');
+ value.files.pop();value.files[0]={...value.files[0],masks:[{x:0,y:0,width:1,height:1}]};assert.equal((await caseTurnPlan(value)).files.length,1);
+ value.files=[file('c')];assert.equal((await caseTurnPlan(value)).files[0].sha256,'c'.repeat(64));
+});
+test('hashless legacy content and selected video frames are versioned by content, never filename alone',async()=>{
+ const value=newCase();value.files=[{name:'legacy.txt',text:'SYNTHETIC original'}];const first=await caseTurnPlan(value);remember(value);value.analyses[0].materialVersions=first.versions;assert.equal((await caseTurnPlan(value)).mode,'discussion');
+ value.files[0].text='SYNTHETIC changed';assert.equal((await caseTurnPlan(value)).mode,'materials');
+ value.files=[{...file(),name:'clip.mp4',frames:[{time:1,image:'first'}]}];const clip=await caseTurnPlan(value);remember(value);value.analyses[0].materialVersions=clip.versions;assert.equal((await caseTurnPlan(value)).mode,'discussion');value.files[0].frames=[{time:2,image:'second'}];assert.equal((await caseTurnPlan(value)).mode,'materials');
+});
+test('prior structured clinical reasoning remains available after a short discussion answer',async()=>{
+ const value=record();remember(value);value.analyses[0].result.clinicalDraft='generated';value.analyses[0].result.draft.report={problem:'SYNTHETIC retained structured hypothesis',facts:[],differential:[],investigations:[],management:[],questions:[],limitations:[],followUp:[]};
+ value.analyses.unshift({...value.analyses[0],id:'dialogue',execution:'discussion',result:{...conduct({text:'SYNTHETIC'}),clinicalDraft:'generated',draft:{status:'unsigned',summary:'SYNTHETIC short answer',statements:[]}}});
+ assert.match(caseDiscussionInput(value,(await caseTurnPlan(value)).versions).text,/retained structured hypothesis/);
+});
+test('source-bound observations survive a discussion but never transfer to a replaced same-name study',async()=>{
+ const value=record();remember(value);value.analyses[0].result.ledger=[{...conduct({files:[file()]}).ledger[0],source:'ct-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.dcm',status:'read'}];value.analyses[0].result.visualReadings=[{source:'ct-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.dcm',status:'read',seen:['SYNTHETIC frame A'],reading:'SYNTHETIC observation A'}];
+ assert.match(caseDiscussionInput(value,(await caseTurnPlan(value)).versions).text,/SYNTHETIC observation A/);
+ value.files=[file('b')];const context=caseDiscussionInput(value,(await caseTurnPlan(value)).versions).text;assert.doesNotMatch(context,/SYNTHETIC observation A/);assert.match(context,/UNBOUND HISTORICAL SOURCES/);
+});
+test('retained reference passages contain no page images and disabled sources are not silently restored',()=>{
+ const value=record();remember(value);const source={title:'SYNTHETIC book',passageId:'library:book:page1',chapter:'страница PDF 1',excerpt:'SYNTHETIC extracted dose unavailable',shelf:'local' as const,url:null,retrieved:'2026-12-11',license:null,country:null,pmid:null,journal:null,year:null,pdf:null,edition:null,page:null};value.analyses[0].result.citations=[source];
+ assert.equal(retainedCaseReferences(value)[0].text,source.excerpt);assert.equal(retainedCaseReferences(value)[0].image,undefined);
+ value.library=[{name:'book.pdf',image:'SENSITIVE PIXELS NEVER FOR DISCUSSION',includeInAnalysis:false,librarySource:{documentId:'book',chunkId:'page1',title:source.title,page:1}}];assert.equal(retainedCaseReferences(value).length,0);
+});
+
+test('manual removal in an earlier approved copy is preserved; legacy history never resends original local text or old questions',async()=>{
+ const value=record();value.context='PRIVATE UNREVIEWED ORIGINAL Elara Voss';value.question='PRIVATE OLD QUESTION Lantern Avenue';remember(value);value.analyses[0].clinicalContext=value.context;value.analyses[0].question=value.question;value.analyses[0].result.draft.summary='SYNTHETIC returned safe observation';
+ const legacy=caseDiscussionInput(value,(await caseTurnPlan(value)).versions,{question:'Please clarify the saved observation'}).text;
+ assert.doesNotMatch(legacy,/Elara Voss|Lantern Avenue|PRIVATE UNREVIEWED ORIGINAL/);assert.match(legacy,/SYNTHETIC returned safe observation/);
+ value.analyses[0].approvedText='EXACT PHYSICIAN-REVIEWED COPY with identifiers removed';
+ const reviewed=caseDiscussionInput(value,(await caseTurnPlan(value)).versions,{question:'Clarify'}).text;
+ assert.match(reviewed,/EXACT PHYSICIAN-REVIEWED COPY/);assert.doesNotMatch(reviewed,/Elara Voss|Lantern Avenue/);
+ value.context='SYNTHETIC genuinely new physician text';assert.match(caseDiscussionInput(value,(await caseTurnPlan(value)).versions).text,/genuinely new physician text/);
+});
+
+test('editing the original clinical note requires review of the new text, while a follow-up question alone does not',async()=>{
+ const value=record();remember(value);value.analyses[0].clinicalContext=value.context;assert.equal((await caseTurnPlan(value)).mode,'discussion');value.context+=' New physician fact';const changed=await caseTurnPlan(value);assert.equal(changed.mode,'materials');assert.equal(changed.files.length,0);
+});
+
+test('new medication text and saved physician decisions enter context without restoring the unchanged original note',async()=>{
+ const value=record();value.currentMedications='SYNTHETIC old list';remember(value);value.analyses[0].inputSignature=caseSignature(value);value.analyses[0].clinicalContext=value.context;value.analyses[0].observationSnapshot=[];
+ value.currentMedications='SYNTHETIC updated list';assert.equal((await caseTurnPlan(value)).mode,'materials');
+ value.events.push({id:'new-decision',at:'2999-01-01T00:00:00Z',kind:'decision',text:'SYNTHETIC new physician plan'});
+ const context=caseDiscussionInput(value,(await caseTurnPlan(value)).versions,{question:'Clarify'}).text;assert.match(context,/updated list/);assert.match(context,/new physician plan/);assert.doesNotMatch(context,/SYNTHETIC old list/);
+});
