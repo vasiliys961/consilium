@@ -17,7 +17,8 @@ import {radiologyAnalysisNotice,type RadiologyAnalysisStatus} from '@/lib/radiol
 import {retainRadiologyViewer} from '@/lib/radiology-viewer-lifecycle';
 const EMPTY_FILES:File[]=[];
 type RadiologyStatus={running:boolean;installed:boolean;readiness:'ready'|'bridge_source_missing'|'bridge_dependencies_missing';analysis?:RadiologyAnalysisStatus;standaloneUrl:string|null};
-function radiologyStartupNotice(reason:string):string{
+export function radiologyStartupNotice(reason:string):string{
+ if(reason==='training_requires_clinical_integration')return 'В общем учебном режиме внешний Radiology недоступен. Переключите станцию в клинический режим. Учебный разбор случая с Haiku доступен отдельно.';
  if(reason==='bridge_dependencies_missing')return 'Встроенный Radiology не подготовлен в Preview. Исходный Opus Radiology на Mac может при этом работать отдельно. Для интеграции нужна установка зависимостей только отдельной копии на 3210.';
  if(reason==='bridge_source_missing')return 'В этой копии Doctor Opus отсутствует мост Radiology. Оригинальное приложение не повреждено.';
  if(reason==='module_start_failed')return 'Встроенный Radiology не запустился. Проверьте локальный журнал Preview. Не переустанавливайте исходную Radiology.';

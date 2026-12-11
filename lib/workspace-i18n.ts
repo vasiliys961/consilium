@@ -1,3 +1,4 @@
+import {caseDialogueRows} from './case-dialogue-i18n.ts';
 import completedEnglish from './ui-completion/en.json' with {type:'json'};
 import completedSpanish from './ui-completion/es.json' with {type:'json'};
 import completedFrench from './ui-completion/fr.json' with {type:'json'};
@@ -192,3 +193,5 @@ const dynamicUiPatterns=Object.keys(english).flatMap(key=>{
 });
 
 Object.assign(english,{'По кнопке разбора исследования обрабатываются внутри случая. Проверьте подготовленные материалы один раз перед отправкой. Для DICOM оцениваются только доступные кадры; ограничения будут в ответе.':'Analysis processes studies within this case. Review the prepared material once before sending. Only available DICOM frames are assessed; the answer will state the limitations.'});
+
+for(const row of caseDialogueRows){english[row[0]]=row[1];for(const [locale,catalog] of Object.entries(workspaceCatalogs)){const index=coordinatorLocales.indexOf(locale as typeof coordinatorLocales[number]);if(index>=0)(catalog as Record<string,string>)[row[0]]=row[index+1];}}

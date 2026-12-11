@@ -2,7 +2,7 @@
 import {imageModelLabel} from '@/packages/medical-images/routing';
 import {memo} from 'react';
 import {synthesisStatus} from '@/lib/synthesis-status';
-import {latestCaseSummary} from '@/lib/case-followup';
+import {pendingCaseMaterials,pendingObservations,latestCaseSummary} from '@/lib/case-followup';
 import {analysisDisplayTitle} from '@/lib/case-result-display';
 import ReactMarkdown from 'react-markdown';
 import {caseSignature,type ClinicalCase} from '@/lib/casebook';
@@ -19,14 +19,16 @@ import styles from '@/app/workspace.module.css';
 const roleNames={hypothesis:'Гипотезы',testChooser:'Обследования',challenger:'Критическая проверка',stewardship:'Безопасность лечения',checklist:'Итог консилиума'};
 export const CaseFeed=memo(function CaseFeed({value,busy,onCouncil,onDecision}:{value:ClinicalCase;busy:boolean;onCouncil?:()=>void;onDecision:()=>void}){
  const {t,language}=useWorkspaceLanguage();
- const savedSummary=latestCaseSummary(value);
+ const savedSummary=latestCaseSummary(value);const additions=pendingObservations(value);const materials=pendingCaseMaterials(value);
  const dynamicsLabel=(analysis:ClinicalCase['analyses'][number])=>analysis.dynamics
   ? ' · '+t('Разбор в динамике')+' · '+new Date(analysis.dynamics.startedAt).toLocaleString(language,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
   : '';
  // A study description belongs to its first occurrence, even when cached in later results.
  const firstStudy=new Map<string,string>();
  for(const analysis of value.analyses.slice().reverse())for(const report of analysis.result.draft.studyReports??[]){const key=JSON.stringify(report);if(!firstStudy.has(key))firstStudy.set(key,analysis.id);}
- return <section aria-label={t('Лента разбора')} className={styles.feed}>
+ return <section id="case-discussion" aria-label={t('Лента разбора')} className={styles.feed}>
+  {(additions.length>0||materials.length>0)&&<article className={styles.feedEntry}><h3>{t('Материалы для следующего ответа')}</h3>{additions.map(event=><p key={event.id} style={{whiteSpace:'pre-wrap'}}>{event.text}</p>)}{materials.map((file,index)=><details key={(file.sha256??file.name)+index}><summary>{file.name} · {t(file.referenceSource?'Аннотация':file.librarySource?'Фрагмент прикреплён':'Будет использован в разборе')}</summary>{file.referenceSource&&<a href={file.referenceSource.url} target="_blank" rel="noreferrer">{file.referenceSource.title}</a>}{file.text&&<p style={{whiteSpace:'pre-wrap'}}>{file.text.slice(0,6500)}</p>}</details>)}</article>}
+
   {savedSummary&&savedSummary.analysis!==value.analyses[0]&&<section role="note"><h3>{t('Предыдущий итог · новые данные ещё не учтены')}</h3><ReactMarkdown skipHtml disallowedElements={['img','a']} unwrapDisallowed>{savedSummary.analysis.result.draft.summary}</ReactMarkdown></section>}
   {value.analyses.map((analysis,index)=>{
    const result=analysis.result;const number=value.analyses.length-index;const newest=index===0;

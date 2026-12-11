@@ -28,7 +28,7 @@ async function searchOne(source:ReferenceSource,query:string,fetchImpl:typeof fe
   const items=JSON.parse(await get(url,fetchImpl,signal)).resultList?.result;if(!Array.isArray(items))throw Error('format');
   for(const a of items){const pmid=/^\d+$/.test(String(a.pmid??''))?String(a.pmid):undefined;const pmc=/^PMC\d+$/.test(String(a.pmcid??''))?a.pmcid:undefined;
    const url=pmid?'https://pubmed.ncbi.nlm.nih.gov/'+pmid+'/':pmc?'https://europepmc.org/articles/'+pmc:publicReferenceUrl(a.doi?'https://doi.org/'+a.doi:undefined);
-   if(url)output.push({title:a.title,url,source,doi:a.doi,pmid,year:String(a.pubYear??''),...(pmc?{fullTextUrl:'https://europepmc.org/articles/'+pmc}:{}),preprint:a.source==='PPR'});}
+   if(url)output.push({title:a.title,url,source,doi:a.doi,pmid,abstract:a.abstractText,year:String(a.pubYear??''),...(pmc?{fullTextUrl:'https://europepmc.org/articles/'+pmc}:{}),preprint:a.source==='PPR'});}
  }else if(source==='doaj'){
   const url=new URL('https://doaj.org/api/search/articles/'+encodeURIComponent(query));url.search=new URLSearchParams({pageSize:'12',page:'1'}).toString();
   const items=JSON.parse(await get(url,fetchImpl,signal)).results;if(!Array.isArray(items))throw Error('format');
@@ -39,7 +39,7 @@ async function searchOne(source:ReferenceSource,query:string,fetchImpl:typeof fe
   parser.on('doctype',()=>{throw Error('doctype');});parser.on('error',()=>{throw Error('xml');});
   parser.on('opentag',node=>{tag=node.name.split(':').at(-1)!;if(tag==='feed')feedSeen=true;if(tag==='entry')entry={};});
   const append=(data:string)=>{if(entry&&['id','title','published','summary'].includes(tag))entry[tag]=((entry[tag]??'')+data).slice(0,10000);};parser.on('text',append);parser.on('cdata',append);
-  parser.on('closetag',node=>{if(node.name.split(':').at(-1)==='entry'&&entry){if(/api\/errors/.test(entry.id??'')||entry.title?.trim()==='Error')throw Error('arxiv_error');const match=entry.id?.trim().match(/^https?:\/\/arxiv\.org\/abs\/([a-zA-Z0-9.\/-]+)$/);if(match)output.push({title:entry.title,url:'https://arxiv.org/abs/'+match[1],source,year:entry.published?.slice(0,4),preprint:true});entry=null;}tag='';});parser.write(xml).close();if(!feedSeen)throw Error('format');
+  parser.on('closetag',node=>{if(node.name.split(':').at(-1)==='entry'&&entry){if(/api\/errors/.test(entry.id??'')||entry.title?.trim()==='Error')throw Error('arxiv_error');const match=entry.id?.trim().match(/^https?:\/\/arxiv\.org\/abs\/([a-zA-Z0-9.\/-]+)$/);if(match)output.push({title:entry.title,url:'https://arxiv.org/abs/'+match[1],source,year:entry.published?.slice(0,4),abstract:entry.summary,preprint:true});entry=null;}tag='';});parser.write(xml).close();if(!feedSeen)throw Error('format');
  }
  return output.map(validReference).filter((item):item is Reference=>Boolean(item));
 }

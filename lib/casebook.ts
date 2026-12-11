@@ -228,6 +228,19 @@ export async function attachCaseLibraryPages(caseId:string,files:readonly CaseFi
   return updated;
  });
 }
+/** Append selected source content and its provenance together; repeated returns are idempotent. */
+export async function attachCaseReference(caseId:string,id:string,text:string,file?:CaseFile):Promise<ClinicalCase>{
+ return serialCaseWrite(caseId,async()=>{
+  const current=await readVaultCaseById(caseId);
+  if(!current||current.deletedAt||current.status!=='active')throw Error('case_not_active');
+  const library=new Map((current.library??[]).map(item=>[item.sha256??item.name,item]));
+  if(file?.sha256&&file.referenceSource&&file.text?.trim())library.set(file.sha256,file);
+  if(library.size>400)throw Error('case_library_capacity');
+  const events=current.events.some(event=>event.id===id)?current.events:[...current.events,{id,at:new Date().toISOString(),kind:'note' as const,text}];
+  const updated={...current,updated:new Date().toISOString(),library:[...library.values()],events};
+  await writeVaultCase(updated);return updated;
+ });
+}
 export async function attachCaseDrugLabels(caseId:string,labels:import('./drug-labels.ts').DrugLabelSelection[]):Promise<ClinicalCase>{
  return serialCaseWrite(caseId,async()=>{
   const current=await readVaultCaseById(caseId);

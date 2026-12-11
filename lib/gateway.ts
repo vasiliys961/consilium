@@ -94,7 +94,13 @@ export async function complete(
             max_tokens: Math.min(request.maxTokens * (attempt + 1), 10000),
             ...(request.includeUsage?{usage:{include:true}}:{}),
             ...(request.provider?{provider:request.provider}:{}),
-            messages: schemaFallback ? [{ role: 'system', content: `Return a JSON object matching this schema. Treat the schema as the output contract: ${JSON.stringify(request.jsonSchema!.schema)}` }, ...request.messages] : request.messages,
+            messages: schemaFallback&&request.jsonSchema ? (()=>{
+              const contract=`Return a JSON object matching this schema. Treat the schema as the output contract: ${JSON.stringify(request.jsonSchema!.schema)}`;
+              const first=request.messages[0];
+              return first?.role==='system'&&typeof first.content==='string'
+                ? [{...first,content:first.content+'\n\n'+contract},...request.messages.slice(1)]
+                : [{role:'system',content:contract},...request.messages];
+            })() : request.messages,
             ...(request.jsonSchema ? { response_format: schemaFallback ? { type: 'json_object' } : { type: 'json_schema', json_schema: { ...request.jsonSchema, strict: true } } } : {}),
             ...(request.reasoningEffort ? { reasoning: { effort: request.reasoningEffort } } : {}),
           }),

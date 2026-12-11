@@ -98,10 +98,10 @@ for (const clinicalModel of ['auto','opus'] as const) {
   const events: Array<{event:string;[key:string]:unknown}> = [];
   const result = await analyzeCase({task:'management',text:'Synthetic case question',clinicalModel,locale:'en',externalSearch:false},{env,onEvent:event=>events.push(event),fetch:async(_input,init)=>{
    const body=JSON.parse(String(init?.body));
-   assert.equal(body.response_format.type,'json_schema');
-   assert.equal(body.response_format.json_schema.strict,true);
-   assert.deepEqual(body.response_format.json_schema.schema.required,['studyReports','summary','statements','report']);
-   assert.ok(body.response_format.json_schema.schema.properties.report.required.includes('medicationSafety'));
+   assert.equal(body.response_format.type,'json_object');
+   assert.match(body.messages[0].content,/OUTPUT|output contract/);
+   assert.match(body.messages[0].content,/medicationSafety/);
+   assert.match(body.messages[0].content,/studyReports/);
    return Response.json({choices:[{finish_reason:'stop',message:{content:'Private text outside the schema.'}}]});
   }});
   assert.equal(result.clinicalDraft,'unavailable');
@@ -189,7 +189,7 @@ test('management preserves streamed schema failure without a hidden paid compati
    
    assert.match(String(input),/openrouter/);
    const value=calls===1?{error:{metadata:{raw:'The compiled grammar is too large'}},choices:[{finish_reason:'error'}]}:{choices:[{delta:{content:JSON.stringify({summary:'Completed synthetic answer',statements:[],report:{problem:'Synthetic case'}})},finish_reason:'stop'}],usage:{prompt_tokens:30,completion_tokens:40}};
-   assert.equal(body.response_format.type,calls===1?'json_schema':'json_object');
+   assert.equal(body.response_format.type,'json_object');
    return new Response('data: '+JSON.stringify(value)+'\n\ndata: [DONE]\n\n',{headers:{'content-type':'text/event-stream'}});
   },
  });

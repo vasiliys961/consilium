@@ -1,0 +1,110 @@
+export const caseDialogueRows:readonly (readonly string[])[]=[
+ [
+  "Добавить в случай и вернуться",
+  "Add to case and return",
+  "Añadir al caso y volver",
+  "Ajouter au cas et revenir",
+  "إضافة إلى الحالة والعودة",
+  "केस में जोड़ें और वापस जाएँ",
+  "Adicionar ao caso e voltar",
+  "Tambahkan ke kasus dan kembali",
+  "Vakaya ekle ve geri dön",
+  "添加至病例并返回"
+ ],
+ [
+  "Вернуться к обсуждению",
+  "Return to discussion",
+  "Volver a la discusión",
+  "Revenir à la discussion",
+  "العودة إلى النقاش",
+  "चर्चा में वापस जाएँ",
+  "Voltar à discussão",
+  "Kembali ke diskusi",
+  "Tartışmaya dön",
+  "返回讨论"
+ ],
+ [
+  "Найти по теме случая",
+  "Find sources for this case",
+  "Buscar fuentes para este caso",
+  "Rechercher des sources pour ce cas",
+  "البحث عن مصادر لهذه الحالة",
+  "इस केस के लिए स्रोत खोजें",
+  "Buscar fontes para este caso",
+  "Cari sumber untuk kasus ini",
+  "Bu vaka için kaynak bul",
+  "查找本病例相关资料"
+ ],
+ [
+  "Выбрано фрагментов:",
+  "Selected excerpts:",
+  "Fragmentos seleccionados:",
+  "Extraits sélectionnés :",
+  "المقتطفات المحددة:",
+  "चुने गए अंश:",
+  "Trechos selecionados:",
+  "Cuplikan dipilih:",
+  "Seçilen alıntılar:",
+  "已选片段："
+ ],
+ [
+  "Добавить выбранные фрагменты",
+  "Add selected excerpts",
+  "Añadir fragmentos seleccionados",
+  "Ajouter les extraits sélectionnés",
+  "إضافة المقتطفات المحددة",
+  "चुने गए अंश जोड़ें",
+  "Adicionar trechos selecionados",
+  "Tambahkan cuplikan terpilih",
+  "Seçili alıntıları ekle",
+  "添加所选片段"
+ ],
+ [
+  "Новый случай для результата",
+  "New case for this result",
+  "Nuevo caso para este resultado",
+  "Nouveau cas pour ce résultat",
+  "حالة جديدة لهذه النتيجة",
+  "इस परिणाम के लिए नया केस",
+  "Novo caso para este resultado",
+  "Kasus baru untuk hasil ini",
+  "Bu sonuç için yeni vaka",
+  "为此结果新建病例"
+ ],
+ [
+  "Материалы для следующего ответа",
+  "Materials for the next answer",
+  "Materiales para la siguiente respuesta",
+  "Éléments pour la prochaine réponse",
+  "المواد للإجابة التالية",
+  "अगले उत्तर के लिए सामग्री",
+  "Materiais para a próxima resposta",
+  "Materi untuk jawaban berikutnya",
+  "Sonraki yanıt için materyaller",
+  "下次回答将使用的材料"
+ ],
+ [
+  "По кнопке разбора исследования обрабатываются внутри случая. Проверьте подготовленные материалы один раз перед отправкой. Для DICOM оцениваются только доступные кадры; ограничения будут в ответе.",
+  "Analysis processes studies within this case. Review the prepared material once before sending. Only available DICOM frames are assessed; the answer will state the limitations.",
+  "Al iniciar el análisis, los estudios se procesan dentro del caso. Revise una vez los materiales preparados antes del envío. Solo se evalúan los fotogramas DICOM disponibles; la respuesta indicará las limitaciones.",
+  "L’analyse traite les examens dans ce cas. Vérifiez une fois les éléments préparés avant l’envoi. Seules les images DICOM disponibles sont évaluées ; la réponse précisera les limites.",
+  "تُعالَج الفحوص داخل الحالة عند بدء التحليل. راجع المواد المُحضّرة مرة واحدة قبل الإرسال. تُقيَّم إطارات DICOM المتاحة فقط، وستُذكر القيود في الإجابة.",
+  "विश्लेषण शुरू करने पर जाँचें इसी केस में संसाधित होती हैं। भेजने से पहले तैयार सामग्री एक बार जाँचें। केवल उपलब्ध DICOM फ़्रेम का मूल्यांकन होगा; सीमाएँ उत्तर में दी जाएँगी।",
+  "A análise processa os exames neste caso. Revise os materiais preparados uma vez antes do envio. Apenas os quadros DICOM disponíveis são avaliados; a resposta indicará as limitações.",
+  "Analisis memproses pemeriksaan dalam kasus ini. Tinjau materi yang disiapkan sekali sebelum dikirim. Hanya bingkai DICOM yang tersedia yang dinilai; keterbatasan dijelaskan dalam jawaban.",
+  "Analiz, tetkikleri bu vaka içinde işler. Göndermeden önce hazırlanan materyalleri bir kez kontrol edin. Yalnızca mevcut DICOM kareleri değerlendirilir; sınırlamalar yanıtta belirtilir.",
+  "启动分析后，检查将在本病例内处理。发送前请一次性核对已准备的材料。仅评估可用的 DICOM 帧，回答中会说明局限。"
+ ],
+ [
+  "В общем учебном режиме внешний Radiology недоступен. Переключите станцию в клинический режим. Учебный разбор случая с Haiku доступен отдельно.",
+  "External Radiology is unavailable in global training mode. Switch the workstation to clinical mode. Case analysis with Haiku remains available separately.",
+  "Radiology externo no está disponible en el modo de formación global. Cambie la estación al modo clínico. El análisis del caso con Haiku sigue disponible por separado.",
+  "Radiology externe est indisponible en mode de formation global. Passez la station en mode clinique. L’analyse de cas avec Haiku reste disponible séparément.",
+  "وحدة Radiology الخارجية غير متاحة في وضع التدريب العام. حوّل المحطة إلى الوضع السريري. يظل تحليل الحالة باستخدام Haiku متاحًا بشكل مستقل.",
+  "वैश्विक प्रशिक्षण मोड में बाहरी Radiology उपलब्ध नहीं है। कार्यस्थान को क्लिनिकल मोड में बदलें। Haiku के साथ केस विश्लेषण अलग से उपलब्ध रहता है।",
+  "O Radiology externo não está disponível no modo de treinamento global. Mude a estação para o modo clínico. A análise do caso com Haiku continua disponível separadamente.",
+  "Radiology eksternal tidak tersedia dalam mode pelatihan global. Alihkan stasiun ke mode klinis. Analisis kasus dengan Haiku tetap tersedia secara terpisah.",
+  "Genel eğitim modunda harici Radiology kullanılamaz. İstasyonu klinik moda geçirin. Haiku ile vaka analizi ayrı olarak kullanılabilir.",
+  "全局教学模式下无法使用外部 Radiology。请将工作站切换至临床模式。病例内的 Haiku 分析仍可单独使用。"
+ ]
+];
