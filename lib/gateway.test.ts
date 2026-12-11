@@ -66,3 +66,5 @@ test('payment failure stops without contacting Polza',async()=>{
   urls.push(String(input));return urls.length===1?Response.json({error:{message:'Insufficient credits'}},{status:402}):Response.json({choices:[{finish_reason:'stop',message:{content:'complete'}}]});
  });assert.equal(result,null);assert.equal(urls.length,1);assert.match(urls[0],/openrouter/);assert.deepEqual(failures,['payment_required']);
 });
+
+test('literature topic planning makes one request even when the answer is truncated',async()=>{const {planSearchTopics}=await import('./gateway.ts');let calls=0;const result=await planSearchTopics({OPENROUTER_API_KEY:'synthetic',CONCILIUM_TRAINING_MODE:'1'},'SYNTHETIC acute cough','en',async(_url,init)=>{calls++;const sent=JSON.parse(String(init?.body));assert.equal(sent.max_tokens,900);return Response.json({choices:[{finish_reason:'length',message:{content:'{"english":['}}]});});assert.equal(calls,1);assert.deepEqual(result.topics,{english:[],localized:[]});assert.equal(result.usage,null);});

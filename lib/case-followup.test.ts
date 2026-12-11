@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
 import {newCase,persistCase,readCases,reviseCaseEvent,caseAnalysisInput,type Analysis} from './casebook.ts';
-import {hasCaseAnalysisInput,saveCaseFollowup,pendingObservations,observationSnapshot,latestCaseSummary} from './case-followup.ts';
+import {caseAnalysisModel,hasCaseAnalysisInput,saveCaseFollowup,pendingObservations,observationSnapshot,latestCaseSummary} from './case-followup.ts';
 import {commitClinicalAnalysis} from './case-result-commit.ts';
 import {conduct} from './conductor.ts';
 const editor={question:'',note:'',decision:'',tab:'followup'};
@@ -24,3 +24,5 @@ test('closed cases and stale snapshots refuse observation writes without overwri
 });
 
 test('clinical text alone enables an explicit analysis without requiring a file or separate question',()=>{const value=newCase();assert.equal(hasCaseAnalysisInput(value),false);assert.equal(hasCaseAnalysisInput({...value,context:'SYNTHETIC clinical observations only'}),true);assert.equal(hasCaseAnalysisInput(value,'','diagnostic goal'),true);});
+
+test('per-case Haiku choice survives save/reopen and a late result preserves a newer model choice',async()=>{const original={...newCase(),analysisModel:'haiku' as const};await persistCase(original);const saved=await saveCaseFollowup(original,'SYNTHETIC model preference observation');const reopened=(await readCases()).find(value=>value.id===original.id)!;assert.equal(caseAnalysisModel(reopened),'haiku');assert.equal(caseAnalysisModel(newCase()),'sonnet');assert.equal(caseAnalysisModel({...reopened,analysisModel:'opus'},true),'haiku');await persistCase({...saved,analysisModel:'opus'});const result=await commitClinicalAnalysis(saved,outcome('preference-late-result',saved,true),editor);assert.equal(result.value.analysisModel,'opus');assert.equal(result.value.events.length,1);});

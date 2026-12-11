@@ -1,5 +1,5 @@
 'use client';
-import {hasCaseAnalysisInput,observationSnapshot,pendingObservations,saveCaseFollowup} from '@/lib/case-followup';
+import {caseAnalysisModel,hasCaseAnalysisInput,observationSnapshot,pendingObservations,saveCaseFollowup} from '@/lib/case-followup';
 import {caseSourceLinks} from '@/lib/case-source-links';
 import {CaseSavedModuleResults} from './case-saved-module-results';
 import {setCaseTrashed} from '@/lib/casebook';
@@ -122,6 +122,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     const [trainingLocked,setTrainingLocked]=useState(false);
     const [clinicalModel,setClinicalModel]=useState<'sonnet'|'opus'>('sonnet');
     useEffect(()=>{const locked=/(?:^|;\s*)consilium-training=1(?:;|$)/.test(document.cookie);setTrainingLocked(locked);setTraining(locked);},[]);
+    useEffect(()=>{if(!current)return;const selected=caseAnalysisModel(current,trainingLocked);setTraining(selected==='haiku');if(selected!=='haiku')setClinicalModel(selected);},[current?.id,current?.analysisModel,trainingLocked]);
     const councilSpecialty='auto' as CouncilSpecialty;
     const councilFallback=false;
     useEffect(()=>{
@@ -687,6 +688,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         </figure>}
         <label>{t('Модель заключения')}<select disabled={busy||trainingLocked} value={training?'haiku':clinicalModel} onChange={event=>{
           const model=event.target.value;
+          if(model==='haiku'||model==='sonnet'||model==='opus')update({analysisModel:model});
           setTraining(model==='haiku');
           if(model==='sonnet'||model==='opus')setClinicalModel(model);
         }}><option value="haiku">Haiku · {t('учебный режим')}</option><option value="sonnet">Sonnet</option><option value="opus">Opus</option></select></label>
@@ -709,6 +711,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
       {current.analyses.length>0&&<CaseFeed value={current} busy={busy} onDecision={()=>goToTab('decision')}/>}
     </>}
     {(tab === 'followup' || tab === 'decision') && <>{tab==='decision'&&<div className={styles.decisionDraft}><h3>{t('Проект решения по резюме')}</h3>{current.decisionDraft?<><p>{t('Это предложение модели. Перенесите его в поле ниже, проверьте и отредактируйте перед добавлением записи.')}</p>{current.analyses[0]?.id!==current.decisionDraft.analysisId&&<p role="status">{t('После этого резюме появились новые этапы. Обновите резюме перед решением.')}</p>}<details><summary>{t('Посмотреть проект и уточняющие вопросы')}</summary><pre>{current.decisionDraft.text}</pre></details><button disabled={busy||current.status==='closed'} onClick={()=>setEventDrafts(value=>({...value,decision:current.decisionDraft!.text}))}>{t('Взять за основу и редактировать')}</button></>:<p>{t('Сначала нажмите «Резюме разбора» во вкладке «Разбор». Здесь появится проект решения и вопросы для уточнения.')}</p>}</div>}<h2>{tab === 'followup' ? t("Дополнить случай") : t("Решение лечащего врача")}</h2><p className={styles.muted}>{tab === 'followup' ? t("Добавьте наблюдение, файлы обследований или и то и другое.") : t("Зафиксируйте принятый план, изменения к черновику и сроки контроля. Запись не является электронной подписью.")}</p><textarea rows={5} disabled={busy||saving} aria-label={t("Новая запись")} readOnly={current.status==='closed'} value={eventText} onChange={e => {const text=e.target.value;setEventDrafts(value=>({...value,[eventKind]:text}));}} placeholder={tab === 'followup' ? t("Что изменилось с предыдущего визита?") : t("Ваше решение и обоснование…")}/>{tab==='followup'&&!editingCurrent&&<>
+      <p>{t('Модель заключения')} · {training?'Haiku · '+t('учебный режим'):clinicalModel==='opus'?'Claude Opus 5.5':'Claude Sonnet 5.5'}</p>
       <CaseFilePicker label="Добавить файлы" disabled={busy||uploading||saving||current.status==='closed'} onFiles={files=>addFiles(files)}/>
       {uploading&&<p role="status">{t('Подготавливаем материалы…')}</p>}
       <details><summary>{t('Цель разбора')}</summary><select aria-label={t('Цель разбора')} value={goal} disabled={busy} onChange={event=>setGoal(event.target.value as typeof goal)}><option value="question">{t('Ответить на вопрос')}</option><option value="clinical">{t('Диагноз')}</option><option value="workup">{t('План обследований')}</option><option value="management">{t('Лечебная тактика')}</option></select></details>

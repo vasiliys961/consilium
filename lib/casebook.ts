@@ -13,6 +13,7 @@ type VisualEvidence = { key: string; readings: NonNullable<CaseResult['visualRea
 export type AnalysisKind = 'question' | 'analysis' | 'management' | 'council' | 'summary';
 export type Analysis = { observationSnapshot?:Array<{id:string;text:string;editedAt?:string}>; requestOptionsKey?: string; question?:string; kind?:AnalysisKind; clinicalContext?:string; newFacts?:string; dynamics?:{startedAt:string;files:string[]}; reusedSources?:string[]; inputSignature?: string; materialsKey?: string; visualEvidence?: VisualEvidence; id: string; at: string; context: string; result: CaseResult };
 export type ClinicalCase = {
+  analysisModel?:'haiku'|'sonnet'|'opus';
   hubExternalResults?:import('../packages/intelligence-hub/external-result.ts').HubExternalResult[];
   hubImports?:import('../packages/intelligence-hub/types.ts').HubResult[];
   guidelineDraft?:GuidelineDraft;

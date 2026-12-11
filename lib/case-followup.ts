@@ -20,3 +20,6 @@ export function latestCaseSummary(value:ClinicalCase){
 }
 
 export function hasCaseAnalysisInput(value:ClinicalCase,question='',goal='',note=''){return Boolean(question.trim()||goal.trim()||note.trim()||value.context.trim()||value.question.trim()||value.files.length||value.events.some(event=>event.kind==='note'&&event.text.trim()));}
+
+/** An explicit per-case choice survives reload; a locked teaching station always uses Haiku. */
+export function caseAnalysisModel(value:Pick<ClinicalCase,'analysisModel'>|null,trainingLocked=false){return trainingLocked?'haiku':value?.analysisModel==='opus'?'opus':value?.analysisModel==='haiku'?'haiku':'sonnet';}

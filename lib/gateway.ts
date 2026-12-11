@@ -194,8 +194,8 @@ export async function planSearchTopics(
 ): Promise<{ topics: SearchTopics; usage: TranslationUsage | null }> {
   const turn = await complete(env, {
     model: MODELS.sonnet,
-    maxTokens: 450,
-    timeoutMs: 12000,
+    maxTokens: 900,
+    timeoutMs: 12000, retryInvalidResponse:false,maxRequests:1,
     messages: [
       { role: 'system', content: [TRANSLATION_PROMPT.replace('Output only the phrase.', ''),
         `Return only JSON with arrays "english" and "localized", up to two general medical subjects each. ${locale === 'en' ? 'Leave localized empty.' : `Use ${languageName(locale)} for localized.`}`,
