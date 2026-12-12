@@ -31,6 +31,7 @@ export function nativeProtocolText(document:ProtocolDocument|undefined):string{
 
 export function protocolForEdition(documents:readonly ProtocolDocument[]|undefined,edition:ProtocolEdition,locale?:string):ProtocolDocument|undefined{
  return documents?.find(doc=>{
+  if(doc.extensionKind)return false;
   if(edition==='ru')return doc.locale==='ru'&&(doc.edition==='ru'||!doc.edition);
   if(doc.edition==='ru'||doc.locale==='ru')return false;
   return (doc.edition==='global'||!doc.edition)&&(!locale||doc.locale===locale);

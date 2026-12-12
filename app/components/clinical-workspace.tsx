@@ -1,4 +1,5 @@
 'use client';
+import {ProtocolExtensionLink} from './protocol-extension-link';
 import {caseBatchText} from '@/lib/case-batch-copy';
 import {expandCaseBatch} from '@/lib/case-batch-intake';
 import {MaterialThumbnail} from './material-thumbnail';
@@ -671,7 +672,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         <CaseVoiceInput key={current.id+'-voice-question'} disabled={busy||uploading||current.status==='closed'} onText={text=>setCaseQuestion(previous=>[(previous||(!current.analyses.length?current.question:'')).trim(),text].filter(Boolean).join('\n'))}/>
       </section>
     </>}
-    {mainView && <><h2>{t("Материалы и источники")}</h2><h3>{t("Исследования и документы")}</h3><p className={styles.muted}>{t("PDF, DOCX, XLSX, TXT, CSV, XML, JSON, VCF, JPG/PNG/WebP, TIFF, DICOM, ZIP, цифровая ЭКГ, короткое аудио и видео. До 24 МБ на файл. DICOM для Opus Radiology — до 64 МБ на файл. До 40 МБ на запрос с учётом подготовки и кодирования. Книги до 250 МБ добавляйте в Личную библиотеку.")}</p><div hidden={!mainView}><CaseMaterialIntake key={current.id} caseId={current.id} disabled={busy||uploading||current.status==='closed'} onFiles={files=>addFiles(files)}/></div><p className={styles.muted}>{t('По кнопке разбора исследования обрабатываются внутри случая. Проверьте подготовленные материалы один раз перед отправкой. Для DICOM оцениваются только доступные кадры; ограничения будут в ответе.')}</p><div className={styles.actions}>
+    {mainView && <><ProtocolExtensionLink caseId={current.id}/><h2>{t("Материалы и источники")}</h2><h3>{t("Исследования и документы")}</h3><p className={styles.muted}>{t("PDF, DOCX, XLSX, TXT, CSV, XML, JSON, VCF, JPG/PNG/WebP, TIFF, DICOM, ZIP, цифровая ЭКГ, короткое аудио и видео. До 24 МБ на файл. DICOM для Opus Radiology — до 64 МБ на файл. До 40 МБ на запрос с учётом подготовки и кодирования. Книги до 250 МБ добавляйте в Личную библиотеку.")}</p><div hidden={!mainView}><CaseMaterialIntake key={current.id} caseId={current.id} disabled={busy||uploading||current.status==='closed'} onFiles={files=>addFiles(files)}/></div><p className={styles.muted}>{t('По кнопке разбора исследования обрабатываются внутри случая. Проверьте подготовленные материалы один раз перед отправкой. Для DICOM оцениваются только доступные кадры; ограничения будут в ответе.')}</p><div className={styles.actions}>
 
       <button type="button" disabled={busy||uploading||saving} onClick={()=>void openMaterial(moduleHref('scanner',current.id))}>{t('Открыть папку приёма файлов')}</button>
     </div><p className={styles.muted}>{t('Рекомендации можно найти по теме случая. Для загруженных книг и руководств используйте Личную библиотеку.')}</p>

@@ -20,7 +20,7 @@ export function savedStructuredProtocol(
  sourceProtocolId?:string
 ):ProtocolDocument|undefined{
  return documents?.find(doc=>{
-  if(doc.locale!==locale||doc.kind!==kind||doc.edition||(doc.presentation??'formal')!==presentation)return false;
+  if(doc.extensionKind||doc.locale!==locale||doc.kind!==kind||doc.edition||(doc.presentation??'formal')!==presentation)return false;
   if(mode==='from-analysis')return Boolean(analysisId&&doc.sourceAnalysisId===analysisId&&doc.generationMode==='from-analysis');
   if(mode==='from-protocol')return Boolean(sourceProtocolId&&doc.sourceProtocolId===sourceProtocolId&&doc.generationMode==='from-protocol');
   return !doc.sourceAnalysisId&&!doc.sourceProtocolId&&doc.generationMode!=='from-analysis'&&doc.generationMode!=='from-protocol';

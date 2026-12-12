@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 type Link={session:string;origin:string};
-const allowed=process.env.NEXT_PUBLIC_CONCILIUM_PREVIEW==='1'?['http://127.0.0.1:3207','http://localhost:3207']:['http://127.0.0.1:3107','http://localhost:3107'];
+const allowed=process.env.NEXT_PUBLIC_CONCILIUM_PROTOCOL_PREVIEW==='1'?['http://127.0.0.1:3257','http://localhost:3257']:process.env.NEXT_PUBLIC_CONCILIUM_PREVIEW==='1'?['http://127.0.0.1:3207','http://localhost:3207']:['http://127.0.0.1:3107','http://localhost:3107'];
 export default function ConciliumProtocolBridge({rawText,transcript,protocol,busy,onImport,onProtocolImport}:{rawText:string;transcript:string;protocol:string;busy:boolean;onImport:(text:string)=>void;onProtocolImport:(text:string)=>void}){
  const [contextReady,setContextReady]=useState(false);
  const [link,setLink]=useState<Link|null>(null),[incoming,setIncoming]=useState(''),[notice,setNotice]=useState('');

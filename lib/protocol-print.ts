@@ -66,5 +66,5 @@ export function originalClinicalDocument(value:ClinicalCase,displayLocale:Locale
 
 /** An independent Sol document can be reused as source of one cheap Flash formatting call. */
 export function independentProtocolSource(value:ClinicalCase,kind:ProtocolDocument['kind']):ProtocolDocument|undefined{
- return value.protocols?.find(item=>item.kind===kind&&item.generationMode==='standalone'&&item.sections.length>0&&!item.edition);
+ return value.protocols?.find(item=>!item.extensionKind&&item.kind===kind&&item.generationMode==='standalone'&&item.sections.length>0&&!item.edition);
 }

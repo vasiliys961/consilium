@@ -10,8 +10,9 @@ export function radiologySourceStatus(value:ClinicalCase,report:RadiologyModuleR
  return report.fileKeys.every(key=>keys.has(key.toLowerCase()))?'linked':'stale';
 }
 
-export function protocolEditorHref(caseId:string,document:Pick<ProtocolDocument,'id'|'locale'|'edition'>):string{
+export function protocolEditorHref(caseId:string,document:Pick<ProtocolDocument,'id'|'locale'|'edition'|'extensionKind'>):string{
  const query=new URLSearchParams({case:caseId,locale:document.edition==='ru'?'ru':document.locale,document:document.id});
+ if(document.extensionKind){query.set('mode',document.extensionKind);return '/protocol/extended?'+query;}
  return (document.edition?'/protocol/case?':'/protocol/structured?')+query.toString();
 }
 

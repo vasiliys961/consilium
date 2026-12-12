@@ -37,7 +37,7 @@ export function PrivacyReview(){
  if(!request)return null;
  const voice=request.purpose==='chat-audio',delta=request.purpose==='case-discussion-delta';
  const readyToSend=voice?audioConsent:true; // the explicit submit button is the per-request text consent
- function cancel(){preparationAbort.current?.abort();preparationAbort.current=null;setBusy(false);pending.current?.reject(Error(t('Окно проверки закрыто. Запрос модели не отправлен.')));pending.current=null;setRequest(null);setPrepared(null);audio.current={};}
+ function cancel(){preparationAbort.current?.abort();preparationAbort.current=null;setBusy(false);pending.current?.reject(new DOMException(t('Окно проверки закрыто. Запрос модели не отправлен.'),'AbortError'));pending.current=null;setRequest(null);setPrepared(null);audio.current={};}
  function patch(value:Partial<ConductInput>){setPrepared(old=>old&&({...old,body:{...old.body,...value}}));setConsent(false);}
  function filePatch(group:'files'|'referenceFiles',index:number,file:CaseFile|null){if(!prepared)return;patch({[group]:(prepared.body[group]??[]).flatMap((f,i)=>i===index?file?[file]:[]:[f])});}
  function replaceEverywhere(){if(!prepared||!removePhrase.trim())return;const phrase=removePhrase,replace=(text:string)=>text.split(phrase).join('[removed by physician]');patch({text:replace(prepared.body.text??''),speech:prepared.body.speech?{...prepared.body.speech,text:replace(prepared.body.speech.text??'')}:undefined,...Object.fromEntries((['files','referenceFiles'] as const).map(group=>[group,prepared.body[group]?.map(f=>({...f,...(f.text!==undefined?{text:replace(f.text)}:{})}))]))});setRemovePhrase('');}

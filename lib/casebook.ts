@@ -734,3 +734,9 @@ export async function persistCameraMaterials(caseId:string,materials:CaseFile[])
 export async function persistNewCameraCase(value:ClinicalCase):Promise<ClinicalCase>{
  return serialCaseWrite(value.id,async()=>{const latest=await readVaultCaseById(value.id);if(latest){if(latest.status!=='active'||latest.deletedAt)throw Error('case_not_active');return latest;}await writeVaultCase(value);return value;});
 }
+
+/** Reserved standalone protocol transfer: an existing case can never be replaced by an old draft. */
+export async function persistNewExtendedProtocolCase(value:ClinicalCase):Promise<ClinicalCase>{
+ const document=value.protocols?.[0];if(!document?.extensionKind||document.sections.every(section=>!section.text.trim()))throw Error('invalid_extended_protocol');
+ return serialCaseWrite(value.id,async()=>{const latest=await readVaultCaseById(value.id);if(latest){if(latest.status!=='active'||latest.deletedAt||!latest.protocols?.some(note=>note.id===document.id))throw Error('case_identity_conflict');return latest;}await writeVaultCase(value);return value;});
+}
