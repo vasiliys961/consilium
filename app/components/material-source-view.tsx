@@ -8,13 +8,13 @@ import {useWorkspaceLanguage} from './workspace-language';
 import styles from '@/app/workspace.module.css';
 
 /** Explicit local viewing only. Never performs an upload or an external URL fetch. */
-export function MaterialSourceView({file,disabled=false,compact=false}:{file:CaseFile;disabled?:boolean;compact?:boolean}){
+export function MaterialSourceView({file,disabled=false,compact=false,description=''}:{file:CaseFile;disabled?:boolean;compact?:boolean;description?:string}){
  const {language}=useWorkspaceLanguage();const [open,setOpen]=useState(false);
  return <><button type="button" className={styles.materialPreviewButton} disabled={disabled} onClick={()=>setOpen(true)} aria-label={caseDialogueCopy(language,'preview')+' · '+file.name}>
   <MaterialThumbnail file={file} size={compact?40:80} decorative/>{compact&&<span>{file.name}</span>}
- </button>{open&&<LocalMaterialDialog file={file} onClose={()=>setOpen(false)}/>}</>;
+ </button>{open&&<LocalMaterialDialog file={file} description={description} onClose={()=>setOpen(false)}/>}</>;
 }
-function LocalMaterialDialog({file,onClose}:{file:CaseFile;onClose:()=>void}){
+function LocalMaterialDialog({file,onClose,description}:{file:CaseFile;onClose:()=>void;description:string}){
  const {language,t}=useWorkspaceLanguage(),dialog=useRef<HTMLDialogElement>(null),[image,setImage]=useState<string|null>(materialThumbnail(file)),[pdf,setPdf]=useState(''),[loading,setLoading]=useState(false);
  const c=(key:Parameters<typeof caseDialogueCopy>[1])=>caseDialogueCopy(language,key);
  useEffect(()=>{const element=dialog.current;element?.showModal();return()=>element?.close();},[]);
@@ -30,6 +30,6 @@ function LocalMaterialDialog({file,onClose}:{file:CaseFile;onClose:()=>void}){
  },[file]);
  return <dialog ref={dialog} className={styles.materialDialog} onCancel={onClose} onClick={event=>{if(event.target===event.currentTarget)onClose();}}>
   <header><h2>{file.name}</h2><button type="button" onClick={onClose}>{t('Закрыть')}</button></header><p>{c('localPreview')}</p>
-  {loading?<p role="status">{t('Подготавливаем материалы…')}</p>:pdf?<iframe title={file.name} src={pdf} className={styles.materialPdf}/>:image?<img className={styles.materialOriginal} src={image} alt={file.name}/>:file.text?<pre className={styles.materialText}>{file.text}</pre>:<p>{c('noPreview')}</p>}
+  <div className={description?styles.sourceCompare:undefined}><div>{loading?<p role="status">{t('Подготавливаем материалы…')}</p>:pdf?<iframe title={file.name} src={pdf} className={styles.materialPdf}/>:image?<img className={styles.materialOriginal} src={image} alt={file.name}/>:file.text?<pre className={styles.materialText}>{file.text}</pre>:<p>{c('noPreview')}</p>}</div>{description&&<section><h3>{t('Описание изображения')}</h3><pre className={styles.materialText}>{description}</pre></section>}</div>
  </dialog>;
 }
