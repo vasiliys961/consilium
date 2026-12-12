@@ -4,6 +4,7 @@ import {detailedNoteTemplate,upgradeEmptyNoteTemplate,hasNoteEvidence,noteEviden
 import {EXTENSION_KINDS,EXTENSION_TEMPLATES,type ExtensionState} from '../packages/protocol-extension/catalog.ts';
 import {extensionHeading} from '../packages/protocol-extension/headings.ts';
 import {LIVE_LANGS} from './live-camera/copy.ts';
+import {noteSource} from '../packages/protocol-extension/note.ts';
 import {extensionCopy} from '../packages/protocol-extension/copy.ts';
 const blank=():ExtensionState=>({version:1,kind:'initial',locale:'ru',notes:'',transcript:'',template:EXTENSION_TEMPLATES.initial.map(id=>extensionHeading('ru',id)+':\n').join('\n'),document:{id:crypto.randomUUID(),created:'2026-12-12T12:00:00Z',kind:'encounter',locale:'ru',sections:[{id:'free-note',title:'SYNTHETIC',text:'',sourceIds:[]}]}});
 test('document templates contain usable section instructions in every supported language, without copied patient examples or insurer defaults',()=>{
@@ -14,6 +15,7 @@ test('an unchanged inserted scaffold cannot enable a paid generation, while adde
  for(const lang of LIVE_LANGS)for(const kind of EXTENSION_KINDS){const template=detailedNoteTemplate(kind,lang);assert.equal(hasNoteEvidence(template,template),false);assert.equal(hasNoteEvidence(' \n'+template.replace(/\n/g,'\r\n')+'\n ',template),false);assert.equal(hasNoteEvidence(template+'\nSYNTHETIC physician supplied observation',template),true);}
  assert.equal(noteEvidence('Heading:\n(helper)\n(SYNTHETIC patient reports cough)','Heading:\n(helper)'), 'Heading:\n(SYNTHETIC patient reports cough)');
  assert.equal(hasNoteEvidence('(SYNTHETIC patient reports cough)','Heading:\n(helper)'),true);assert.equal(hasNoteEvidence('','Header:'),false);
+ const reviewed=noteSource({...blank(),notes:'СИНТЕТИЧЕСКАЯ ПРОВЕРКА: выписка обсуждалась.',singleInput:true},detailedNoteTemplate('initial','ru')).split('Current source information:')[1];assert.match(reviewed,/выписка обсуждалась/);assert.doesNotMatch(reviewed,/пациент сообщил|со слов пациента|reported by the patient/i);
 });
 test('only an untouched empty old scaffold upgrades; existing notes, generated documents and personal forms are not rewritten',()=>{
  const original=blank(),upgraded=upgradeEmptyNoteTemplate(original);assert.notEqual(upgraded,original);assert.equal(upgraded.template,detailedNoteTemplate('initial','ru'));assert.deepEqual(upgraded.document,original.document);assert.match(original.template!,/Анамнез и сообщённые симптомы/);
