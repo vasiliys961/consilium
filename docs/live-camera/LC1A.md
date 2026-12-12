@@ -94,3 +94,12 @@ The owner explicitly approved the separate local HTTPS frame route and reiterate
 See HTTPS-FALLBACK-PROPOSAL.md for enforced limits and actual desktop browser timings. The browser→binary HTTP→JPEG decode→MediaStream→PNG→same case→reload path passed with one saved640×360 frame and no duplicate. Both Stop directions were observed, and a second pairing without still permission could display live imagery but could not capture. A regression test covers the QR scan window separately from post-claim first-frame and established-transfer deadlines. No physical Android/Windows or new iPhone success is claimed.
 
 Validation at this experiment checkpoint: **1643/1643 standard root tests**, including **28/28 LC tests**, TypeScript validation in the production build, and the default-off **production build** passed. Diff whitespace check passed. No physical phone success or certificate-free onboarding is inferred.
+
+
+## HTTPS physical retry: still not accepted
+
+The owner reported another iPhone-only preview followed by interruption; no image on Mac. Receiver record from11ec608: transport https-frames, owner_signaling_timeout, decodedFrames0, sourceFresh/receiverReady/captureFresh false. That record does not distinguish a missing control poll from missing first media, nor locate a source-encoding/upload/server/decode failure. Do not infer a network/Safari root cause or claim this fixed.
+
+Added a bounded phone transport report to the existing authenticated poll: numeric source video/readiness/dimensions, encoded/oversized/slow/empty blob counts, upload attempts/successes, HTTP status and fixed error enums only. The receiver retains its latest report with server frame sequence and local control/frame ages in the existing local status record. Arbitrary text, tokens, addresses, user-agent, case information and pixels are stripped; reports cannot revive ended rooms or update through another phone credential. No new service, recording or request-body logging.
+
+Validation:30/30 LC tests, TypeScript and diff check passed. Actual desktop synthetic source reported36 encoded/uploaded frames, server sequence37, receiver37 decoded frames, and retained counters after phone Stop. This validates the diagnostic path only. The last full root1643/build evidence belongs to11ec608; no new physical success is claimed. A further physical request must use the newly loaded code and an explicitly visible receiving window to distinguish the receiver's execution from the actual iPhone source.

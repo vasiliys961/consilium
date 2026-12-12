@@ -9,6 +9,9 @@ test('local binary HTTPS-adapter flow is gated, scoped, bounded and acknowledged
   const request={caseId:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',transport:'https-frames'};
   assert.equal((await post('rooms',request,owner)).status,403);enabled=true;
   const room=await(await post('rooms',request,owner)).json(),phone=await(await post('phone/claim',{invite:room.invite,streamConsent:true,captureConsent:true,transport:'https-frames'})).json();const credential={authorization:'Bearer '+phone.phoneToken};
+  const report=encodeURIComponent(JSON.stringify({encoded:3,uploadAttempts:2,error:'network',token:'must-not-retain'}));
+  await fetch(origin+'/lc-api/phone/poll?id='+room.id+'&status='+report,{headers:credential});
+  const observed=await(await fetch(origin+'/lc-api/owner/poll?id='+room.id,{headers:owner})).json();assert.deepEqual(observed.phoneStatus,{encoded:3,uploadAttempts:2,error:'network'});assert.equal(observed.frameSequence,0);
   const upload=(seq:number,bytes:Uint8Array,extra:Record<string,string>={})=>fetch(origin+'/lc-api/phone/frame?id='+room.id+'&seq='+seq+'&fresh=1',{method:'POST',headers:{origin,'content-type':'image/jpeg',...credential,...extra},body:new Uint8Array(bytes).buffer});
   assert.equal((await upload(1,jpeg(),{origin:'https://foreign.invalid'})).status,403);
   assert.equal((await upload(1,jpeg())).status,200);assert.equal((await upload(2,jpeg())).status,429);

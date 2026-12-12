@@ -13,6 +13,7 @@ export class FrameLiveness {
   if(claimed&&this.claimedAt===undefined)this.claimedAt=this.lastPoll;
  }
  frame(){this.lastFrame=this.now();}
+ status(){return {pollAgeMs:Math.round(this.now()-this.lastPoll),frameAgeMs:this.lastFrame===undefined?null:Math.round(this.now()-this.lastFrame),claimed:this.claimedAt!==undefined};}
  expired(){
   const now=this.now();
   if(now-this.lastPoll>8000)return true;
