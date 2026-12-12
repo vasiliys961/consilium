@@ -95,3 +95,7 @@ General case entry no longer loads every compatible study when several are prese
 Root suite 1669/1669 and TypeScript passed, including same-named/different-hash studies, stale saved links, unsaved version recovery and actual opened ZIP payload. UI recheck awaits the next isolated build.
 
 A separate existing blocker was discovered before the coordinated paid PNG/DX Argon test: PlainImageAnalysis constructed both privacy review marks as true without an exact-copy review UI. No paid call was triggered. CT's existing OCR timeout and this separate plain-image path must not be confused with a reproduced provider 502. This blocker was reported to Avdey; no gate bypass or automatic repeat was made.
+
+### Final route follow-up
+
+The live Argon result exposed an additional thumbnail gap: raster originals returned by modules have binary bytes without the intake image field. Safe bounded PNG/JPEG originals now get local thumbnails as well; a filename alone, external URL or non-image binary cannot create an image request. The Radiology return targets saved-results. Separate production output can be explicitly selected for building while another profile output is serving. Full root suite: 1670/1670; native exact-copy evidence is recorded in CONSILIUM-RAD-EXACT-COPY-20261212.md.

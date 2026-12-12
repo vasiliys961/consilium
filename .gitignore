@@ -40,3 +40,5 @@ venv/
 
 # Isolated protocol build, separate from a running preview cache
 .next-protocol-build/
+
+.next-protocol-review/

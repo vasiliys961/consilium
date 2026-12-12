@@ -76,3 +76,9 @@ test('the Radiology wrapper excludes Finder sidecars from actual viewer payload 
  const bytes=storedZip([{name:'series/a.dcm',data:text('SYNTHETIC DICOM')},{name:'series/._a.dcm',data:text('Finder metadata')},{name:'__MACOSX/series/._a.dcm',data:text('Finder metadata')},{name:'series/.DS_Store',data:text('Finder metadata')},{name:'.hidden/b.dcm',data:text('hidden') }]);
  const entries=radiologyDicomEntries(bytes);assert.deepEqual(entries.map(entry=>entry.name),['series/a.dcm']);assert.equal(entries.map(()=> 'source-key').length,1);const opened=await entries[0].open(1024);assert.ok(opened);assert.equal(new TextDecoder().decode(new Uint8Array(opened)),'SYNTHETIC DICOM');
 });
+
+test('saved module raster originals get local thumbnails without trusting file extensions or external URLs',()=>{
+ const binary='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aoc8AAAAASUVORK5CYII=';
+ assert.equal(materialThumbnail({name:'SYNTHETIC-export.png',binary}),'data:image/png;base64,'+binary);
+ assert.equal(materialThumbnail({name:'SYNTHETIC-export.pdf',binary}),null);assert.equal(materialThumbnail({name:'SYNTHETIC-fake.png',binary:'not image bytes'}),null);assert.equal(materialThumbnail({name:'SYNTHETIC-fake.png',url:'https://example.com/private.png'}),null);
+});

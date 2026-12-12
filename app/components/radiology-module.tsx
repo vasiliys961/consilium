@@ -93,7 +93,7 @@ export default function RadiologyModule({initialCaseId='',incomingFiles=EMPTY_FI
    if(study.materials.length)await persistRadiologyMaterials(id,study.materials);
    if(study.report)await persistRadiologyReport(id,study.report);
    setCases(await readCases());setNotice(study.report?.fileKeys.length?'Описание и связанные материалы сохранены в случае.':'Описание сохранено в случае. Привязка исходного файла не подтверждена; проверьте исследование.');
-   window.dispatchEvent(new CustomEvent('concilium-case-updated'));if(onSaved)onSaved(id);else if(!embedded&&!confirmCaseModuleSaved(id)&&returnOnSave)window.location.assign('/workspace?case='+encodeURIComponent(id));
+   window.dispatchEvent(new CustomEvent('concilium-case-updated'));if(onSaved)onSaved(id);else if(!embedded&&!confirmCaseModuleSaved(id)&&returnOnSave)window.location.assign('/workspace?case='+encodeURIComponent(id)+'#saved-results');
  }
  async function createFromMaterials(open=false,text=report){
   const study=await prepareSave(text);
@@ -101,7 +101,7 @@ export default function RadiologyModule({initialCaseId='',incomingFiles=EMPTY_FI
   setCases(await readCases());setSelected(value.id);
   window.dispatchEvent(new CustomEvent('concilium-case-updated'));onSaved?.(value.id);
   setNotice(originalsBlocked?'Случай создан с описанием. Оригиналы большой серии остаются на диске.':'Случай создан. Можно добавить жалобы, анамнез и другие материалы.');
-  if(!onSaved)window.location.assign('/workspace?case='+encodeURIComponent(value.id));
+  if(!onSaved)window.location.assign('/workspace?case='+encodeURIComponent(value.id)+'#saved-results');
   return value.id;
  }
  async function createCase(){

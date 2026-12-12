@@ -34,7 +34,8 @@
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
-    ".next-protocol-build/types/**/*.ts"
+    ".next-protocol-build/types/**/*.ts",
+    ".next-protocol-review/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",
