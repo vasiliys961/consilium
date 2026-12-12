@@ -18,3 +18,12 @@ test('polling an unused invitation cannot extend its two-minute lifetime',()=>{
  let now=1;const s=new LiveSessions(()=>now),owner=s.owner(),r=s.create(owner,caseId);
  now+=INVITE_MS-1;s.poll(r.id,owner,'owner',0);now+=2;assert.throws(()=>s.claim(r.invite,true));
 });
+
+test('ended-session reasons are transient, role-authorized and do not re-enable an expired capability',()=>{
+ let now=1;const s=new LiveSessions(()=>now),owner=s.owner(),room=s.create(owner,caseId),phone=s.claim(room.invite,true);
+ s.stop(room.id,phone.phoneToken,'phone','background');
+ assert.throws(()=>s.poll(room.id,owner,'owner',0),error=>Boolean(error&&typeof error==='object'&&'reason'in error&&error.reason==='phone_background'));
+ assert.throws(()=>s.poll(room.id,'foreign-phone','phone',0),error=>Boolean(error&&typeof error==='object'&&'reason'in error&&error.reason===undefined));
+ assert.throws(()=>s.capture(room.id,owner,caseId));
+ now+=INVITE_MS+1;assert.throws(()=>s.poll(room.id,owner,'owner',0),error=>Boolean(error&&typeof error==='object'&&'reason'in error&&error.reason===undefined));
+});

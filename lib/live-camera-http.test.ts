@@ -10,6 +10,6 @@ test('LC1a HTTP validates host/origin, uses HttpOnly owner credentials, scopes p
  assert.equal((await post('rooms',{caseId:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'},{authorization:'Bearer '+phone.phoneToken})).status,401);
  assert.equal((await post('owner/capture',{id:room.id,caseId:'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'},headers)).status,403);
  const frame=await(await post('owner/capture',{id:room.id,caseId:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'},headers)).json();assert.equal(typeof frame.captureId,'string');
- assert.equal((await post('phone/stop',{id:room.id},{authorization:'Bearer '+phone.phoneToken})).status,200);assert.equal((await post('owner/capture',{id:room.id,caseId:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'},headers)).status,410);
+ assert.equal((await post('phone/stop',{id:room.id,reason:'background'},{authorization:'Bearer '+phone.phoneToken})).status,200);assert.equal((await post('owner/capture',{id:room.id,caseId:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'},headers)).status,410);const ended=await(await fetch(origin+'/lc-api/owner/poll?id='+room.id,{headers})).json();assert.equal(ended.reason,'phone_background');const denied=await(await fetch(origin+'/lc-api/phone/poll?id='+room.id,{headers:{authorization:'Bearer wrong'}})).json();assert.equal(denied.reason,undefined);
  }finally{store.clear();server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));}
 });

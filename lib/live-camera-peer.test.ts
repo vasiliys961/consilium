@@ -5,7 +5,7 @@ test('LC1a a rejected queued ICE candidate cannot discard later candidates or pr
  const attempted:string[]=[],signals:Record<string,unknown>[]=[];let answered!:()=>void;const answer=new Promise<void>(resolve=>{answered=resolve;});
  class FakePeer{
   remoteDescription:unknown=null;localDescription={toJSON:()=>({type:'answer',sdp:'synthetic SDP'})};iceGatheringState='complete';connectionState='new';iceConnectionState='new';signalingState='stable';
-  addTrack(){} getReceivers(){return [];}close(){} async getStats(){return new Map();}
+  addTrack(){} getReceivers(){return [];}close(){} async getStats(){return new Map([['local',{type:'local-candidate',address:'192.0.2.12',port:6000,candidateType:'host',protocol:'udp'}],['remote',{type:'remote-candidate',address:'192.0.2.99',port:6001,candidateType:'host'}],['pair',{type:'candidate-pair',localCandidateId:'local',remoteCandidateId:'remote',state:'in-progress',requestsSent:2,responsesReceived:0}]]);}
   async setRemoteDescription(value:unknown){this.remoteDescription=value;}
   async addIceCandidate(value:{candidate:string}){attempted.push(value.candidate);if(value.candidate==='bad')throw new DOMException('contains an address that must not be logged','OperationError');}
   async createAnswer(){return {type:'answer',sdp:'synthetic SDP'};}async setLocalDescription(){}
@@ -16,7 +16,7 @@ test('LC1a a rejected queued ICE candidate cannot discard later candidates or pr
   const body=JSON.parse(String(options?.body));signals.push(body);if(body.kind==='answer')answered();return Response.json({ok:true});
  };
  const peer=new LivePeer({role:'phone',id:'synthetic',onStream:()=>{},onState:()=>{},onConsent:()=>{}});
- try{await answer;assert.deepEqual(attempted,['bad','good']);assert.equal(signals.filter(s=>s.kind==='answer').length,1);const diagnostics=await peer.diagnostics();assert.equal(diagnostics.addedCandidates,1);assert.equal(diagnostics.rejectedCandidates,1);assert.equal(diagnostics.failures[0].name,'OperationError');assert.doesNotMatch(JSON.stringify(diagnostics),/contains an address|synthetic SDP|"candidate"\s*:/);assert.equal(peer.canCapture(),false);}finally{peer.stop(false);globalThis.fetch=previousFetch;globalThis.RTCPeerConnection=previousPc;}
+ try{await answer;assert.deepEqual(attempted,['bad','good']);assert.equal(signals.filter(s=>s.kind==='answer').length,1);const diagnostics=await peer.diagnostics();assert.equal(diagnostics.addedCandidates,1);assert.equal(diagnostics.rejectedCandidates,1);assert.equal(diagnostics.failures[0].name,'OperationError');assert.doesNotMatch(JSON.stringify(diagnostics),/contains an address|192\.0\.2|6000|6001|synthetic SDP|"candidate"\s*:/);assert.equal(peer.canCapture(),false);}finally{peer.stop(false);globalThis.fetch=previousFetch;globalThis.RTCPeerConnection=previousPc;}
 });
 
 test('Stop from either smartphone or computer releases both peers and tracks; only the initiator posts authenticated Stop',async()=>{

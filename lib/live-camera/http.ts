@@ -22,8 +22,8 @@ export function liveHttp(store:LiveSessions,config:{hosts:string[];phoneOrigin:s
    if(url.pathname==='/lc-api/phone/consent'&&post){store.consent(id,phone,body.allowed===true);return reply({ok:true});}
    if(url.pathname==='/lc-api/owner/capture'&&post)return reply(store.capture(id,owner,String(body.caseId??'')));
    if(url.pathname==='/lc-api/owner/commit'&&post)return reply(store.commit(id,owner,String(body.caseId??''),String(body.captureId??'')));
-   if(['/lc-api/owner/stop','/lc-api/phone/stop'].includes(url.pathname)&&post){store.stop(id,secret,role);return reply({ok:true});}
+   if(['/lc-api/owner/stop','/lc-api/phone/stop'].includes(url.pathname)&&post){store.stop(id,secret,role,body.reason);return reply({ok:true});}
    throw new LiveError('not_found',404);
-  }catch(error){const known=error instanceof LiveError;reply({error:known?error.code:'request_failed'},known?error.status:400);}
+  }catch(error){const known=error instanceof LiveError;reply({error:known?error.code:'request_failed',...(known&&error.reason?{reason:error.reason}:{})},known?error.status:400);}
  };
 }
