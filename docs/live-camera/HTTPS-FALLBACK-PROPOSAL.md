@@ -17,3 +17,6 @@ Read-only checks: five configured system VPN connections disconnected; system fi
 5. Verify a synthetic browser-to-API-to-receiver flow before a further physical request. Then verify the real iPhone and later Android/Windows targets, including Stop both ways, disappearance, orientation, duplicate save and10-minute stability. No offline/automatic-certificate claim follows from this fallback: trusted HTTPS setup is a separate unresolved product requirement.
 
 Decision required: whether to extend the WebRTC-only LC1a scope to this local HTTPS transport. Until then the existing explicit file-transfer fallback remains available, and live camera acceptance remains open.
+
+
+Read-only coordinator review supports a separate experiment after owner approval, not acceptance of the WebRTC route. Proposed initial enforced bounds: at most4 frames/second,256KiB per frame, one upload and one receiver request in flight, one latest frame per room in RAM, frame TTL1500ms; refuse excess work rather than queue. These values are experiment limits to validate, not measured performance guarantees. Label the transport explicitly; do not switch a user to it silently. Prove stale/late frames cannot re-enable capture or revive a stopped session. First synthetic flow, then one short physical iPhone test.
