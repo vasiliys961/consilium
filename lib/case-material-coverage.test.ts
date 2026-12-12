@@ -20,7 +20,7 @@ test('selected is not synonymous with read; excluded files and unprocessed refer
 });
 test('adding a proposal preserves physician edits and repeated clicks do not duplicate unchanged text',()=>{
  const original='SYNTHETIC physician wording\nDo not replace this.';const merged=appendDecisionProposal(original,'SYNTHETIC model suggestion');assert.ok(merged.startsWith(original));assert.equal(appendDecisionProposal(merged,'SYNTHETIC model suggestion'),merged);assert.equal(appendDecisionProposal(original,' '),original);
- for(const language of LIVE_LANGS)for(const key of ['preview','materialsHint','coverage','submitted','processed','notRead','nextRequest','brief','detailed','useDecision'] as const){assert.ok(caseDialogueCopy(language,key));if(language!=='ru')assert.doesNotMatch(caseDialogueCopy(language,key),/[а-яё]/i);}
+ for(const language of LIVE_LANGS)for(const key of ['preview','supportedFormats','materialsHint','coverage','submitted','processed','notRead','nextRequest','brief','detailed','useDecision'] as const){assert.ok(caseDialogueCopy(language,key));if(language!=='ru')assert.doesNotMatch(caseDialogueCopy(language,key),/[а-яё]/i);}
 });
 
 test('re-enabled B is queued even when the legacy pending list misses it; unread B after a failed run is not promised an automatic retry',async()=>{
