@@ -6,7 +6,7 @@ const str=(value:unknown)=>typeof value==='string'?value:'';
 export function caseSourceCards(value:ClinicalCase):CaseSourceCard[]{
  const metadata=value.events.flatMap(event=>{const ref=validReference(event.reference);return ref?[ref]:[];}),represented=new Set<string>(),cards:CaseSourceCard[]=[];
  for(const [index,file] of (value.library??[]).entries()){
-  const reference=file.referenceSource,book=file.librarySource,url=publicReferenceUrl(reference?.url),meta=metadata.find(item=>item.url===url),summary=value.guidelineReports?.find(item=>item.referenceSha256===file.sha256);
+  const reference=file.referenceSource,book=file.librarySource,url=publicReferenceUrl(reference?.url),meta=validReference(value.events.find(event=>Boolean(file.sha256)&&event.id.endsWith(':'+file.sha256))?.reference)??[...metadata].reverse().find(item=>item.url===url),summary=value.guidelineReports?.find(item=>item.referenceSha256===file.sha256);
   if(url)represented.add(url);
   const kind:CaseSourceCard['kind']=summary?'summary':reference?.kind==='abstract'?'abstract':reference?.kind==='excerpt'||book?'excerpt':'document';
   cards.push({key:'file:'+index+':'+(file.sha256??file.name),title:str(reference?.title)||str(book?.title)||summary?.result.topic||file.name,kind,file,index,...(meta?{reference:meta}:{}),...(url?{url}:book&&typeof book.documentId==='string'?{url:'/library?'+new URLSearchParams({book:book.documentId,...(Number.isFinite(book.page)?{page:String(book.page)}:{}),case:value.id,returnCase:value.id})}:{}),year:str(reference?.year)||meta?.year,locator:str(reference?.locator)||(book&&Number.isFinite(book.page)?'PDF '+book.page:undefined)});

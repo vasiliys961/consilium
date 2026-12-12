@@ -26,9 +26,9 @@ test('a batch capacity failure or closed case never commits a prefix of the sele
  await persistCase({...saved,status:'closed'});await assert.rejects(attachCaseReferences(value.id,entries),/case_not_active/);saved=(await readVaultCaseById(value.id))!;assert.equal(saved.events.length,0);assert.equal(saved.library!.length,399);
 });
 test('repeat transfer preserves explicit exclusion, and a later abstract upgrade retains the earlier link record without duplicate content',async()=>{
- const value=newCase();await persistCase(value);const a=ref('upgrade');const link=await referenceBatch([{reference:a,content:'link'}],label);await attachCaseReferences(value.id,link);
+ const value=newCase();await persistCase(value);const a=ref('upgrade');const link=await referenceBatch([{reference:{...a,source:'pubmed'},content:'link'}],label);await attachCaseReferences(value.id,link);
  const content=await referenceBatch([{reference:a,content:'abstract'}],label);await attachCaseReferences(value.id,content);let saved=(await readVaultCaseById(value.id))!;assert.equal(saved.events.length,2);assert.equal(saved.library!.length,1);
- saved.library![0].includeInAnalysis=false;await persistCase(saved);await attachCaseReferences(value.id,content);saved=(await readVaultCaseById(value.id))!;assert.equal(saved.library![0].includeInAnalysis,false);assert.equal(saved.events.length,2);assert.equal(caseSourceCards(saved).length,1);
+ saved.library![0].includeInAnalysis=false;await persistCase(saved);await attachCaseReferences(value.id,content);saved=(await readVaultCaseById(value.id))!;assert.equal(saved.library![0].includeInAnalysis,false);assert.equal(saved.events.length,2);assert.equal(caseSourceCards(saved).length,1);assert.equal(caseSourceCards(saved)[0].reference?.source,'europepmc');
 });
 test('case cards distinguish attached book excerpts and AI summaries from link-only metadata, without inventing a document year',()=>{
  const value=newCase();value.library=[{name:'SYNTHETIC book excerpt',sha256:'a'.repeat(64),text:'SYNTHETIC excerpt',librarySource:{title:'SYNTHETIC book',documentId:'book A',chunkId:'page2',page:2}},{name:'SYNTHETIC AI summary',sha256:'b'.repeat(64),text:'SYNTHETIC AI DRAFT'}];
