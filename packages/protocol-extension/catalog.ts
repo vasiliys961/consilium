@@ -27,3 +27,5 @@ export function extensionSource(value:ExtensionSources){
 }
 export function extensionDraftKey(kind:ExtensionKind,locale:string,caseId='',documentId=''){return 'protocol-extension:v1:'+JSON.stringify([caseId||'standalone',locale,kind,documentId||'draft']);}
 export type ExtensionState={version:1;kind:ExtensionKind;locale:string;notes:string;transcript:string;document:import('../protocol/document.ts').ProtocolDocument;generatedFrom?:string;usage?:{model:string;billedUsd?:number;estimatedUsd:number;durationMs:number};};
+
+export const EXTENSION_COMMON_KINDS:readonly ExtensionKind[]=['initial','followup','scribe','progress','consultation'];

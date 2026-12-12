@@ -121,7 +121,7 @@ export default function LibraryPage() {
         await vectorizeLibraryDocument(id,setMessage,controller.signal);
     }
     async function completeBook(id:string){
-        setBusy(true);try{await fullIndex(id);setMessage(t('Полный индекс книги готов.'));}catch(error){setMessage(error instanceof Error?error.message:t('Индекс недоступен.'));}finally{await refresh();setBusy(false);}
+        setBusy(true);try{await fullIndex(id);setMessage(t('Полный индекс книги готов.'));}catch(error){setMessage(cancel.current?.signal.aborted?t('Обработка книги отменена.') : t('Книга сохранена. Смысловой индекс сейчас недоступен; доступен поиск по словам.'));}finally{await refresh();setBusy(false);}
     }
     async function index(id: string) { const controller = new AbortController(); cancel.current = controller; await vectorizeLibraryDocument(id, setMessage, controller.signal); }
     async function add(files: FileList | null, handles?: Map<File, LibraryFileHandle>) { if (!files?.length)
@@ -138,7 +138,7 @@ export default function LibraryPage() {
                     await fullIndex(doc.id,/\.pdf$/i.test(file.name));
                 }
                 catch (error) {
-                    errors.push(`${file.name}: текст сохранён, смысловой индекс не завершён. ${error instanceof Error ? error.message : ''}`);
+                    errors.push(`${file.name}: ${cancel.current?.signal.aborted?t('Обработка книги отменена.') : t('Книга сохранена. Смысловой индекс сейчас недоступен; доступен поиск по словам.')}`);
                     if(cancel.current?.signal.aborted)break;
                 }
             }
@@ -190,7 +190,7 @@ export default function LibraryPage() {
         setMessage(t("Смысловой индекс готов."));
     }
     catch (error) {
-        setMessage(error instanceof Error ? error.message : t("Индекс недоступен."));
+        setMessage(cancel.current?.signal.aborted?t('Обработка книги отменена.') : t('Книга сохранена. Смысловой индекс сейчас недоступен; доступен поиск по словам.'));
     }
     finally {
         setBusy(false);

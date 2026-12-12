@@ -1,7 +1,7 @@
 import type {ConductInput} from './conductor.ts';
 import type {ReviewedInput} from './privacy-types.ts';
 import {CHAT_TEXT_PURPOSE} from './privacy-chat.ts';
-export type ReviewRequest={body:ConductInput;signal?:AbortSignal;purpose?:'chat-audio'|'case-discussion-delta';localNotices?:string[];resolve:(body:ReviewedInput)=>void;reject:(error:Error)=>void};
+export type ReviewRequest={body:ConductInput;signal?:AbortSignal;purpose?:'chat-audio'|'case-discussion-delta'|'protocol-document';localNotices?:string[];resolve:(body:ReviewedInput)=>void;reject:(error:Error)=>void};
 export function reviewBeforeSending(body:ConductInput,purpose?:ReviewRequest['purpose'],signal?:AbortSignal,localNotices?:string[]):Promise<ReviewedInput>{
  if(typeof window==='undefined')return Promise.reject(Error('Для отправки требуется проверка врачом.'));
  signal?.throwIfAborted();

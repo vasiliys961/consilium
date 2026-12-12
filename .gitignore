@@ -37,3 +37,6 @@ venv/
 # Universal connector build products
 /native/hub-universal/**/bin/
 /native/hub-universal/**/obj/
+
+# Isolated protocol build, separate from a running preview cache
+.next-protocol-build/

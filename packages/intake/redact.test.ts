@@ -53,3 +53,12 @@ test('VCF privacy preparation preserves the canonical genome build and removes t
  const copy=redactDocument('test.vcf',source).text!;assert.match(copy,/##reference=GRCh38/);assert.equal(copy.includes('PatientName'),false);assert.equal(copy.includes('/Users/'),false);assert.match(copy,/43106487\trs28897672\tA\tC/);
  assert.match(redactDocument('test.vcf',source.replace('hg38.fa','hg19.fa')).text!,/##reference=GRCh37/);
 });
+
+test('sentence-final test/chest/request cannot be mistaken for st. and swallow clinical negations',async()=>{
+ const en=await import('../../integrations/protocol/en/lib/concilium-redact.ts'),ru=await import('../../integrations/protocol/ru/lib/concilium-redact.ts');
+ const source='Speaker 0: Synthetic software test. This is not a patient record. The test code is 742. No medicine was prescribed. Follow-up was not specified.';
+ for(const redact of [redactText,en.redactText,ru.redactText]){
+  assert.equal(redact(source).text,source);for(const prefix of ['Chest.','Request.','Test.'])assert.equal(redact(prefix+' No fever. No medication prescribed.').text,prefix+' No fever. No medication prescribed.');
+  for(const address of ['123 Main Street','123 Main St.','ул. Мира 5','улица Мира 5']){const copy=redact(address+'. No medicine was prescribed.');assert.ok(!copy.text.includes('Main')&&!copy.text.includes('Мира'));assert.match(copy.text,/No medicine was prescribed/);}
+ }
+});
