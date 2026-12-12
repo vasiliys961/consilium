@@ -4,7 +4,7 @@ Owner clarification, 12 December 2026: a manual certificate may be used for our 
 
 ## Intended interaction
 
-On the workstation: Camera nearby → show a short-lived QR only when the selected connection route is ready. On the phone: open QR/link → Enable camera (explicit session sharing consent) → browser camera permission when required → live preview. No separate stream-consent checkbox. Still capture has its own session-scoped permission. Stop is visible on both the smartphone and computer. A connected, responsive pair renews its existing session automatically; unused QR expiry remains two minutes, and leaving/backgrounding/losing the session or pressing Stop must not automatically restart the camera. Physical proximity itself is not detected. Still capture remains separately permitted. The application prepares the connection, shows useful failure/recovery actions, and returns selected material to the fixed original case. Camera permission and the decision to share are user actions; automatic connection must not silently enable either camera or microphone.
+On the workstation: Camera nearby → show a short-lived QR only when the selected connection route is ready. On the phone: open QR/link → Enable camera (explicit session sharing consent) → browser camera permission when required → live preview. No separate stream-consent checkbox. Still capture has its own session-scoped permission. Stop is visible on both the smartphone and computer. A connected, responsive pair renews its existing session automatically; unused QR expiry remains two minutes, and leaving/phone backgrounding/losing the session or pressing Stop must not automatically restart the camera. Physical proximity itself is not detected. Still capture remains separately permitted. The application prepares the connection, shows useful failure/recovery actions, and returns selected material to the fixed original case. Camera permission and the decision to share are user actions; automatic connection must not silently enable either camera or microphone.
 
 ## Browser route with internet available — proposed, not implemented
 
@@ -35,3 +35,5 @@ References: [getUserMedia security and permission requirements](https://develope
 | macOS | iPhone / Safari | Pending supervised test |
 
 Use the same browser MediaStream/session/Stop contract on both operating systems; no macOS-only product assumption. The LC1a npm entry point no longer uses a POSIX-only environment assignment, but this is source portability, not a verified Windows installation. Desktop canvas and mocked peers are not Android, iPhone or Windows physical acceptance.
+
+Covering the receiving computer with Safari/chat must not deliberately terminate its pair. Actual browser suspension/network loss may still end a session; no physical proximity detection or silent camera restart is promised.

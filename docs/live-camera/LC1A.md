@@ -11,7 +11,7 @@ Owner authorized implementation on 12 December 2026. Scope: isolated Camera near
 
 ## Current implementation
 
-One fixed synthetic case, explicit phone stream consent and separate still-frame consent, microphone disabled, MediaStream preview, snapshot/retake/use, stable frame ID and captured time/resolution/source. Reuses `persistRadiologyMaterials` and source-byte hashing; no automatic case, image analysis or clip. Stop releases local tracks/peer immediately; remote endpoint stops on signal/poll or bounded timeout. Background/navigation ends the session; no automatic restart. Capture requires decoded frame progress, advancing sender progress and changing image content. Static scenes are conservatively blocked in this pilot; move the test target before capture.
+One fixed synthetic case, explicit phone stream consent and separate still-frame consent, microphone disabled, MediaStream preview, snapshot/retake/use, stable frame ID and captured time/resolution/source. Reuses `persistRadiologyMaterials` and source-byte hashing; no automatic case, image analysis or clip. Stop releases local tracks/peer immediately; remote endpoint stops on signal/poll or bounded timeout. Phone backgrounding or leaving either page ends the session; covering the receiving computer does not deliberately stop it; no automatic restart. Capture requires decoded frame progress, advancing sender progress and changing image content. Static scenes are conservatively blocked in this pilot; move the test target before capture.
 
 Ten UI languages and isolated help are included. Old QR transfer and SonOpus sources are not edited. Local HTTP mode is **only** for synthetic desktop tests; it binds loopback and is not a phone-camera fallback. The synthetic canvas sender is visible only in HTTP synthetic mode. An optional address-free diagnostic panel is available in both pilot modes so physical testers can report candidate types/counters and RTP frames without SDP, addresses or tokens.
 
@@ -48,7 +48,7 @@ User identified iPhone/Safari for physical acceptance. Still required: trusted H
 
 The owner requires equal Windows/macOS and Android/iPhone targets, one QR pairing while the connection remains active, and Stop on both endpoints. Phone sharing is now an explicit Enable camera action with explanatory text, without a separate stream-consent checkbox. Still-image permission stays separate and can be revoked; it is not requested for every image. Stop is a large button on both screens. Start without an invitation is disabled and explains how to open a QR/link.
 
-Responsive paired endpoints renew the same session and physician cookie, so the original twenty-minute credential window no longer interrupts active work. This does not extend an unclaimed two-minute QR, survive explicit Stop/background/navigation, infer physical proximity, reconnect an ended camera automatically, or remove peer timeout checks. Consent and pairing are never persisted as a global camera authorization.
+Responsive paired endpoints renew the same session and physician cookie, so the original twenty-minute credential window no longer interrupts active work. This does not extend an unclaimed two-minute QR, survive explicit Stop/phone backgrounding/navigation, infer physical proximity, reconnect an ended camera automatically, or remove peer timeout checks. Consent and pairing are never persisted as a global camera authorization.
 
 Stop sends a best-effort immediate peer control message as well as the authenticated signaling request. Tests cover both initiators, expiry of idle peers, no revival after delayed claim/camera permission, and a same-ID active pair beyond twenty minutes. Desktop synthetic checks do not establish physical remote-Stop latency. The HTTP-only synthetic iframe harness remains mounted after owner Stop specifically so closing an iframe cannot be mistaken for a remote Stop.
 
@@ -64,3 +64,10 @@ The dev npm entry point is portable JavaScript rather than a POSIX environment a
 
 
 Latest source checkpoint validation: **1631/1631 root tests**, including all **16 LC1a tests**, TypeScript and production build passed. Diff whitespace check passed. Existing CSS/autoprefixer build warning remains. No model, cloud media, billing, certificate trust or OS/network setting change occurred. Active Preview3207/main/3107 remain untouched. Physical phone acceptance and a production certificate-free onboarding route remain open; these results must not be presented as a working smartphone video session.
+
+
+## Physical-attempt interruption follow-up
+
+The owner reported that an image appeared only on the iPhone, followed by Stopped/new invitation required on the iPhone. No image reception on the computer is confirmed. Inspection found a receiver-side defect: its document visibilitychange handler deliberately ended the session whenever its window was hidden/covered, conflicting with the stated ability to use Safari/chat over the receiving window. The receiver now ends on pagehide/unmount/case change/Stop, not merely blur or visibilitychange. Phone-side background handling remains unchanged. This is a concrete defect fix, not proof of the sole cause of the reported interruption.
+
+New lifecycle regression tests and the existing suite: 18/18 LC tests and TypeScript passed. The last full root1631/build evidence remains the previous ac25912 checkpoint; no new full build is claimed for this urgent client-lifecycle fix. Fresh physical retry is pending. The phone UI distinguishes local preview from receipt on the computer.
