@@ -7,3 +7,14 @@ test('LC1a Stop and peer timeout remove session capability; creating a new room 
 test('LC1a freshness requires decoded progress, visible change and fresh sender progress; old/replayed heartbeats cannot revive it',()=>{let now=100;const f=new FrameFreshness(()=>now);f.frame('a');f.remote(1);assert.equal(f.fresh(),false);now+=100;f.frame('b');f.remote(2);assert.equal(f.fresh(),true);now+=1600;f.remote(2);assert.equal(f.fresh(),false);f.frame('c');f.remote(3);assert.equal(f.fresh(),true);now+=3600;f.frame('c');f.remote(4);assert.equal(f.fresh(),false);f.reset();assert.equal(f.fresh(),false);});
 
 test('LC1a bundled SDP rejects non-host ICE too',()=>{const s=new LiveSessions(),owner=s.owner(),r=s.create(owner,caseId);s.claim(r.invite,true);assert.throws(()=>s.signal(r.id,owner,'owner','offer',{type:'offer',sdp:'v=0\r\na=candidate:1 1 udp 1 192.0.2.1 1000 typ relay\r\n'}));assert.doesNotThrow(()=>s.signal(r.id,owner,'owner','offer',{type:'offer',sdp:'v=0\r\na=candidate:1 1 udp 1 192.0.2.1 1000 typ host\r\n'}));});
+
+test('an active paired session retains the same identity/consent beyond twenty minutes; idle peers and Stop still end it',()=>{
+ let now=1;const s=new LiveSessions(()=>now),owner=s.owner(),r=s.create(owner,caseId),phone=s.claim(r.invite,true);
+ for(let i=0;i<300;i++){now+=5000;const status=s.poll(r.id,owner,'owner',0);assert.equal(status.captureAllowed,true);s.poll(r.id,phone.phoneToken,'phone',0);}
+ assert.ok(now>20*60_000);assert.equal(typeof s.capture(r.id,owner,caseId).captureId,'string');
+ now+=PEER_TIMEOUT_MS+1;assert.throws(()=>s.poll(r.id,owner,'owner',0));
+});
+test('polling an unused invitation cannot extend its two-minute lifetime',()=>{
+ let now=1;const s=new LiveSessions(()=>now),owner=s.owner(),r=s.create(owner,caseId);
+ now+=INVITE_MS-1;s.poll(r.id,owner,'owner',0);now+=2;assert.throws(()=>s.claim(r.invite,true));
+});

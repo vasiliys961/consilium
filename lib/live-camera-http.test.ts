@@ -6,7 +6,7 @@ test('LC1a HTTP validates host/origin, uses HttpOnly owner credentials, scopes p
  assert.equal((await post('owner',{}, {origin:'https://foreign.invalid'})).status,403);
  const owner=await post('owner',{});const cookie=owner.headers.get('set-cookie')!;assert.match(cookie,/HttpOnly/);assert.match(cookie,/SameSite=Strict/);const headers={cookie:cookie.split(';')[0]};
  const room=await(await post('rooms',{caseId:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'},headers)).json();assert.equal(typeof room.invite,'string');assert.equal((await fetch(origin+'/lc-api/phone/claim')).status,404);
- const phone=await(await post('phone/claim',{invite:room.invite,streamConsent:true,captureConsent:true})).json();assert.equal('caseId'in phone,false);assert.equal((await post('phone/claim',{invite:room.invite,streamConsent:true})).status,410);
+ const phone=await(await post('phone/claim',{invite:room.invite,streamConsent:true,captureConsent:true})).json();assert.equal('caseId'in phone,false);const poll=await fetch(origin+'/lc-api/owner/poll?id='+room.id,{headers});assert.equal(poll.status,200);assert.match(poll.headers.get('set-cookie')??'',/HttpOnly; SameSite=Strict; Path=\/; Max-Age=1200/);assert.equal((await post('phone/claim',{invite:room.invite,streamConsent:true})).status,410);
  assert.equal((await post('rooms',{caseId:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'},{authorization:'Bearer '+phone.phoneToken})).status,401);
  assert.equal((await post('owner/capture',{id:room.id,caseId:'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'},headers)).status,403);
  const frame=await(await post('owner/capture',{id:room.id,caseId:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'},headers)).json();assert.equal(typeof frame.captureId,'string');

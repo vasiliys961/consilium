@@ -18,3 +18,27 @@ test('LC1a a rejected queued ICE candidate cannot discard later candidates or pr
  const peer=new LivePeer({role:'phone',id:'synthetic',onStream:()=>{},onState:()=>{},onConsent:()=>{}});
  try{await answer;assert.deepEqual(attempted,['bad','good']);assert.equal(signals.filter(s=>s.kind==='answer').length,1);const diagnostics=await peer.diagnostics();assert.equal(diagnostics.addedCandidates,1);assert.equal(diagnostics.rejectedCandidates,1);assert.equal(diagnostics.failures[0].name,'OperationError');assert.doesNotMatch(JSON.stringify(diagnostics),/contains an address|synthetic SDP|"candidate"\s*:/);assert.equal(peer.canCapture(),false);}finally{peer.stop(false);globalThis.fetch=previousFetch;globalThis.RTCPeerConnection=previousPc;}
 });
+
+test('Stop from either smartphone or computer releases both peers and tracks; only the initiator posts authenticated Stop',async()=>{
+ const previousPc=globalThis.RTCPeerConnection,previousFetch=globalThis.fetch;
+ class Channel{
+  readyState='open';onmessage?: (event:{data:string})=>void;other?:Channel;
+  send(data:string){queueMicrotask(()=>this.other?.onmessage?.({data}));}close(){this.readyState='closed';}
+ }
+ const pcs:FakePeer[]=[];
+ class FakePeer{
+  connectionState='new';iceConnectionState='new';iceGatheringState='new';signalingState='stable';
+  channel=new Channel();closed=false;ondatachannel?: (event:{channel:Channel})=>void;receiverStops=0;
+  constructor(){pcs.push(this);}addTransceiver(){}addTrack(){}createDataChannel(){return this.channel;}
+  getReceivers(){return [{track:{stop:()=>{this.receiverStops++;}}}];}close(){this.closed=true;}async getStats(){return new Map();}
+ }
+ globalThis.RTCPeerConnection=FakePeer as unknown as typeof RTCPeerConnection;
+ try{for(const initiator of ['owner','phone'] as const){
+  const posts:string[]=[];let sourceStops=0;
+  globalThis.fetch=async input=>{if(String(input).endsWith('/stop'))posts.push(String(input));return Response.json({claimed:false,captureAllowed:true,signals:[]});};
+  const owner=new LivePeer({role:'owner',id:'synthetic',onStream:()=>{},onState:()=>{},onConsent:()=>{}});
+  const phone=new LivePeer({role:'phone',id:'synthetic',token:'synthetic-role',stream:{getTracks:()=>[{stop:()=>{sourceStops++;}}],getVideoTracks:()=>[]} as unknown as MediaStream,onStream:()=>{},onState:()=>{},onConsent:()=>{}});
+  const receiver=pcs.at(-2)!,sender=pcs.at(-1)!;receiver.channel.other=sender.channel;sender.channel.other=receiver.channel;sender.ondatachannel?.({channel:sender.channel});
+  try{(initiator==='owner'?owner:phone).stop();await new Promise<void>(resolve=>queueMicrotask(resolve));assert.equal(receiver.closed,true);assert.equal(sender.closed,true);assert.equal(sourceStops,1);assert.deepEqual(posts,['/lc-api/'+initiator+'/stop']);assert.equal(owner.canCapture(),false);assert.equal((await phone.diagnostics()).sourceFresh,false);}finally{owner.stop(false);phone.stop(false);}
+ }}finally{globalThis.fetch=previousFetch;globalThis.RTCPeerConnection=previousPc;}
+});

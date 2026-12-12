@@ -1,0 +1,15 @@
+/** Synthetic developer probe: two local peers, no signaling server, ICE service, camera permission or saved material. */
+export function startLoopbackProbe(video:HTMLVideoElement,source:MediaStream){
+ const receiver=new RTCPeerConnection({iceServers:[]}),sender=new RTCPeerConnection({iceServers:[]}),abort=new AbortController();
+ let ended=false,pulling=false,decoded=0,encoded=0,requests=0,responses=0;const started=performance.now();
+ let resolve!:(value:Record<string,unknown>)=>void;const done=new Promise<Record<string,unknown>>(ready=>{resolve=ready;});
+ const finish=(outcome:string)=>{if(ended)return;ended=true;clearInterval(tick);clearTimeout(timeout);abort.abort();const states={receiver:receiver.connectionState,sender:sender.connectionState};source.getTracks().forEach(track=>track.stop());receiver.close();sender.close();video.srcObject=null;resolve({outcome,...states,framesDecoded:decoded,framesEncoded:encoded,requestsSent:requests,responsesReceived:responses,elapsedMs:Math.round(performance.now()-started),sourceTracks:source.getTracks().map(track=>track.readyState)});};
+ receiver.addTransceiver('video',{direction:'recvonly'});receiver.createDataChannel('synthetic-probe');
+ for(const track of source.getVideoTracks())sender.addTrack(track,source);
+ receiver.ontrack=event=>{if(ended)return;video.srcObject=event.streams[0]??new MediaStream([event.track]);void video.play().catch(()=>{});};
+ async function stats(){if(ended||pulling)return;pulling=true;try{let sent=0,received=0;for(const peer of [receiver,sender]){const report=await peer.getStats();if(ended)return;report.forEach(item=>{if(item.type==='inbound-rtp'&&item.kind==='video')decoded=Math.max(decoded,item.framesDecoded??0);if(item.type==='outbound-rtp'&&item.kind==='video')encoded=Math.max(encoded,item.framesEncoded??0);if(item.type==='candidate-pair'){sent+=item.requestsSent??0;received+=item.responsesReceived??0;}});}requests=sent;responses=received;if(decoded>=3)finish('decoded_frames');}catch{if(!ended)finish('stats_failed');}finally{pulling=false;}}
+ const tick=setInterval(()=>void stats(),250),timeout=setTimeout(()=>finish('timeout'),12000);
+ function gathering(peer:RTCPeerConnection){return new Promise<void>((ready,reject)=>{const changed=()=>{if(peer.iceGatheringState==='complete'){cleanup();ready();}};const stopped=()=>{cleanup();reject(Error('stopped'));};const cleanup=()=>{peer.removeEventListener('icegatheringstatechange',changed);abort.signal.removeEventListener('abort',stopped);};if(abort.signal.aborted){stopped();return;}peer.addEventListener('icegatheringstatechange',changed);abort.signal.addEventListener('abort',stopped,{once:true});changed();});}
+ void (async()=>{try{await receiver.setLocalDescription(await receiver.createOffer());await gathering(receiver);if(ended)return;await sender.setRemoteDescription(receiver.localDescription!);await sender.setLocalDescription(await sender.createAnswer());await gathering(sender);if(ended)return;await receiver.setRemoteDescription(sender.localDescription!);}catch{if(!ended)finish('negotiation_failed');}})();
+ return {done,stop:()=>finish('stopped')};
+}

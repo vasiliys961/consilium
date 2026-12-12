@@ -4,7 +4,7 @@ Owner clarification, 12 December 2026: a manual certificate may be used for our 
 
 ## Intended interaction
 
-On the workstation: Camera nearby → show a short-lived QR only when the selected connection route is ready. On the phone: open QR → explicit browser camera permission → live preview. Still capture remains separately permitted. The application prepares the connection, shows useful failure/recovery actions, and returns selected material to the fixed original case. Camera permission and the decision to share are user actions; automatic connection must not silently enable either camera or microphone.
+On the workstation: Camera nearby → show a short-lived QR only when the selected connection route is ready. On the phone: open QR/link → Enable camera (explicit session sharing consent) → browser camera permission when required → live preview. No separate stream-consent checkbox. Still capture has its own session-scoped permission. Stop is visible on both the smartphone and computer. A connected, responsive pair renews its existing session automatically; unused QR expiry remains two minutes, and leaving/backgrounding/losing the session or pressing Stop must not automatically restart the camera. Physical proximity itself is not detected. Still capture remains separately permitted. The application prepares the connection, shows useful failure/recovery actions, and returns selected material to the fixed original case. Camera permission and the decision to share are user actions; automatic connection must not silently enable either camera or microphone.
 
 ## Browser route with internet available — proposed, not implemented
 
@@ -23,3 +23,15 @@ An institution that already manages its devices can provision trust through its 
 LC1a remains an isolated synthetic prototype on3247. Its short-lived local CA is a development test mechanism only; no system trust is installed automatically. The current live video transport has not passed acceptance. Existing file transfer is a distinct tested fallback. Preview3207 and production remain unchanged. Next product work must choose the online browser route or offline companion explicitly; do not quietly relax the offline/no-external-services gate.
 
 References: [getUserMedia security and permission requirements](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia#privacy_and_security); [Apple certificate trust and managed deployment](https://support.apple.com/en-us/102390); [Let's Encrypt on localhost certificates and shared private keys](https://letsencrypt.org/docs/certificates-for-localhost/).
+
+
+## Platform targets and evidence
+
+| Computer | Smartphone browser | Physical end-to-end result |
+| --- | --- | --- |
+| Windows | Android / Chrome | Not tested |
+| Windows | iPhone / Safari | Not tested |
+| macOS | Android / Chrome | Not tested |
+| macOS | iPhone / Safari | Pending supervised test |
+
+Use the same browser MediaStream/session/Stop contract on both operating systems; no macOS-only product assumption. The LC1a npm entry point no longer uses a POSIX-only environment assignment, but this is source portability, not a verified Windows installation. Desktop canvas and mocked peers are not Android, iPhone or Windows physical acceptance.

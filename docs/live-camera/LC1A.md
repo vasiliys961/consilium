@@ -42,3 +42,25 @@ User identified iPhone/Safari for physical acceptance. Still required: trusted H
 - HTTPS uses the generated local CA via explicit `curl --cacert`, never `-k`. Actual checks: localhost owner page200; LAN phone page200; LAN workspace403; LAN owner bootstrap403; model API403; normalized path traversal to workspace403. No system trust was installed. The LAN path allowlist uses canonical paths and exact phone page names.
 - Current isolated HTTPS pilot: `https://localhost:3247/live-camera` (Mac) and QR to the Mac's LAN IP (phone). HTTP synthetic controls are disabled in this mode. Port3247 is fixed; no active station is replaced.
 - **Not accepted:** a live decoded frame, live snapshot/use/return, measured first-frame/snapshot/remote-Stop times, physical iPhone permissions/rotation/background/outage/offline operation, or ten-minute stability. These remain required, even though persistence/freshness/roles pass automated tests. The physician role is only the loopback pilot credential; production identity/access control is outside this synthetic pilot.
+
+
+## Simple smartphone/computer flow follow-up
+
+The owner requires equal Windows/macOS and Android/iPhone targets, one QR pairing while the connection remains active, and Stop on both endpoints. Phone sharing is now an explicit Enable camera action with explanatory text, without a separate stream-consent checkbox. Still-image permission stays separate and can be revoked; it is not requested for every image. Stop is a large button on both screens. Start without an invitation is disabled and explains how to open a QR/link.
+
+Responsive paired endpoints renew the same session and physician cookie, so the original twenty-minute credential window no longer interrupts active work. This does not extend an unclaimed two-minute QR, survive explicit Stop/background/navigation, infer physical proximity, reconnect an ended camera automatically, or remove peer timeout checks. Consent and pairing are never persisted as a global camera authorization.
+
+Stop sends a best-effort immediate peer control message as well as the authenticated signaling request. Tests cover both initiators, expiry of idle peers, no revival after delayed claim/camera permission, and a same-ID active pair beyond twenty minutes. Desktop synthetic checks do not establish physical remote-Stop latency. The HTTP-only synthetic iframe harness remains mounted after owner Stop specifically so closing an iframe cannot be mistaken for a remote Stop.
+
+The dev npm entry point is portable JavaScript rather than a POSIX environment assignment. Windows installation and physical Android/iPhone media paths still require actual tests; see the explicit platform matrix in PRODUCT-CONNECTION.md. A publicly trusted, certificate-free user onboarding route is still not implemented or deployed, and the unresolved media transport acceptance remains open.
+
+
+### Actual follow-up browser observations
+
+- EN plus nine localized phone screens show one Enable camera action, one optional still-image checkbox, and Stop. No separate stream-consent checkbox. Browser UI checks are desktop checks only.
+- A new QR/link opened in the already loaded sender iframe now replaces the invitation and resets it to ready; camera remains off until the new explicit start. This fixes same-path/hash-only navigation after Stop. Invite fragments are removed from the visible/history URL after handling.
+- With the test sender iframe left mounted: computer Stop produced Stopped on both screens, and the sender diagnostic reported its source track ended. A separate sender Stop cycle also produced Stopped on both screens. The sender was a moving synthetic canvas, not a physical phone.
+- An independent two-peer video probe now bypasses the signaling server entirely and is available only in the loopback HTTP synthetic mode. In-app browser: twelve-second timeout, 0 decoded/encoded frames, 366 candidate-pair requests, 0 responses; ordinary Chrome: twelve-second timeout, 0 decoded/encoded frames, 360 requests, 0 responses. Both probes released their synthetic source tracks (ended). This reproduces failure outside the application signaling exchange; it does not establish the cause or a physical phone result. Browser/VPN/firewall/security settings were not changed. No relay or STUN/TURN was introduced.
+
+
+Latest source checkpoint validation: **1631/1631 root tests**, including all **16 LC1a tests**, TypeScript and production build passed. Diff whitespace check passed. Existing CSS/autoprefixer build warning remains. No model, cloud media, billing, certificate trust or OS/network setting change occurred. Active Preview3207/main/3107 remain untouched. Physical phone acceptance and a production certificate-free onboarding route remain open; these results must not be presented as a working smartphone video session.

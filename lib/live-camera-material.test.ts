@@ -7,6 +7,6 @@ test('LC1a selected frame persists once in the original synthetic case with exac
  await persistCase({...stored!,status:'closed'});await assert.rejects(saveLiveFrame(c.id,frame));
 });
 test('LC1a ten-language controls have no Russian fallback outside RU; existing capture/transfer sources are untouched',()=>{
- assert.equal(LIVE_LANGS.length,10);for(const locale of LIVE_LANGS)for(const key of ['title','streamConsent','captureConsent','motion','helpText','quality','stopped'] as const){const text=liveCopy(locale)(key);assert.ok(text.length>0);if(locale!=='ru')assert.doesNotMatch(text,/[а-яё]/i);}
+ assert.equal(LIVE_LANGS.length,10);for(const locale of LIVE_LANGS)for(const key of ['title','startNotice','needInvite','connectedNotice','streamConsent','captureConsent','motion','helpText','quality','stopped'] as const){const text=liveCopy(locale)(key);assert.ok(text.length>0);if(locale!=='ru')assert.doesNotMatch(text,/[а-яё]/i);}
  const phone=readFileSync(new URL('../app/components/phone-import.tsx',import.meta.url),'utf8'),ultrasound=readFileSync(new URL('../app/components/ultrasound-capture.tsx',import.meta.url),'utf8');assert.doesNotMatch(phone,/live-camera/);assert.doesNotMatch(ultrasound,/live-camera/);
 });
