@@ -20,5 +20,16 @@ test('selected is not synonymous with read; excluded files and unprocessed refer
 });
 test('adding a proposal preserves physician edits and repeated clicks do not duplicate unchanged text',()=>{
  const original='SYNTHETIC physician wording\nDo not replace this.';const merged=appendDecisionProposal(original,'SYNTHETIC model suggestion');assert.ok(merged.startsWith(original));assert.equal(appendDecisionProposal(merged,'SYNTHETIC model suggestion'),merged);assert.equal(appendDecisionProposal(original,' '),original);
- for(const language of LIVE_LANGS)for(const key of ['preview','materialsHint','coverage','submitted','processed','notRead','brief','detailed','useDecision'] as const){assert.ok(caseDialogueCopy(language,key));if(language!=='ru')assert.doesNotMatch(caseDialogueCopy(language,key),/[а-яё]/i);}
+ for(const language of LIVE_LANGS)for(const key of ['preview','materialsHint','coverage','submitted','processed','notRead','nextRequest','brief','detailed','useDecision'] as const){assert.ok(caseDialogueCopy(language,key));if(language!=='ru')assert.doesNotMatch(caseDialogueCopy(language,key),/[а-яё]/i);}
+});
+
+test('re-enabled B is queued even when the legacy pending list misses it; unread B after a failed run is not promised an automatic retry',async()=>{
+ const {value,analysis}=await fixture();value.files[1].includeInAnalysis=false;
+ analysis.result.clinicalDraft='generated';analysis.materialVersions=(await caseTurnPlan(value)).versions;
+ analysis.result.ledger=[{...analysis.result.ledger[0],clientId:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',status:'read'}];value.analyses=[analysis];
+ value.files[1].includeInAnalysis=true;let plan=await caseTurnPlan(value);assert.deepEqual(plan.files,[value.files[1]]);
+ let rows=materialCoverage(value,analysis,plan.versions);assert.equal(rows[0].state,'processed');assert.equal(rows[1].state,'newMaterial');
+ const failed:Analysis={id:'SYNTHETIC-failed',at:value.updated,context:'SYNTHETIC unfinished run',materialVersions:plan.versions,result:conduct({text:'SYNTHETIC'})};
+ failed.result.clinicalDraft='unavailable';failed.result.ledger=[{...analysis.result.ledger[0],source:'material-bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb.txt',clientId:'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',status:'not_assessed'}];value.analyses.unshift(failed);
+ plan=await caseTurnPlan(value);assert.equal(plan.mode,'discussion');assert.deepEqual(plan.files,[]);rows=materialCoverage(value,failed,plan.versions);assert.equal(rows[1].state,'notRead');assert.equal(rows[1].description,'');
 });
