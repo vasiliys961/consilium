@@ -1,4 +1,5 @@
 "use client";
+import {MaterialThumbnail} from './material-thumbnail';
 import {cameraFileMetadata} from '@/lib/live-camera/file-metadata';
 import {CameraImport} from './camera-import';
 import instrumentStyles from './instrument.module.css';
@@ -1132,7 +1133,7 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUl
       <details><summary>{t('Форматы и справка')}</summary>{instrument==='ecg'?<EcgFormatHelp language={language}/>:<><p>{liveUltrasound?'PNG · JPEG · WEBP':'PNG · JPEG · WEBP · TIFF · PDF · DICOM · MP4 · MOV'}</p><p>{t('Выберите известный профиль. Автоматическое определение может ошибаться.')}</p></>}</details>
       {owner&&<details><summary>{t('Контекст случая')} · {caseTitle(owner,t('Клинический случай'))}</summary><p style={{whiteSpace:'pre-wrap'}}>{owner.context}</p></details>}
       {bridgeNotice&&<p role="status">{t(bridgeNotice)}</p>}
-      <ul>{files.map(file=><li key={file.id}><button disabled={analyzing} aria-pressed={selectedId===file.id} onClick={()=>setSelectedId(file.id)}>{file.name}</button> <button disabled={analyzing} onClick={()=>{setFiles(values=>values.filter(f=>f.id!==file.id));if(selectedId===file.id)setSelectedId(null);}}>{t('Удалить')}</button></li>)}</ul>
+      <ul>{files.map(file=><li key={file.id}><button disabled={analyzing} aria-pressed={selectedId===file.id} onClick={()=>setSelectedId(file.id)}><MaterialThumbnail file={file} decorative/>{file.name}</button> <button disabled={analyzing} onClick={()=>{setFiles(values=>values.filter(f=>f.id!==file.id));if(selectedId===file.id)setSelectedId(null);}}>{t('Удалить')}</button></li>)}</ul>
       <section className={instrumentStyles.viewer}><h2>{t('Просмотр выбранного исследования')}</h2>
        {ecgTrace?<><canvas ref={ecgRef} role="img" aria-label={t('ЭКГ')}/><p>{ecgTrace.samplingRate?ecgTrace.samplingRate+' Hz':t('Частота дискретизации не указана')} · {ecgTrace.leads.I.length} {t('Отсчётов')}</p>{!ecgTrace.samplingRate&&selected?.text&&/\.csv$/i.test(selected.name)&&<label>{t('Частота дискретизации, Гц')}<input type="number" min={1} max={10000} onBlur={e=>{const hz=Number(e.target.value);if(Number.isFinite(hz)&&hz>0&&hz<=10000)setFiles(values=>values.map(f=>f.id===selected.id?{...f,text:'sampling_rate,'+hz+'\n'+f.text}:f));}}/></label>}</>:selected?.image?<img src={selected.imageData??selected.url} alt={selected.name}/>:selected?.pdf?<iframe title={selected.name} src={selected.url}/>:selected?.video?<video controls src={selected.url}/>:<p>{selected?sheetReason:t('Добавьте файл')}</p>}
       </section>
@@ -1218,7 +1219,7 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUl
           {files.map((file) => (
             <li key={file.id}>
               <button type="button" aria-pressed={selectedId === file.id} onClick={() => setSelectedId(file.id)}>
-                {file.name}
+                <MaterialThumbnail file={file} decorative/>{file.name}
                 {frameLabel(result, file.name)}
               </button>
               <button type="button" disabled={analyzing} aria-label={`${t('Удалить')} ${file.name}`} onClick={()=>{setFiles(current=>current.filter(item=>item.id!==file.id));if(selectedId===file.id)setSelectedId(null);}}>{t('Удалить')}</button>

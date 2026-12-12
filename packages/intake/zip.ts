@@ -33,15 +33,19 @@ function safeName(raw: string) {
 
 function entryName(raw: string, mode: "base" | "full") {
   if (mode === "base") return safeName(raw);
-  const name = raw.replace(/\\/g, "/").replace(/^\/+/, "");
+  const name = raw.replace(/\\/g, "/");
+  if(name.startsWith("/")||/^[a-z]:/i.test(name))return null;
   if (!name || name.endsWith("/") || name.includes("\0")) return null;
   if (name.split("/").some((part) => part === "..")) return null;
   return name;
 }
 
-async function inflateRaw(bytes: Uint8Array) {
+async function inflateRaw(bytes: Uint8Array, maxBytes: number) {
   const source = new Blob([new Uint8Array(bytes)]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-  return new Uint8Array(await new Response(source).arrayBuffer());
+  const reader=source.getReader(),chunks:Uint8Array[]=[];let size=0;
+  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>maxBytes){await reader.cancel();throw Error('zip_size');}chunks.push(value);}}
+  finally{reader.releaseLock();}
+  const result=new Uint8Array(size);let offset=0;for(const chunk of chunks){result.set(chunk,offset);offset+=chunk.length;}return result;
 }
 
 export interface ZipCatalogEntry {
@@ -92,7 +96,7 @@ export function catalogZip(bytes: Uint8Array, mode: "base" | "full" = "base"): Z
         const payload = bytes.slice(start, start + compressed);
         if (payload.length !== compressed) return null;
         try {
-          const data = method === 0 ? payload : await inflateRaw(payload);
+          const data = method === 0 ? payload : await inflateRaw(payload,Math.min(maxBytes,uncompressed));
           return data.length === uncompressed ? data : null;
         } catch {
           return null;

@@ -1,15 +1,16 @@
 'use client';
+import {caseBatchText} from '@/lib/case-batch-copy';
 import {CameraImport} from './camera-import';
 import {useRef} from 'react';
 import {DocumentScanner} from './document-scanner';
 import {PhoneImport} from './phone-import';
 import {useWorkspaceLanguage} from './workspace-language';
-export function CaseFilePicker({disabled,onFiles,label='Добавить файлы с компьютера'}:{disabled:boolean;onFiles:(files:FileList)=>Promise<boolean>;label?:string}){
- const {t}=useWorkspaceLanguage();
+export function CaseFilePicker({disabled,onFiles,label='Добавить файлы с компьютера',directory=false,zip=false}:{disabled:boolean;onFiles:(files:FileList)=>Promise<boolean>;label?:string;directory?:boolean;zip?:boolean}){
+ const {t,language}=useWorkspaceLanguage();
  const picker=useRef<HTMLInputElement>(null);
  return <>
-  <input ref={picker} type="file" hidden multiple disabled={disabled} onChange={event=>{if(event.target.files?.length)void onFiles(event.target.files);event.target.value='';}}/>
-  <button type="button" disabled={disabled} onClick={()=>picker.current?.click()}>{t(label)}</button>
+  <input ref={picker} type="file" hidden multiple disabled={disabled} accept={zip?'.zip':undefined} {...(directory?{webkitdirectory:'',directory:''}:{})} onChange={event=>{if(event.target.files?.length)void onFiles(event.target.files);event.target.value='';}}/>
+  <button type="button" disabled={disabled} onClick={()=>picker.current?.click()}>{directory?caseBatchText(language,'folder'):zip?caseBatchText(language,'zip'):t(label)}</button>
  </>;
 }
 export function CaseMaterialIntake({caseId,disabled,onFiles}:{caseId:string;disabled:boolean;onFiles:(files:FileList)=>Promise<boolean>}){
@@ -19,6 +20,8 @@ export function CaseMaterialIntake({caseId,disabled,onFiles}:{caseId:string;disa
   <div role="group" aria-label={t('Способы добавления материалов')}>
    <CameraImport caseId={caseId} disabled={disabled} locale={language} onFile={receive}/>
    <CaseFilePicker disabled={disabled} onFiles={onFiles}/>
+   <CaseFilePicker disabled={disabled} onFiles={onFiles} directory label="Добавить папку"/>
+   <CaseFilePicker disabled={disabled} onFiles={onFiles} zip label="Добавить ZIP"/>
    <PhoneImport sessionId={caseId} buttonLabel="Со смартфона · QR" disabled={disabled} locale={language} onFile={receive}/>
    <details><summary>{t('Открыть сканер · добавить PDF в случай')}</summary><DocumentScanner disabled={disabled} pdfActionLabel="Добавить PDF в материалы случая" onPdf={receive}/></details>
   </div>

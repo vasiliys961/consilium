@@ -23,3 +23,9 @@ The precise HTTPS acknowledged-frame binding requires its own A/B regression: B 
 ## Evidence log
 
 Initial protocol profile and work log only. Further stage results are appended after actual checks; no generation or physical microphone claim follows from the baseline.
+
+## Case folder/ZIP intake and local thumbnails
+
+Owner follow-up implemented beside ordinary computer/phone intake. Mixed ZIP expands locally into materials; DICOM-only ZIP retains its study identity. Limits:200 entries /64MiB total and bounded actual deflate output; encrypted/damaged/nested/hidden files produce a local issue, not fabricated evidence. Existing SHA dedup remains. Small image thumbnails appear in case material rows and both compact/full workbench lists, including saved camera stills. Available PNG/JPEG/WebP or clip frames are reused locally; bounded visible uncompressed DICOM can render its existing local parser preview. Unsupported formats show an honest type tile; no remote thumbnail fetch or AI generation.
+
+Six intake/ZIP/thumbnail tests and TypeScript passed. Actual browser on isolated3257: selected a synthetic folder containing two PNGs and TXT →3 materials /2 image thumbnails; same bytes in mixed ZIP →still3, system member explicitly skipped; reload →3/2 retained; damaged ZIP produced precise error and retained materials; case→Images opened the exact selected material with a loaded62×62 thumbnail plus normal viewer. EN and RU folder/ZIP controls verified. No model or microphone used. The first directory chooser attempt stalled in browser automation and was not counted; the subsequent actual chooser upload passed after access was repeated.

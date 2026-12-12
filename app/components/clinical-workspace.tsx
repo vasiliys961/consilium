@@ -1,4 +1,7 @@
 'use client';
+import {caseBatchText} from '@/lib/case-batch-copy';
+import {expandCaseBatch} from '@/lib/case-batch-intake';
+import {MaterialThumbnail} from './material-thumbnail';
 import {caseTurnPlan,caseDiscussionInput,retainedCaseReadings,retainedCaseReferences} from '@/lib/case-turn';
 import {caseAnalysisModel,hasCaseAnalysisInput,observationSnapshot,pendingObservations,saveCaseFollowup} from '@/lib/case-followup';
 import {caseSourceLinks} from '@/lib/case-source-links';
@@ -345,7 +348,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         return files.map(file=>{
             const tool=materialModule(file,owner);
             const target=(module:string)=>moduleHref(module,owner.id)+'&material='+encodeURIComponent(materialKey(file));
-            return <div className={styles.fileRow} key={materialKey(file)}>
+            return <div className={styles.fileRow} key={materialKey(file)}><MaterialThumbnail file={file}/>
                 <div><label><input type="checkbox" checked={file.includeInAnalysis!==false} disabled={busy||owner.status==='closed'} onChange={e=>update({files:owner.files.map(f=>materialKey(f)===materialKey(file)?{...f,includeInAnalysis:e.target.checked}:f)})}/>{t('Будет использован в разборе')}</label><strong>{file.name}</strong><small>{Math.round((file.bytes||0)/1024)} {t('КБ')}</small></div>
                 {tool&&<button type="button" disabled={busy||uploading||saving} onClick={()=>void openMaterial(target(tool.id))}>{t(tool.label)}</button>}
                 {tool?.id==='images'&&<button type="button" disabled={busy||uploading||saving} onClick={()=>void openMaterial(target('ultrasound'))}>{t('Открыть как УЗИ')}</button>}
@@ -376,7 +379,9 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         setUploading(true);
         const added:CaseFile[] = [];
         const errors = [];
-        for (const file of Array.from(list)) {
+        const batch=await expandCaseBatch(Array.from(list));
+        errors.push(...batch.issues.map(issue=>`${issue.name}: ${caseBatchText(language,issue.code)}`));
+        for (const file of batch.files) {
             try {
                 added.push(await prepareFile(file));
             }
