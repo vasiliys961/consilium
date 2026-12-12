@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readContractSource as readFileSync} from "./source-contract-test-utils.ts";
 const source=readFileSync(new URL("../components/UnifiedDicomStudyAnalysis.tsx",import.meta.url),"utf8");
 test("unified Analyze button admits verified automatic original brain workers without manual tokens",()=>{
  assert.match(source,/plan\.route==="ianpan-ich"\?true/);

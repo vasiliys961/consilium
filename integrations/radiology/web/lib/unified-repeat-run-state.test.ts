@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readContractSource as readFileSync} from "./source-contract-test-utils.ts";
 
 // A previous completed detector must never persist into a new attempt on the same series.
 const source=readFileSync(new URL("../components/UnifiedDicomStudyAnalysis.tsx",import.meta.url),"utf8");

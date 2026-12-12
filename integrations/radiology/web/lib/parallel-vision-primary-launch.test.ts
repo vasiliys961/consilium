@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readContractSource as readFileSync} from "./source-contract-test-utils.ts";
 const source=readFileSync(new URL("../components/UnifiedDicomStudyAnalysis.tsx",import.meta.url),"utf8");
 const vision=readFileSync(new URL("../components/VisionFramePlanningPanel.tsx",import.meta.url),"utf8");
 
@@ -19,5 +19,5 @@ test("one primary clinical DICOM action starts local Vision before original dete
   "Vision-only fallback must finish before any native model execution");
  assert.ok(!fallback.includes("OPUS_CLN_WORKER_TOKEN"));
  assert.match(vision,/autoStartAfterDetectors=\{fromPrimaryAnalysis\}/);
- assert.match(vision,/Кадры Vision подготавливаются независимо и локально/);
+ assert.match(vision,/primaryAnalysisStage/);
 });

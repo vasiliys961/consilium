@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {inspectSlab,fullMaskHeader} from './r231-full-browser.mjs';
+import {inspectSlab,fullMaskHeader} from './r231-mask-proof.mjs';
 
 function fixture(start=32,count=3) {
   const request={requestId:'request',sourceIdentitySha256:'source',inputSha256:'input',

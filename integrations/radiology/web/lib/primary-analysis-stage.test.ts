@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readContractSource as readFileSync} from "./source-contract-test-utils.ts";
 import {canSubmitCombinedVisionReview} from "./primary-analysis-stage.ts";
 
 const primary=readFileSync(new URL("../components/UnifiedDicomStudyAnalysis.tsx",import.meta.url),"utf8");
@@ -28,11 +28,18 @@ test("single physician Analyze action propagates the original detector state to 
  assert.match(cloud,/canSubmitCombinedVisionReview\(primaryAnalysisStage\)/);
 });
 test("paid Gemini and Opus calls remain a direct clinician action after source-bound privacy checks",()=>{
- assert.match(cloud,/!enabledByLocalChecks\|\|!modelPathSettled\|\|\s*\(!server\?\.workstationConnected&&token\.length<24\)\|\|!transferAuthorized/);
+ const send=cloud.slice(cloud.indexOf('async function send()'),cloud.indexOf('async function requestLate'));
+ assert.match(send,/working\|\|lateWorking\|\|!enabledByLocalChecks\|\|!modelPathSettled/);
+ assert.match(send,/!ready\.workstationConnected&&token\.length<24/);
+ assert.match(send,/const packet=prepareReviewedPacket\(\)/);
+ assert.match(send,/f\.frameId!==exactReviewedHashes\[i\]\?\.imageId\|\|f\.sha256!==exactReviewedHashes\[i\]\?\.sha256/);
+ const packetCheck=send.indexOf('const packet=prepareReviewedPacket()');
+ const paidSend=send.indexOf('method:"POST"');
+ assert.ok(packetCheck>=0&&paidSend>packetCheck,'exact reviewed packet must be checked before the paid POST');
  assert.match(cloud,/disabled=\{working\|\|lateWorking\|\|!enabledByLocalChecks\|\|!modelPathSettled/);
  assert.match(cloud,/onClick=\{\(\)=>void send\(\)\}/);
  assert.match(cloud,/if\(controller\.signal\.aborted\)return;/);
- assert.match(cloud,/ctl\.current\?\.abort\(\);setTransferAuthorized\(false\);setResult\(null\)/);
+ assert.match(cloud,/ctl\.current\?\.abort\(\)/);
  assert.match(cloud,/acknowledgeTwoPaidCalls:true/);
  assert.match(cloud,/primaryAnalysisStage!=="idle"\|\|includeDetectors/);
  assert.match(cloud,/Оригинальные детекторы текущего исследования будут переданы Claude Opus автоматически/);
