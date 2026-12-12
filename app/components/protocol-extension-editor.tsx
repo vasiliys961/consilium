@@ -22,7 +22,7 @@ import styles from './protocol-extension-editor.module.css';
 export function ProtocolExtensionEditor(){
  const query=useSearchParams(),router=useRouter(),{language,setLanguage,t}=useWorkspaceLanguage();
  const legacyId=query.get('document')??'',legacyCase=query.get('case')??'',noteId=query.get('note')??legacyId,mode=extensionKind(query.get('mode'))?query.get('mode') as ExtensionKind:'initial',locale=WORKSPACE_LANGUAGES.find(item=>item.code===query.get('locale'))?.code??language;
- useEffect(()=>{setLanguage(locale);},[locale,setLanguage]);
+ useEffect(()=>{if(WORKSPACE_LANGUAGES.some(item=>item.code===query.get('locale')))setLanguage(locale);},[locale,setLanguage,query]);
  const c=(key:Parameters<typeof extensionCopy>[1])=>extensionCopy(locale,key),n=(key:Parameters<typeof noteCopy>[1])=>noteCopy(locale,key);
  const [busy,setBusy]=useState(false),[saving,setSaving]=useState(false),[audioBusy,setAudioBusy]=useState(false),[audioOwner,setAudioOwner]=useState<'input'|'output'|null>(null),[notice,setNotice]=useState(''),[print,setPrint]=useState(false),[name,setName]=useState(''),[templateName,setTemplateName]=useState(''),[templates,setTemplates]=useState<NoteTemplate[]>([]),[savedNotes,setSavedNotes]=useState<SavedNote[]>([]),[slots,setSlots]=useState<Array<{index:number;text:string}>>([]);
  const abort=useRef<AbortController>(),action=useRef(false),generation=useRef(0),picker=useRef<HTMLInputElement>(null),inputRange=useRef<{start:number;end:number}>(),outputRange=useRef<{start:number;end:number}>();
