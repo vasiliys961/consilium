@@ -1,3 +1,4 @@
+import {CAMERA_CLIENT_REVISION} from './live-camera/client-version.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import {createServer} from 'node:http';import {LiveSessions} from './live-camera/session-store.ts';import {liveHttp} from './live-camera/http.ts';import {FRAME_MAX_BYTES} from './live-camera/frame-limits.ts';
 const jpeg=()=>new Uint8Array([255,216,255,192,0,17,8,0,2,0,3,3,1,17,0,2,17,0,3,17,0,255,217]);
 test('local binary HTTPS-adapter flow is gated, scoped, bounded and acknowledged before capture',async()=>{
@@ -8,7 +9,7 @@ test('local binary HTTPS-adapter flow is gated, scoped, bounded and acknowledged
   const auth=await post('owner',{}),owner={cookie:auth.headers.get('set-cookie')!.split(';')[0]};
   const request={caseId:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',transport:'https-frames'};
   assert.equal((await post('rooms',request,owner)).status,403);enabled=true;
-  const room=await(await post('rooms',request,owner)).json(),phone=await(await post('phone/claim',{invite:room.invite,streamConsent:true,captureConsent:true,transport:'https-frames'})).json();const credential={authorization:'Bearer '+phone.phoneToken};
+  const room=await(await post('rooms',request,owner)).json(),rejected=await post('phone/claim',{invite:room.invite,streamConsent:true,captureConsent:true,transport:'https-frames'});assert.equal(rejected.status,409);const phone=await(await post('phone/claim',{invite:room.invite,streamConsent:true,captureConsent:true,transport:'https-frames',clientRevision:CAMERA_CLIENT_REVISION})).json();const credential={authorization:'Bearer '+phone.phoneToken};
   const report=encodeURIComponent(JSON.stringify({encoded:3,uploadAttempts:2,error:'network',token:'must-not-retain'}));
   await fetch(origin+'/lc-api/phone/poll?id='+room.id+'&status='+report,{headers:credential});
   const observed=await(await fetch(origin+'/lc-api/owner/poll?id='+room.id,{headers:owner})).json();assert.deepEqual(observed.phoneStatus,{encoded:3,uploadAttempts:2,error:'network'});assert.equal(observed.frameSequence,0);

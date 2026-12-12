@@ -1,3 +1,4 @@
+import {CAMERA_CLIENT_REVISION} from './client-version.ts';
 import {FRAME_MAX_BYTES} from './frame-limits.ts';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import {LiveSessions,LiveError} from './session-store.ts';
@@ -35,7 +36,7 @@ export function liveHttp(store:LiveSessions,config:{hosts:string[];phoneOrigin:s
    const post=req.method==='POST',role=url.pathname.includes('/phone/')?'phone' as const:'owner' as const,secret=role==='phone'?phone:owner,id=String(body.id??url.searchParams.get('id')??'');
    if(url.pathname==='/lc-api/owner'&&post){if(!loopback(req.socket.remoteAddress))throw new LiveError('local_physician_only',403);const credential=store.owner();res.setHeader('set-cookie',`${cookieName}=${credential}; HttpOnly; SameSite=Strict; Path=/; Max-Age=1200${config.secure?'; Secure':''}`);return reply({ready:true,phoneOrigin:config.phoneOrigin});}
    if(url.pathname==='/lc-api/rooms'&&post){const transport=body.transport??'webrtc';if(transport==='https-frames'&&!config.frames)throw new LiveError('transport_disabled',403);return reply(store.create(owner,String(body.caseId??''),transport));}
-   if(url.pathname==='/lc-api/phone/claim'&&post){if(body.streamConsent!==true||typeof body.invite!=='string')throw new LiveError('consent_required');if(body.synthetic===true&&!config.synthetic)throw new LiveError('synthetic_disabled',403);return reply(store.claim(body.invite,body.captureConsent===true,body.synthetic===true,body.transport));}
+   if(url.pathname==='/lc-api/phone/claim'&&post){if(config.frames&&body.clientRevision!==CAMERA_CLIENT_REVISION)throw new LiveError('client_refresh_required',409);if(body.streamConsent!==true||typeof body.invite!=='string')throw new LiveError('consent_required');if(body.synthetic===true&&!config.synthetic)throw new LiveError('synthetic_disabled',403);return reply(store.claim(body.invite,body.captureConsent===true,body.synthetic===true,body.transport));}
    if(['/lc-api/owner/poll','/lc-api/phone/poll'].includes(url.pathname)&&!post){let report:unknown;const raw=url.searchParams.get('status');if(role==='phone'&&raw&&raw.length<=1500){try{report=JSON.parse(raw);}catch{}}const status=store.poll(id,secret,role,Number(url.searchParams.get('since'))||0,report);if(role==='owner')res.setHeader('set-cookie',`${cookieName}=${owner}; HttpOnly; SameSite=Strict; Path=/; Max-Age=1200${config.secure?'; Secure':''}`);return reply(status);}
    if(['/lc-api/owner/signal','/lc-api/phone/signal'].includes(url.pathname)&&post){store.signal(id,secret,role,body.kind,body.payload);return reply({ok:true});}
    if(url.pathname==='/lc-api/owner/frame-ack'&&post){if(!config.frames)throw new LiveError('transport_disabled',403);return reply(store.acknowledgeFrame(id,owner,Number(body.seq)));}

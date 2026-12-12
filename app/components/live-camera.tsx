@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';import {useSearchParams,useRouter} from 'next/navigation';import Link from 'next/link';
+import {CAMERA_CLIENT_REVISION,phoneInvitation} from '@/lib/live-camera/client-version';
 import {readLiveStatus} from '@/lib/live-camera/last-status';
 import {bindReceiverLifecycle} from '@/lib/live-camera/receiver-lifecycle';
 import {claimPhoneSource} from '@/lib/live-camera/phone-source';
@@ -43,7 +44,7 @@ export function LiveCameraDoctor(){
   const auth=await liveRequest('owner',{}),room=await liveRequest('rooms',{caseId:clinicalCase.id,transport});if(version!==generation.current)return;
   const Peer=room.transport==='https-frames'?HttpsFramePeer:LivePeer;
   const next=new Peer({role:'owner',id:room.id,onStream:setStream,onState:value=>{if(version===generation.current){setState(value);if(value==='stopped'){setDiagnostics('');setQr('');setLink('');setFrame(null);}}},onConsent:allowed=>{if(version===generation.current){setConsent(allowed);if(!allowed)setFrame(null);}},onSource:setSource});peer.current=next;
-  const invitation=auth.phoneOrigin+'/live-camera/phone#invite='+encodeURIComponent(room.invite)+'&locale='+encodeURIComponent(language)+'&transport='+room.transport;const image=await (await import('qrcode')).toDataURL(invitation,{width:224,margin:1});if(version===generation.current){setLink(invitation);setQr(image);}
+  const invitation=phoneInvitation(auth.phoneOrigin,room.invite,language,room.transport);const image=await (await import('qrcode')).toDataURL(invitation,{width:224,margin:1});if(version===generation.current){setLink(invitation);setQr(image);}
  }catch{if(version===generation.current){setError(true);setState('stopped');}}finally{action.current=false;setBusy(false);}}
  function stop(){setDiagnostics('');generation.current++;peer.current?.stop();peer.current=undefined;setStream(null);setState('stopped');setQr('');setLink('');setFrame(null);setConsent(false);}
  async function snapshot(){const p=peer.current;if(!p||!video.current||!consent||action.current)return;action.current=true;setBusy(true);setError(false);const version=generation.current;try{const ticket=await liveRequest('owner/capture',{id:p.id,caseId});if(version!==generation.current||!p.canCapture())throw Error('stale');setFrame(captureVideo(video.current,p,ticket.captureId,caseId,source));setSaved(false);}catch{setError(true);}finally{action.current=false;setBusy(false);}}
@@ -63,7 +64,7 @@ export function LiveCameraPhone(){
    const params=new URLSearchParams(location.hash.slice(1)),next=params.get('invite'),lang=params.get('locale');
    if(next){stop();setTransport(params.get('transport')==='https-frames'?'https-frames':'webrtc');invite.current=next;setHasInvite(true);setCaptureConsent(false);setError(false);setState('ready');setBusy(starting.current);}
    if(lang&&LIVE_LANGS.includes(lang as typeof LIVE_LANGS[number]))setLanguage(lang);
-   history.replaceState(null,'',location.pathname);
+   history.replaceState(null,'',location.pathname+location.search);
   };
   acceptInvitation();window.addEventListener('hashchange',acceptInvitation);
   setSecure(window.isSecureContext&&Boolean(navigator.mediaDevices?.getUserMedia));
@@ -77,7 +78,7 @@ export function LiveCameraPhone(){
   const version=++generation.current;let heartbeat:ReturnType<typeof setInterval>|undefined;
   try{
    const source=await claimPhoneSource({
-    claim:()=>liveRequest('phone/claim',{invite:invite.current,streamConsent:true,captureConsent,synthetic,transport}),
+    claim:()=>liveRequest('phone/claim',{invite:invite.current,streamConsent:true,captureConsent,synthetic,transport,clientRevision:CAMERA_CLIENT_REVISION}),
     acquire:()=>synthetic?Promise.resolve(syntheticTarget()):navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:15,max:24}}}),
     current:()=>version===generation.current,
     claimed:claimed=>{invite.current='';setHasInvite(false);phoneCredentials.current=claimed;heartbeat=setInterval(()=>{if(!peer.current&&version===generation.current)void liveRequest('phone/poll?id='+claimed.id,undefined,claimed.phoneToken).catch(()=>stop());},700);pendingHeartbeat.current=heartbeat;},
