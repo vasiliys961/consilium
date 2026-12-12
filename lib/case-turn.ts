@@ -83,7 +83,7 @@ export function retainedCaseReferences(value:ClinicalCase):CaseFile[]{
  * the physician may have manually removed identifiers from the outgoing copy.
  * Older cases without a receipt use only returned model/module results.
  */
-export function caseDiscussionInput(value:ClinicalCase,versions:MaterialVersions,newText:{question?:string;note?:string}={}){
+export function caseDiscussionInput(value:ClinicalCase,versions:MaterialVersions,newText:{question?:string;note?:string;focus?:string}={}){
  const input=caseAnalysisInput(value,false,true);
  const approvedIndex=value.analyses.findIndex(analysis=>typeof analysis.approvedText==='string'&&Boolean(analysis.approvedText));
  const baseline=approvedIndex>=0?value.analyses[approvedIndex].approvedText:'';
@@ -119,7 +119,7 @@ export function caseDiscussionInput(value:ClinicalCase,versions:MaterialVersions
  const question=referToSavedSource(newText.question?.trim()||'Continue the case discussion using the available saved results and newly added material, if any.');
  const newNote=newText.note&&referToSavedSource(newText.note);
  const sourceIdentity=resolvedSources.size?'CURRENT ATTACHMENT IDENTITY — the local filenames mentioned in the latest entry were resolved by current byte version to these saved outgoing copy names: '+[...resolvedSources].join(', ')+'. These are the same attachments renamed for privacy; an absent local filename is not an absent processing result. Use the saved processing status.':'';
- const newTurnText=[`NEW PHYSICIAN QUESTION: ${question}`,newNote,sourceIdentity&&!baseline?.includes(sourceIdentity)?sourceIdentity:'',ambiguousSources.size?'AMBIGUOUS ATTACHMENT NAME — multiple current attachments share a local filename mentioned in this entry. Do not select one by name or inherit its findings; ask the physician to choose the source ID.':'',changedMedications,...newReports,changedContext&&'NEW PHYSICIAN CLINICAL TEXT:\n'+changedContext,...freshNotes.map(note=>'NEW PHYSICIAN OBSERVATION:\n'+note.text)].filter(Boolean).join('\n\n');
+ const newTurnText=[`NEW PHYSICIAN QUESTION: ${question}`,newText.focus,newNote,sourceIdentity&&!baseline?.includes(sourceIdentity)?sourceIdentity:'',ambiguousSources.size?'AMBIGUOUS ATTACHMENT NAME — multiple current attachments share a local filename mentioned in this entry. Do not select one by name or inherit its findings; ask the physician to choose the source ID.':'',changedMedications,...newReports,changedContext&&'NEW PHYSICIAN CLINICAL TEXT:\n'+changedContext,...freshNotes.map(note=>'NEW PHYSICIAN OBSERVATION:\n'+note.text)].filter(Boolean).join('\n\n');
  return {...input,newTurnText,text:[newTurnText,baseline,
   !baseline?'LEGACY CASE: the earlier exact approved input was not retained. Only returned processing results and model answers are available below. Do not reconstruct omitted original notes or identifiers; ask a focused question if essential information is absent.':'',
   outputs&&'PRIOR DISCUSSION — saved provisional model answers, not new patient facts:\n'+outputs,

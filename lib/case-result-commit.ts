@@ -51,6 +51,7 @@ export async function commitClinicalAnalysis(
 ): Promise<{ value: ClinicalCase; stored: boolean }> {
   const value: ClinicalCase = {
     ...snapshot,
+    discussionFocus:[],
     updated: entry.at,
     analyses: [entry, ...snapshot.analyses],
     workspaceDraft,

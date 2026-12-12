@@ -1,12 +1,11 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {recordConsultQuestion} from '@/lib/consult-recording';
-import {requestStreamedJson} from '@/lib/analysis-stream';
+import {caseDialogueCopy} from '@/lib/case-dialogue-ux-copy';
 import {useWorkspaceLanguage} from './workspace-language';
-import type {ReviewedInput} from '@/lib/privacy-types';
 
 /** One explicit approval for the next clip; stopping transcribes, never submits a clinical question. */
-export function CaseVoiceInput({disabled=false,onText}:{disabled?:boolean;onText:(text:string)=>void}){
+export function CaseVoiceInput({disabled=false,onText,onUsage}:{disabled?:boolean;onText:(text:string)=>void;onUsage?:(receipt:{id:string;at:string;model:string;costUsd:number|null})=>void}){
  const {language}=useWorkspaceLanguage();
  const ru=language==='ru';
  const [consent,setConsent]=useState(false),[clip,setClip]=useState<string>(),[state,setState]=useState<'idle'|'opening'|'recording'|'transcribing'>('idle'),[error,setError]=useState('');
@@ -19,17 +18,15 @@ export function CaseVoiceInput({disabled=false,onText}:{disabled?:boolean;onText
   setState('transcribing');setError('');
   try{
    request.signal.throwIfAborted();
-   // The checkbox approved exactly this clip. The server still prepares and signs its exact content.
-   const response=await fetch('/api/privacy/prepare',{method:'POST',headers:{'Content-Type':'application/json'},signal:request.signal,body:JSON.stringify({body:{speech:{audio},locale:language,externalSearch:false},finalize:true,allowAudio:true})});
-   if(!response.ok)throw Error('prepare');
-   const prepared=await response.json();
-   if(!prepared.token||!prepared.body?.speech?.audio)throw Error('approval');
-   const reviewed:ReviewedInput={...prepared.body,privacy:{consent:true,token:prepared.token}};
-   request.signal.throwIfAborted();
-   const result=await requestStreamedJson<{text:string}>('/api/specialist-chat',{intent:'transcribe',reviewed},{signal:request.signal});
+   // The REQUIRED checkbox still approves exactly the next clip. Reuse the
+   // dedicated STT route and exact-byte signature instead of a chat model.
+   const bytes=Uint8Array.from(atob(audio.replace(/^data:audio\/wav;base64,/,'')),letter=>letter.charCodeAt(0));
+   const form=new FormData();form.append('file',new File([bytes],'dictation.wav',{type:'audio/wav'}));form.append('language',language);form.append('consent','yes');
+   const approval=await fetch('/api/protocol/extended/audio-review',{method:'POST',body:form,signal:request.signal});const ticket=await approval.json();if(!approval.ok||typeof ticket.token!=='string')throw Error('approval');
+   const response=await fetch('/api/protocol/extended/transcribe',{method:'POST',headers:{'x-concilium-privacy-audio':ticket.token},body:form,signal:request.signal});const result=await response.json();if(!response.ok)throw Error('transcribe');
    request.signal.throwIfAborted();
    if(!result.text?.trim())throw Error('empty');
-   recipient.current(result.text.trim());setClip(undefined);
+   recipient.current(result.text.trim());onUsage?.({id:crypto.randomUUID(),at:new Date().toISOString(),model:result.model,costUsd:typeof result.costUsd==='number'?result.costUsd:null});setClip(undefined);
   }catch{if(!request.signal.aborted)setError(ru?'Не удалось распознать речь. Запись сохранена для повторной попытки.':'Speech recognition failed. You can retry this recording.');}
   finally{if(active.current===request){active.current=undefined;finish.current=undefined;setState('idle');}}
  }
@@ -49,7 +46,7 @@ export function CaseVoiceInput({disabled=false,onText}:{disabled?:boolean;onText
   }catch{if(!request.signal.aborted){cancel();setError(ru?'Не удалось включить микрофон. Проверьте разрешение сайта и выбранный микрофон в системе.':'Could not start the microphone. Check site permission and your system input device.');}}
  }
  return <section aria-label={ru?'Голосовой ввод':'Voice input'}>
-  {state==='idle'&&<label><input type="checkbox" checked={consent} onChange={event=>setConsent(event.target.checked)}/>{ru?'Разрешаю запись и отправку следующей диктовки через OpenRouter для распознавания. После остановки текст появится в поле; распознавание платное.':'I approve recording and sending my next dictation through OpenRouter for paid speech recognition. Stopping adds editable text to the field.'}</label>}
+  {state==='idle'&&<label><input type="checkbox" checked={consent} onChange={event=>setConsent(event.target.checked)}/>{caseDialogueCopy(language,'voiceConsent')}</label>}
   <button type="button" disabled={disabled||state==='opening'||state==='transcribing'||(state==='idle'&&!consent)} onClick={()=>void record()}>{state==='recording'?(ru?'Остановить и добавить текст':'Stop and add text'):(ru?'Ввести голосом':'Dictate')}</button>
   {state!=='idle'&&<button type="button" onClick={cancel}>{ru?'Отмена':'Cancel'}</button>}
   {clip&&state==='idle'&&<div><audio controls src={'data:audio/wav;base64,'+clip}/><button type="button" disabled={disabled} onClick={()=>{const request=new AbortController();active.current=request;void transcribe(clip,request);}}>{ru?'Повторить распознавание':'Retry transcription'}</button><button type="button" onClick={cancel}>{ru?'Удалить запись':'Discard recording'}</button></div>}

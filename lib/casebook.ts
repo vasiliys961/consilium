@@ -11,8 +11,10 @@ import { ecgEvidenceText, radiologyEvidenceText, type RadiologyModuleReport } fr
 export type Event = { moduleResult?:{module:'ecg'|'images'|'ultrasound'|'sonopus';sources:Array<{key:string;name:string}>}; id: string; at: string; kind: 'note' | 'decision' | 'question'; text: string; editedAt?:string; revisions?:Array<{at:string;text:string}> };
 type VisualEvidence = { key: string; readings: NonNullable<CaseResult['visualReadings']>; items?: Array<{fileKey:string; reading:NonNullable<CaseResult['visualReadings']>[number]}> };
 export type AnalysisKind = 'question' | 'analysis' | 'management' | 'council' | 'summary';
-export type Analysis = { approvedText?:string;execution?:'discussion'|'materials'|'analysis';materialVersions?:import('./case-turn.ts').MaterialVersions; observationSnapshot?:Array<{id:string;text:string;editedAt?:string}>; requestOptionsKey?: string; question?:string; kind?:AnalysisKind; clinicalContext?:string; newFacts?:string; dynamics?:{startedAt:string;files:string[]}; reusedSources?:string[]; inputSignature?: string; materialsKey?: string; visualEvidence?: VisualEvidence; id: string; at: string; context: string; result: CaseResult };
+export type Analysis = {focusAnalysisIds?:string[]; approvedText?:string;execution?:'discussion'|'materials'|'analysis';materialVersions?:import('./case-turn.ts').MaterialVersions; observationSnapshot?:Array<{id:string;text:string;editedAt?:string}>; requestOptionsKey?: string; question?:string; kind?:AnalysisKind; clinicalContext?:string; newFacts?:string; dynamics?:{startedAt:string;files:string[]}; reusedSources?:string[]; inputSignature?: string; materialsKey?: string; visualEvidence?: VisualEvidence; id: string; at: string; context: string; result: CaseResult };
 export type ClinicalCase = {
+  discussionFocus?:string[];
+  speechReceipts?:Array<{id:string;at:string;model:string;costUsd:number|null}>;
   analysisModel?:'haiku'|'sonnet'|'opus';
   hubExternalResults?:import('../packages/intelligence-hub/external-result.ts').HubExternalResult[];
   hubImports?:import('../packages/intelligence-hub/types.ts').HubResult[];
@@ -346,6 +348,7 @@ export async function persistCompletedClinicalAnalysis(
   const value:ClinicalCase={...latest,
    updated:latest.updated>entry.at?latest.updated:entry.at,
    events,analyses:[entry,...latest.analyses],
+   ...(JSON.stringify(latest.discussionFocus??[])===JSON.stringify(snapshot.discussionFocus??[])?{discussionFocus:[]}:{}),
    workspaceDraft:{...draft,
     ...(editor?{note:consumedNote?draft.note:editor.note,decision:editor.decision}:{}),
     // A different question typed in another window must remain unsent.
@@ -473,6 +476,7 @@ export async function persistCaseAutosave(value:ClinicalCase):Promise<boolean>{
     latest.title!==value.title||
     latest.status!==value.status||
     JSON.stringify(latest.protocols)!==JSON.stringify(value.protocols)||
+    JSON.stringify(latest.speechReceipts)!==JSON.stringify(value.speechReceipts)||
     JSON.stringify(latest.protocolRevisions)!==JSON.stringify(value.protocolRevisions)||
     JSON.stringify(latest.structuredProtocolDrafts)!==JSON.stringify(value.structuredProtocolDrafts)||
     JSON.stringify(latest.geneticsDraft)!==JSON.stringify(value.geneticsDraft)||

@@ -1,8 +1,10 @@
 'use client';
+import {chronologicalAnalyses} from '@/lib/case-dialogue-ui';
+import {caseDialogueCopy} from '@/lib/case-dialogue-ux-copy';
 import {imageModelLabel} from '@/packages/medical-images/routing';
-import {memo,useEffect} from 'react';
+import {memo,useEffect,type ReactNode} from 'react';
 import {synthesisStatus} from '@/lib/synthesis-status';
-import {pendingCaseMaterials,pendingObservations,latestCaseSummary} from '@/lib/case-followup';
+import {latestCaseSummary} from '@/lib/case-followup';
 import {analysisDisplayTitle} from '@/lib/case-result-display';
 import ReactMarkdown from 'react-markdown';
 import {caseSignature,type ClinicalCase} from '@/lib/casebook';
@@ -17,21 +19,16 @@ import {useWorkspaceLanguage} from './workspace-language';
 import styles from '@/app/workspace.module.css';
 
 const roleNames={hypothesis:'Гипотезы',testChooser:'Обследования',challenger:'Критическая проверка',stewardship:'Безопасность лечения',checklist:'Итог консилиума'};
-export const CaseFeed=memo(function CaseFeed({value,busy,onCouncil,onDecision}:{value:ClinicalCase;busy:boolean;onCouncil?:()=>void;onDecision:()=>void}){
- const {t,language}=useWorkspaceLanguage();
+export const CaseFeed=memo(function CaseFeed({value,busy,onCouncil,onDecision,onFocus,initialEditor}:{value:ClinicalCase;busy:boolean;onCouncil?:()=>void;onDecision:()=>void;onFocus?:(id:string,checked:boolean)=>void;initialEditor?:ReactNode}){
+ const {t,language}=useWorkspaceLanguage();const c=(key:Parameters<typeof caseDialogueCopy>[1])=>caseDialogueCopy(language,key);
  useEffect(()=>{if(window.location.hash==='#case-discussion')document.getElementById('case-discussion')?.scrollIntoView({block:'start'});},[value.id]);
- const savedSummary=latestCaseSummary(value);const additions=pendingObservations(value);const materials=pendingCaseMaterials(value);
  const dynamicsLabel=(analysis:ClinicalCase['analyses'][number])=>analysis.dynamics
   ? ' · '+t('Разбор в динамике')+' · '+new Date(analysis.dynamics.startedAt).toLocaleString(language,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
   : '';
- // A study description belongs to its first occurrence, even when cached in later results.
- const firstStudy=new Map<string,string>();
- for(const analysis of value.analyses.slice().reverse())for(const report of analysis.result.draft.studyReports??[]){const key=JSON.stringify(report);if(!firstStudy.has(key))firstStudy.set(key,analysis.id);}
  return <section id="case-discussion" aria-label={t('Лента разбора')} className={styles.feed}>
-  {(additions.length>0||materials.length>0)&&<article className={styles.feedEntry}><h3>{t('Материалы для следующего ответа')}</h3>{additions.map(event=><p key={event.id} style={{whiteSpace:'pre-wrap'}}>{event.text}</p>)}{materials.map((file,index)=><details key={(file.sha256??file.name)+index}><summary>{file.name} · {t(file.referenceSource?'Аннотация':file.librarySource?'Фрагмент прикреплён':'Будет использован в разборе')}</summary>{file.referenceSource&&<a href={file.referenceSource.url} target="_blank" rel="noreferrer">{file.referenceSource.title}</a>}{file.text&&<p style={{whiteSpace:'pre-wrap'}}>{file.text.slice(0,6500)}</p>}</details>)}</article>}
-
-  {savedSummary&&savedSummary.analysis!==value.analyses[0]&&<section role="note"><h3>{t('Предыдущий итог · новые данные ещё не учтены')}</h3><ReactMarkdown skipHtml disallowedElements={['img','a']} unwrapDisallowed>{savedSummary.analysis.result.draft.summary}</ReactMarkdown></section>}
-  {value.analyses.map((analysis,index)=>{
+  <details className={styles.feedInitial}><summary>{t('Исходные жалобы, анамнез и данные осмотра')}</summary>{initialEditor??<><p>{value.analyses.at(-1)?.clinicalContext||value.context||t('Не добавлены')}</p><p>{value.question}</p></>}</details>
+  {chronologicalAnalyses(value.analyses).map((analysis,chronologicalIndex)=>{
+   const index=value.analyses.length-1-chronologicalIndex;
    const result=analysis.result;const number=value.analyses.length-index;const newest=index===0;
    const reports=result.draft.studyReports??[];
    const opinions=[
@@ -44,7 +41,7 @@ export const CaseFeed=memo(function CaseFeed({value,busy,onCouncil,onDecision}:{
    const medicationRisks=medicationRisksForFeed(result.draft.report);
    const entry = <article key={analysis.id} id={`analysis-${analysis.id}`} tabIndex={-1} className={`${styles.feedEntry} ${newest?styles.feedLatest:''}`}>
     <header className={styles.feedHeader}><span>{t(analysis.execution==='discussion'?'Обсуждение':'Разбор')} {number}{dynamicsLabel(analysis)}{analysis.kind==='summary'?' · '+t('Резюме'):analysis.kind==='council'?' · '+t('Консилиум'):''}</span><time dateTime={analysis.at}>{new Date(analysis.at).toLocaleString(language,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</time></header>
-    <h3>{t(analysisDisplayTitle(analysis))}</h3>
+    <h3>{t(analysisDisplayTitle(analysis))}</h3>{onFocus&&<label className={styles.focusChoice}><input type="checkbox" disabled={busy} checked={value.discussionFocus?.includes(analysis.id)??false} onChange={event=>onFocus(analysis.id,event.target.checked)}/>{c('focus')}</label>}
     {analysis.execution==='discussion'&&<p>{t('Ответ по сохранённым результатам. Файлы и источники повторно не обрабатываются; новый поиск не запускается.')}</p>}
     <small>{result.clinicalDraft==='generated'?t('ЧЕРНОВИК · ПРОВЕРИТЬ ВРАЧУ'):t('РАЗБОР НЕ ЗАВЕРШЁН')}</small>
     {(analysis.newFacts||Boolean(analysis.dynamics?.files.length))&&<details open={analysis.dynamics?true:undefined}>
@@ -112,10 +109,10 @@ export const CaseFeed=memo(function CaseFeed({value,busy,onCouncil,onDecision}:{
     {result.draft.statements.length>0&&<details><summary>{t('Утверждения и привязка к источникам')} · {result.draft.statements.length}</summary>{result.draft.statements.map((statement,i)=><p key={i}>{statement.text}<br/><small>{statement.source||t('Источник не подтверждён · вывод модели')}{statement.held?' · '+t('ТРЕБУЕТ ПРОВЕРКИ'):''}</small></p>)}</details>}
     <details><summary>{t('Что обработано и расход')}</summary>{result.ledger.map((entry,i)=><p key={i}>{entry.source} · {entry.status==='read'?t('прочитано'):t('не оценено')}{entry.reason?' · '+entry.reason:''}</p>)}{result.unassessed.length>0&&<p>{t('Не оценено:')} {result.unassessed.join(', ')}</p>}<p>${result.cost.totalUsd.toFixed(4)}{result.cost.usageComplete===false?' · '+t('Расчётная стоимость неполная'):''}</p><details><summary>{t('Контекст этого этапа')}</summary><pre>{analysis.context}</pre></details></details>
     {newest&&analysis.kind==='summary'&&result.clinicalDraft==='generated'&&<button disabled={busy} onClick={onDecision}>{t('Открыть проект решения врача →')}</button>}
-    {newest&&value.analyses.length>1&&<nav aria-label={t('Перейти к предыдущему разбору')} className={styles.feedIndex}><h4>{t('Ранее в разборе')}</h4>{value.analyses.slice(1).map((earlier,i)=><div key={earlier.id}><a href={`#analysis-${earlier.id}`}>{value.analyses.length-i-1}. {t(analysisDisplayTitle(earlier))}{dynamicsLabel(earlier)}</a>{(earlier.result.draft.studyReports??[]).filter(report=>firstStudy.get(JSON.stringify(report))===earlier.id).map((report,j)=><small key={j}> · {report.source} · {report.modality}</small>)}</div>)}</nav>}
+
    </article>;
    return newest ? entry : <details key={analysis.id}><summary>{t('Предыдущий разбор')} {number} · {t(analysisDisplayTitle(analysis))}{dynamicsLabel(analysis)}</summary>{entry}</details>;
   })}
-  <details className={styles.feedInitial}><summary>{t('Исходные жалобы, анамнез и данные осмотра')}</summary><p>{value.analyses.at(-1)?.clinicalContext||value.context||t('Не добавлены')}</p><p>{value.question}</p></details>
+
  </section>;
 });

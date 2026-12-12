@@ -1,10 +1,14 @@
 'use client';
+import {caseDialogueCopy} from '@/lib/case-dialogue-ux-copy';
+import {caseComposerReady,selectedDiscussionFocus} from '@/lib/case-dialogue-ui';
+import {CaseUsage} from './case-usage';
+import {CaseDecisionNote} from './case-decision-note';
 import {ProtocolExtensionLink} from './protocol-extension-link';
 import {caseBatchText} from '@/lib/case-batch-copy';
 import {expandCaseBatch} from '@/lib/case-batch-intake';
 import {MaterialThumbnail} from './material-thumbnail';
 import {caseTurnPlan,caseDiscussionInput,retainedCaseReadings,retainedCaseReferences} from '@/lib/case-turn';
-import {caseAnalysisModel,hasCaseAnalysisInput,observationSnapshot,pendingObservations,saveCaseFollowup} from '@/lib/case-followup';
+import {latestCaseSummary,pendingCaseMaterials,caseAnalysisModel,hasCaseAnalysisInput,observationSnapshot,pendingObservations,saveCaseFollowup} from '@/lib/case-followup';
 import {caseSourceLinks} from '@/lib/case-source-links';
 import {CaseSavedModuleResults} from './case-saved-module-results';
 import {setCaseTrashed} from '@/lib/casebook';
@@ -55,7 +59,7 @@ import {profileModality} from '@/packages/medical-images/profiles';
 import type {MedicationContext} from '@/lib/drug-interaction-rules';
 import {medicationCopy} from '@/lib/medication-copy';
 import { useEffect, useRef, useState } from 'react';
-import { openNewCase, caseTitle, caseAnalysisInput, newDynamicsFiles, caseContext, caseSignature, readCases, persistCase, persistCaseAutosave, exportCase, finishClinicalCase, reviseCaseEvent, decisionDocument, type AnalysisKind, type Analysis, type ClinicalCase, type Event } from '@/lib/casebook';
+import { openNewCase, caseTitle, caseAnalysisInput, decisionDraftFrom, newDynamicsFiles, caseContext, caseSignature, readCases, persistCase, persistCaseAutosave, exportCase, finishClinicalCase, reviseCaseEvent, decisionDocument, type AnalysisKind, type Analysis, type ClinicalCase, type Event } from '@/lib/casebook';
 import { prepareFile } from '@/lib/case-intake';
 import type { CaseTask } from '@/lib/case-plan';
 import type { CaseResult, CaseFile } from '@/lib/conductor';
@@ -98,6 +102,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     const [selectedLibrary,setSelectedLibrary]=useState<{caseId?:string;question:string;files:CaseFile[]}>({question:'',files:[]});
     const storageAvailable=useCaseStorageAvailable();
     const { t, language, setLanguage } = useWorkspaceLanguage();
+    const c=(key:Parameters<typeof caseDialogueCopy>[1])=>caseDialogueCopy(language,key);
     const date=(value:string)=>formatDate(value,language);
     const [answerOverride,setAnswerLocale] = useState<Locale>();
     const answerLocale:Locale=answerOverride??language;
@@ -167,7 +172,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     const externalSearch=true;
     const [goal,setGoal]=useState<'question'|'clinical'|'workup'|'management'>('question');
     const task:CaseTask|'auto'=goal==='workup'?'clinical':goal==='question'?'auto':goal;
-    const goalQuestion={question:'',clinical:'Какой диагноз наиболее вероятен и какие альтернативы нужно проверить?',workup:'Какой план обследования подходит этому случаю? Расставьте приоритеты и объясните, что изменит тактику.',management:'Какие варианты лечения подходят и что нужно проверить перед назначением?'}[goal];
+    const goalQuestion=goal==='clinical'?c('diagnosisPrompt'):goal==='workup'?c('workupPrompt'):goal==='management'?c('managementPrompt'):'';
     const caseNav = useRef<HTMLElement>(null);
     const eventKind = tab === 'followup' ? 'note' : 'decision';
     const eventText = eventDrafts[eventKind];
@@ -421,7 +426,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
             const turn=await caseTurnPlan(planSnapshot,forceFull);
             const discussion=turn.mode==='discussion'&&!withCouncil&&kind!=='summary';
             const rawInput=caseAnalysisInput(snapshot,forceFull||imageSecondOpinion,true);
-            const input=discussion||turn.mode==='materials'?caseDiscussionInput(snapshot,turn.versions,{question:pendingQuestion,note:newObservation}):{...rawInput,text:[rawInput.text,retainedCaseReadings(snapshot,turn.versions)].filter(Boolean).join('\n\n')};
+            const input=discussion||turn.mode==='materials'||turn.mode==='discussion'&&withCouncil&&kind!=='summary'?caseDiscussionInput(snapshot,turn.versions,{question:pendingQuestion,note:newObservation,focus:kind==='summary'?undefined:selectedDiscussionFocus(snapshot,snapshot.discussionFocus??[])}):{...rawInput,text:[rawInput.text,retainedCaseReadings(snapshot,turn.versions)].filter(Boolean).join('\n\n')};
             const sentFiles=rawInput.files.filter(file=>forceFull||turn.files.some(newFile=>newFile.name===file.name&&(newFile.sha256?newFile.sha256===file.sha256:true)));
             setRunStage(discussion?'Ответ по истории случая…':'Подготавливаем новые материалы…');
             const followUpInstruction=dynamics
@@ -488,12 +493,13 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
                 throw new Error('Сервис вернул неполный результат.');
             const newestQuestion=snapshot.events.slice().reverse().find(event=>event.kind==='question')?.text||snapshot.question;
             const title=kind==='summary'?'Резюме разбора':newestQuestion||'Разбор материалов и клинических данных';
-            const entry:Analysis={approvedText,execution:discussion?'discussion':turn.mode,materialVersions:turn.versions,observationSnapshot:observationSnapshot(snapshot),id:crypto.randomUUID(),at:new Date().toISOString(),question:title,kind,dynamics,clinicalContext:snapshot.context,newFacts:pendingObservations(snapshot).map(event=>event.text).join('\n\n'),context:input.text,inputSignature:caseSignature(snapshot),requestOptionsKey,materialsKey:input.materialsKey,visualEvidence:input.visualEvidence(value.visualReadings),reusedSources:input.reusedSources,result:value};
+            const entry:Analysis={focusAnalysisIds:kind==='summary'?[]:snapshot.discussionFocus,approvedText,execution:discussion?'discussion':turn.mode,materialVersions:turn.versions,observationSnapshot:observationSnapshot(snapshot),id:crypto.randomUUID(),at:new Date().toISOString(),question:title,kind,dynamics,clinicalContext:snapshot.context,newFacts:pendingObservations(snapshot).map(event=>event.text).join('\n\n'),context:input.text,inputSignature:caseSignature(snapshot),requestOptionsKey,materialsKey:input.materialsKey,visualEvidence:input.visualEvidence(value.visualReadings),reusedSources:input.reusedSources,result:value};
             const {value:next,stored}=await commitClinicalAnalysis(snapshot,entry,{
                 question:pendingQuestion&&kind!=='summary'?'':caseQuestion,
                 note:newObservation?'':eventDrafts.note,decision:eventDrafts.decision,tab:'analysis',
             });
             setCurrent(next);
+            requestAnimationFrame(()=>document.getElementById('analysis-'+entry.id)?.scrollIntoView({block:'start',behavior:'smooth'}));
             if(newObservation)setEventDrafts(old=>old.note.trim()===newObservation?{...old,note:''}:old);
             if(pendingQuestion&&kind!=='summary')setCaseQuestion(value=>value.trim()===pendingQuestion?'':value);
             if(stored)setCases(old=>[next,...old.filter(item=>item.id!==next.id)]);
@@ -557,12 +563,12 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         }catch{setNotice(t('Не удалось сохранить дополнение. Текст сохранён в черновике; проверьте случай.'));return null;}
         finally{followupSaving.current=false;setSaving(false);}
     }
-    async function analyzeDynamics(){
-        if(!current||!canAnalyze||editingCurrent||(!eventDrafts.note.trim()&&!dynamicsNotes.length&&!dynamicsFiles.length))return;
+    async function analyzeDynamics(withCouncil=false){
+        if(!current||!canAnalyze||editingCurrent||(!caseQuestion.trim()&&!eventDrafts.note.trim()&&!dynamicsNotes.length&&!dynamicsFiles.length))return;
         const snapshot=eventDrafts.note.trim()?await saveFollowup():current;
         if(!snapshot)return;
         const dynamics={startedAt:new Date().toISOString(),files:newDynamicsFiles(snapshot).map(file=>file.name)};
-        void analyze(snapshot,task,false,'analysis',caseQuestion.trim()||goalQuestion,dynamics);
+        void analyze(snapshot,task,withCouncil,withCouncil?'council':'analysis',caseQuestion.trim()||goalQuestion,dynamics);
     }
     const previousQuestion=current?.events.slice().reverse().find(event=>event.kind==='question')?.text;
     const councilQuestion=(current?.analyses[0]?.kind==='summary'?'':previousQuestion)||current?.question||'Разберите клинические данные случая и предложите следующий шаг.';
@@ -571,10 +577,32 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         const doctorQuestion=(caseQuestion||(!current.analyses.length?current.question:'')).trim();
         const summary='Резюме всей дискуссии: сопоставьте результаты, новые данные и разногласия. Укажите выводы, следующий шаг и оставшиеся вопросы. Подготовьте проект решения врача.';
         const question=kind==='summary'?summary:
-          doctorQuestion&&goal==='workup'&&!doctorQuestion.endsWith(goalQuestion)?doctorQuestion+'\n'+goalQuestion:doctorQuestion||goalQuestion||(kind==='council'?councilQuestion:'');
+          doctorQuestion||goalQuestion||(kind==='council'?councilQuestion:'');
         if(!hasCaseAnalysisInput(current,question,goalQuestion,eventDrafts.note))return;
         void analyze(current,kind==='summary'?'management':task,kind==='council',kind,question);
     }
+    const latestCompleted=current?latestCaseSummary(current)?.analysis:undefined;
+    const decisionSuggestion=latestCompleted?{analysisId:latestCompleted.id,at:latestCompleted.at,text:decisionDraftFrom(latestCompleted)}:current?.decisionDraft;
+    function contextFields(){return current&&<><label>{t('Название случая')}<input disabled={busy} value={current.title} onChange={event=>update({title:event.target.value})}/></label><label>{t('Жалобы, анамнез и данные осмотра')}<textarea className={styles.clinicalContextInput} rows={7} disabled={busy} value={current.context} placeholder={t('Возраст, симптомы и сроки, анамнез, препараты и дозы, аллергии, жизненные показатели…')} onChange={event=>update({context:event.target.value})}/></label></>;}
+    function chooseGoal(next:typeof goal){setGoal(next);if(!current)return;const entered=[eventDrafts.note,caseQuestion||(!current.analyses.length?current.question:'')].filter(Boolean).join('\n');if(!entered.trim())setCaseQuestion(next==='clinical'?c('diagnosisPrompt'):next==='workup'?c('workupPrompt'):next==='management'?c('managementPrompt'):'');}
+    function runControls(dynamics=false){if(!current)return null;const ready=dynamics?Boolean(caseQuestion.trim()||eventDrafts.note.trim()||dynamicsNotes.length||dynamicsFiles.length):nextTurn==='materials'||caseComposerReady(current,caseQuestion,eventDrafts.note)||Boolean(current.discussionFocus?.length);return <div className={styles.runControls}>
+      <p className={styles.focusNotice}>{current.discussionFocus?.length?c('selected')+' · '+current.discussionFocus.length:c('all')}{Boolean(current.discussionFocus?.length)&&<button type="button" disabled={busy} onClick={()=>update({discussionFocus:[]})}>{c('clear')}</button>}</p>
+      <div className={styles.runToolbar}>
+       <button className={styles.primary} disabled={!canAnalyze||!ready} onClick={()=>dynamics?void analyzeDynamics():askCase('question')}>{dynamics?t('Разобрать обновление'):t(nextTurn==='discussion'?'Отправить вопрос':nextTurn==='materials'?'Разобрать новые материалы':'Обычный разбор')}</button>
+       <button disabled={!canAnalyze||!ready} onClick={()=>dynamics?void analyzeDynamics(true):askCase('council')}>{t('Консилиум')}</button>
+       <label>{t('Модель заключения')}<select disabled={busy||trainingLocked} value={training?'haiku':clinicalModel} onChange={event=>{const model=event.target.value;if(model==='haiku'||model==='sonnet'||model==='opus')update({analysisModel:model});setTraining(model==='haiku');if(model==='sonnet'||model==='opus')setClinicalModel(model);}}><option value="haiku">Haiku · {t('учебный режим')}</option><option value="sonnet">Sonnet</option><option value="opus">Opus</option></select></label>
+       {busy&&<button type="button" onClick={()=>analysisRequest.current?.abort()}>{t('Остановить разбор')}</button>}
+      </div>
+      <p className={styles.runHint} role="status">{busy?t(runStage):ready?c('ready'):c('needsInput')}</p>
+      <details><summary>{t('Варианты разбора')}</summary><p>{c('councilHint')} {t(training?'Учебный консилиум: до 5 платных вызовов одной Haiku. Это разные перспективы одной модели, не независимые мнения.':'Консилиум подключает несколько моделей к тому же вопросу. До 5 платных вызовов, стоимость зависит от объёма запроса.')}</p>
+        {!training&&<details style={{marginTop:8}} data-testid="council-model-technical"><summary>{t("Роли и модели консилиума")}</summary><p className={styles.muted} style={{fontSize:14,margin:'6px 0'}} data-testid="council-model-roster">
+          {t('План консилиума (до запуска, без оплаты): гипотезы — ')+councilSpecialtyLabel(councilPlan.lead,language)+t(' / Gemini 4 Argon; обследования — ')+councilSpecialtyLabel(councilPlan.secondary,language)+t(' / GPT-6.1 Sol; критик — Claude Opus 5.5; безопасность лекарств — Claude Sonnet 5.5; итог — Claude Opus 5.5. Модель Gemini может измениться по тарифной политике. Реальные модели после ответа указаны в отчёте.')}
+        </p></details>}
+      {current.analyses.length>0&&<button disabled={!canAnalyze} onClick={()=>void analyze(current,task,false,'analysis',caseQuestion.trim()||previousQuestion||current.question,undefined,true)}>{t('Повторно обработать все материалы')}</button>}</details>
+      {busy&&runCase===current.id&&<div role="status"><strong>{t('Разбор вопроса идёт')}</strong><progress aria-label={t('Разбор вопроса идёт')}/></div>}
+      {runCase===current.id&&atlasMessage&&<p role="status">{t(atlasMessage)}</p>}
+      {runCase===current.id&&atlasReference&&<details><summary>{t('Пример для сравнения')}</summary><img src={atlasReference.image} alt={t('ЭКГ и найденный фрагмент атласа')} style={{maxWidth:'100%'}}/></details>}
+    </div>;}
     const changeCase = async (value: ClinicalCase | null) => {
         if(home && value){router.push(`/workspace?case=${encodeURIComponent(value.id)}`);return;}
         if(busy||uploading||saving)return;
@@ -652,10 +680,12 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
       {(['context','followup','decision'] as const).map((id,i)=><button key={id} data-case-section={id} disabled={busy} aria-current={(id==='context'?mainView:tab===id)?'page':undefined} onClick={()=>goToTab(id)}>{t(['Клинический разбор','Дополнить случай','Решение врача'][i])}</button>)}
     </nav>
     {(!runCase||runCase!==current.id||!mainView)&&noticeBox}
-    <div className={styles.caseGrid}><section id="case-section-content" className={styles.panel}>    {mainView && <><h2>{t("Клинический контекст")}</h2><p className={styles.muted}>{t("Используйте код случая вместо ФИО и других идентификаторов пациента.")}</p><label>{t("Название случая")}<input disabled={busy} value={current.title} placeholder={t("Например: повторный приём · случай 024")} onChange={e => update({ title: e.target.value })}/></label><label>{t("Жалобы, анамнез и данные осмотра")}<textarea rows={4} disabled={busy} value={current.context} placeholder={t("Возраст, симптомы и сроки, анамнез, препараты и дозы, аллергии, жизненные показатели…")} onChange={e => update({ context: e.target.value })}/></label></>}
-    {mainView && <>
-      <section className={styles.caseComposer} aria-label={t('Вопрос врача')}>
-        {!configured&&configured!==null&&<p role="status">{t('Анализ сейчас недоступен. Данные случая можно сохранить.')}</p>}
+    <div className={styles.caseGrid}><section id="case-section-content" className={styles.panel}>{mainView&&<>
+      {!current.analyses.length&&contextFields()}
+      {current.analyses.length>0&&<CaseFeed value={current} busy={busy} initialEditor={contextFields()} onDecision={()=>goToTab('decision')} onFocus={(id,checked)=>update({discussionFocus:checked?[...new Set([...(current.discussionFocus??[]),id])]:(current.discussionFocus??[]).filter(value=>value!==id)})}/>}
+      <section id="case-composer" className={styles.caseComposer} aria-label={t('Вопрос врача')}>
+       <h2>{current.analyses.length?c('next'):t('Вопрос врача')}</h2>
+       <div className={styles.questionHints}>{(['clinical','workup','management'] as const).map((kind,index)=><button type="button" key={kind} disabled={busy} onClick={()=>chooseGoal(kind)}>{t(['Диагноз','План обследований','Лечебная тактика'][index])}</button>)}</div>
         <label>{t(current.analyses.length?'Дополнить случай или задать вопрос':'Вопрос врача')}
           <textarea rows={3} disabled={busy||current.status==='closed'}
             value={current.analyses.length?[eventDrafts.note,caseQuestion].filter(Boolean).join('\n\n'):caseQuestion||current.question}
@@ -669,16 +699,16 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
             }}/>
         </label>
         {uploading&&<p role="status">{t('Подготавливаем материалы…')}</p>}
-        <CaseVoiceInput key={current.id+'-voice-question'} disabled={busy||uploading||current.status==='closed'} onText={text=>setCaseQuestion(previous=>[(previous||(!current.analyses.length?current.question:'')).trim(),text].filter(Boolean).join('\n'))}/>
+        <CaseVoiceInput key={current.id+'-voice-question'} onUsage={receipt=>{setCurrent(value=>value?.id===current.id?{...value,speechReceipts:[...(value.speechReceipts??[]),receipt],updated:new Date().toISOString()}:value);setDirty(true);}} disabled={busy||uploading||current.status==='closed'} onText={text=>setCaseQuestion(previous=>[(previous||(!current.analyses.length?current.question:'')).trim(),text].filter(Boolean).join('\n'))}/>
+       {runControls()}
       </section>
-    </>}
-    {mainView && <><ProtocolExtensionLink caseId={current.id}/><h2>{t("Материалы и источники")}</h2><h3>{t("Исследования и документы")}</h3><p className={styles.muted}>{t("PDF, DOCX, XLSX, TXT, CSV, XML, JSON, VCF, JPG/PNG/WebP, TIFF, DICOM, ZIP, цифровая ЭКГ, короткое аудио и видео. До 24 МБ на файл. DICOM для Opus Radiology — до 64 МБ на файл. До 40 МБ на запрос с учётом подготовки и кодирования. Книги до 250 МБ добавляйте в Личную библиотеку.")}</p><div hidden={!mainView}><CaseMaterialIntake key={current.id} caseId={current.id} disabled={busy||uploading||current.status==='closed'} onFiles={files=>addFiles(files)}/></div><p className={styles.muted}>{t('По кнопке разбора исследования обрабатываются внутри случая. Проверьте подготовленные материалы один раз перед отправкой. Для DICOM оцениваются только доступные кадры; ограничения будут в ответе.')}</p><div className={styles.actions}>
+      <details key={current.id+':materials:'+current.analyses.length} className={styles.composerMaterials} open={pendingCaseMaterials(current).length>0}>
+       <summary>{c('materialOptions')} · {current.files.length+(current.library?.length??0)}{pendingCaseMaterials(current).length>0?' · +'+pendingCaseMaterials(current).length:''}</summary>
+       <div><h2>{t("Материалы и источники")}</h2><h3>{t("Исследования и документы")}</h3><details><summary>{t("Поддерживаемые форматы")}</summary><p className={styles.muted}>{t("PDF, DOCX, XLSX, TXT, CSV, XML, JSON, VCF, JPG/PNG/WebP, TIFF, DICOM, ZIP, цифровая ЭКГ, короткое аудио и видео. До 24 МБ на файл. DICOM для Opus Radiology — до 64 МБ на файл. До 40 МБ на запрос с учётом подготовки и кодирования. Книги до 250 МБ добавляйте в Личную библиотеку.")}</p></details><div hidden={!mainView}><CaseMaterialIntake key={current.id} caseId={current.id} disabled={busy||uploading||current.status==='closed'} onFiles={files=>addFiles(files)}/></div><p className={styles.muted}>{t('По кнопке разбора исследования обрабатываются внутри случая. Проверьте подготовленные материалы один раз перед отправкой. Для DICOM оцениваются только доступные кадры; ограничения будут в ответе.')}</p><div className={styles.actions}>
 
       <button type="button" disabled={busy||uploading||saving} onClick={()=>void openMaterial(moduleHref('scanner',current.id))}>{t('Открыть папку приёма файлов')}</button>
     </div><p className={styles.muted}>{t('Рекомендации можно найти по теме случая. Для загруженных книг и руководств используйте Личную библиотеку.')}</p>
-    {renderMaterialRows(current,current.files)}<>{current.files.filter(f=>/\.vcf(?:\.gz)?$/i.test(f.name)).map(f=><GeneticExtraction key={f.sha256} file={f}/>)}</>
-    </>}
-    {mainView && <>
+    {renderMaterialRows(current,current.analyses.length?current.files.filter(file=>pendingCaseMaterials(current).includes(file)):current.files)}{current.analyses.length>0&&<details><summary>{c('oldMaterials')} · {current.files.filter(file=>!pendingCaseMaterials(current).includes(file)).length}</summary>{renderMaterialRows(current,current.files.filter(file=>!pendingCaseMaterials(current).includes(file)))}</details>}<>{current.files.filter(f=>/\.vcf(?:\.gz)?$/i.test(f.name)).map(f=><GeneticExtraction key={f.sha256} file={f}/>)}</>
         <h3>{t("Книги, руководства и ссылки")}</h3><div className={styles.actions}><button disabled={busy||saving} onClick={openGuidelinesForCase}>{t('Подобрать рекомендации')}</button><button disabled={busy||saving} onClick={()=>void openMaterial(moduleHref('library',current.id))}>{t('Личная библиотека')}</button><button disabled={busy||saving} onClick={()=>void openMaterial(moduleHref('link-collection',current.id)+'&lookup=1')}>{t('Поиск публикаций и ссылки')}</button></div><ul>{caseSourceLinks(current.events).map(url=><li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{url}</a> · {t(current.library?.some(file=>file.referenceSource?.url===url)?'Аннотация':'Только ссылка')}</li>)}</ul><p>{t("Ссылка не означает, что документ прочитан.")}</p><details className={helpStyles.referencePanel} onToggle={event=>setLibraryPickerOpen(event.currentTarget.open)}><summary>{t("Выбрать источник из библиотеки")}</summary>{libraryPickerOpen&&<LibrarySuggestions caseId={current.id} allowImport renderSelectedBook={book=><EcgAtlas key={book.id} book={book} files={current.files} locale={answerLocale} training={training} disabled={busy||uploading||current.status==='closed'}/>} onOptionsChange={setLibraryOptions} key={current.id} context={caseLibraryContext(current)} query={caseLibraryQuery(current,caseQuestion)} onSelectionChange={(files,question)=>setSelectedLibrary({caseId:current.id,question,files})} disabled={busy||uploading||current.status==='closed'}/>}{libraryOptions.enabled&&selectedLibrary.files.length>0&&
           <button type="button" disabled={busy||uploading||saving||current.status==='closed'} onClick={()=>void pinLibraryPages()}>{t('Закрепить выбранные страницы в случае')}</button>}</details>
         {current.library?.map((file, i) => <div className={styles.fileRow} key={file.sha256}><span>{file.name} · {t(file.referenceSource?'Аннотация':'Фрагмент прикреплён')}</span><label><input type="checkbox" checked={file.includeInAnalysis!==false} disabled={busy} onChange={e=>update({library:current.library?.map((f,j)=>j===i?{...f,includeInAnalysis:e.target.checked}:f)})}/>{t('Будет использован в разборе')}</label><button disabled={busy} onClick={() => update({ library: current.library?.filter((_, j) => j !== i) })}>{t("Удалить")}</button></div>)}
@@ -693,60 +723,20 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
           return true;
         }}/></details></div>
 
-      <section className={styles.caseComposer} aria-label={t('Варианты разбора')}>
-        {busy&&runCase===current.id&&<div role="status" style={{color:'#144d43',background:'#e3f4ee',border:'1px solid #77ad9f',padding:12,borderRadius:8}}>
-          <strong>{t('Разбор вопроса идёт')}</strong><div>{t(runStage)}</div>
-          <progress aria-label={t('Разбор вопроса идёт')} style={{width:'100%',accentColor:'#167d6e'}}/>
-        </div>}
-        {runCase===current.id&&atlasMessage&&<p role="status">{t(atlasMessage)}</p>}
-        {runCase===current.id&&atlasReference&&<figure style={{marginInline:0}}>
-          <figcaption>{t('Пример для сравнения')} · {atlasReference.librarySource.title} · PDF {atlasReference.librarySource.page}</figcaption>
-          <img src={atlasReference.image} alt={t('ЭКГ и найденный фрагмент атласа')} style={{width:'100%',maxWidth:900}}/>
-        </figure>}
-        <details><summary>{t('Варианты разбора')}</summary>
-        {current.analyses.length>0&&<button disabled={!canAnalyze} onClick={()=>void analyze(current,task,false,'analysis',caseQuestion.trim()||previousQuestion||current.question,undefined,true)}>{t('Повторно обработать все материалы')}</button>}
-        <label>{t('Цель разбора')}<select value={goal} disabled={busy} onChange={event=>setGoal(event.target.value as typeof goal)}>
-          <option value="question">{t('Ответить на вопрос')}</option>
-          <option value="clinical">{t('Диагноз')}</option>
-          <option value="workup">{t('План обследований')}</option>
-          <option value="management">{t('Лечебная тактика')}</option>
-        </select></label>
-        <label>{t('Модель заключения')}<select disabled={busy||trainingLocked} value={training?'haiku':clinicalModel} onChange={event=>{
-          const model=event.target.value;
-          if(model==='haiku'||model==='sonnet'||model==='opus')update({analysisModel:model});
-          setTraining(model==='haiku');
-          if(model==='sonnet'||model==='opus')setClinicalModel(model);
-        }}><option value="haiku">Haiku · {t('учебный режим')}</option><option value="sonnet">Sonnet</option><option value="opus">Opus</option></select></label>
-
-        <small>{t(training?'В учебном режиме модельные этапы выполняет Haiku.':'Sonnet или Opus формирует заключение. Исследования при необходимости читают отдельные модели.')}</small>
-        </details>
-        {nextTurn==='discussion'&&!busy&&<p>{t('Ответ по сохранённым результатам. Файлы и источники повторно не обрабатываются; новый поиск не запускается.')}</p>}
-        <div className={styles.actions}>
-          <button className={styles.primary} disabled={!canAnalyze||!hasCaseAnalysisInput(current,caseQuestion,goalQuestion,eventDrafts.note)} onClick={()=>askCase('question')}>{t(nextTurn==='discussion'?'Отправить вопрос':nextTurn==='materials'?'Разобрать новые материалы':'Обычный разбор')}</button>
-          <button disabled={!canAnalyze||(!caseQuestion.trim()&&!current.question.trim()&&!goalQuestion&&!eventDrafts.note.trim()&&!current.context.trim()&&!current.files.length&&!current.analyses.length)} onClick={()=>askCase('council')}>{t('Консилиум')}</button>
-          {busy&&<button onClick={()=>analysisRequest.current?.abort()}>{t('Остановить разбор')}</button>}
-        </div>
-        <p className={styles.muted}>{t(busy?'Дождитесь завершения текущего разбора или остановите его.':training?'Учебный консилиум: до 5 платных вызовов одной Haiku. Это разные перспективы одной модели, не независимые мнения.':'Консилиум подключает несколько моделей к тому же вопросу. До 5 платных вызовов, стоимость зависит от объёма запроса.')}{!training&&priorCouncilUsd!==null&&' · '+t(priorCouncilBilled?'Начислено за предыдущий запуск':'Оценка предыдущего запуска')+': $'+priorCouncilUsd.toFixed(4)}</p>
-        {!training&&<details style={{marginTop:8}} data-testid="council-model-technical"><summary>{t("Роли и модели консилиума")}</summary><p className={styles.muted} style={{fontSize:14,margin:'6px 0'}} data-testid="council-model-roster">
-          {t('План консилиума (до запуска, без оплаты): гипотезы — ')+councilSpecialtyLabel(councilPlan.lead,language)+t(' / Gemini 4 Argon; обследования — ')+councilSpecialtyLabel(councilPlan.secondary,language)+t(' / GPT-6.1 Sol; критик — Claude Opus 5.5; безопасность лекарств — Claude Sonnet 5.5; итог — Claude Opus 5.5. Модель Gemini может измениться по тарифной политике. Реальные модели после ответа указаны в отчёте.')}
-        </p></details>}
-      </section>
-      {current.analyses.some(analysis=>analysis.result.clinicalDraft==='generated')&&
-        <details><summary>{t('Сводка всей истории · платный запрос')}</summary><button disabled={!canAnalyze} onClick={()=>askCase('summary')}>{t('Сводка всей истории · платный запрос')}</button></details>}
-      {runCase===current.id&&noticeBox}
-      {(current.analyses.length>0||current.files.length>0||current.library?.length||pendingObservations(current).length>0)&&<CaseFeed value={current} busy={busy} onDecision={()=>goToTab('decision')}/>}
+</div>
+      </details>
+      {latestCompleted&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>goToTab('decision')}>{c('summary')}</button><ProtocolExtensionLink caseId={current.id}/></div>}
+      {runCase===current.id&&noticeBox}<CaseUsage value={current}/>
     </>}
-    {(tab === 'followup' || tab === 'decision') && <>{tab==='decision'&&<div className={styles.decisionDraft}><h3>{t('Проект решения по резюме')}</h3>{current.decisionDraft?<><p>{t('Это предложение модели. Перенесите его в поле ниже, проверьте и отредактируйте перед добавлением записи.')}</p>{current.analyses[0]?.id!==current.decisionDraft.analysisId&&<p role="status">{t('После этого резюме появились новые этапы. Обновите резюме перед решением.')}</p>}<details><summary>{t('Посмотреть проект и уточняющие вопросы')}</summary><pre>{current.decisionDraft.text}</pre></details><button disabled={busy||current.status==='closed'} onClick={()=>setEventDrafts(value=>({...value,decision:current.decisionDraft!.text}))}>{t('Взять за основу и редактировать')}</button></>:<p>{t('Сначала нажмите «Резюме разбора» во вкладке «Разбор». Здесь появится проект решения и вопросы для уточнения.')}</p>}</div>}<h2>{tab === 'followup' ? t("Дополнить случай") : t("Решение лечащего врача")}</h2><p className={styles.muted}>{tab === 'followup' ? t("Добавьте наблюдение, файлы обследований или и то и другое.") : t("Зафиксируйте принятый план, изменения к черновику и сроки контроля. Запись не является электронной подписью.")}</p><textarea rows={5} disabled={busy||saving} aria-label={t("Новая запись")} readOnly={current.status==='closed'} value={eventText} onChange={e => {const text=e.target.value;setEventDrafts(value=>({...value,[eventKind]:text}));}} placeholder={tab === 'followup' ? t("Что изменилось с предыдущего визита?") : t("Ваше решение и обоснование…")}/>{tab==='followup'&&!editingCurrent&&<>
-      <p>{t('Модель заключения')} · {training?'Haiku · '+t('учебный режим'):clinicalModel==='opus'?'Claude Opus 5.5':'Claude Sonnet 5.5'}</p>
-      <CaseFilePicker label="Добавить файлы" disabled={busy||uploading||saving||current.status==='closed'} onFiles={files=>addFiles(files)}/>
+    {(tab === 'followup' || tab === 'decision') && <>{tab==='followup'&&current.analyses.length>0&&<CaseFeed value={current} busy={busy} initialEditor={contextFields()} onDecision={()=>goToTab('decision')} onFocus={(id,checked)=>update({discussionFocus:checked?[...new Set([...(current.discussionFocus??[]),id])]:(current.discussionFocus??[]).filter(value=>value!==id)})}/>} {tab==='decision'&&<div className={styles.decisionDraft}><h3>{t('Проект решения по резюме')}</h3>{decisionSuggestion?<><p>{t('Это предложение модели. Перенесите его в поле ниже, проверьте и отредактируйте перед добавлением записи.')}</p>{current.analyses[0]?.id!==decisionSuggestion.analysisId&&<p role="status">{t('После этого резюме появились новые этапы. Обновите резюме перед решением.')}</p>}<details><summary>{t('Посмотреть проект и уточняющие вопросы')}</summary><pre>{decisionSuggestion.text}</pre></details><button disabled={busy||current.status==='closed'} onClick={()=>setEventDrafts(value=>({...value,decision:decisionSuggestion!.text}))}>{t('Взять за основу и редактировать')}</button></>:<p>{c('needsInput')}</p>}</div>}<h2>{tab === 'followup' ? t("Дополнить случай") : t("Решение лечащего врача")}</h2><p className={styles.muted}>{tab === 'followup' ? t("Добавьте наблюдение, файлы обследований или и то и другое.") : t("Зафиксируйте принятый план, изменения к черновику и сроки контроля. Запись не является электронной подписью.")}</p><textarea rows={7} disabled={busy||saving} aria-label={t("Новая запись")} readOnly={current.status==='closed'} value={eventText} onChange={e => {const text=e.target.value;setEventDrafts(value=>({...value,[eventKind]:text}));}} placeholder={tab === 'followup' ? t("Что изменилось с предыдущего визита?") : t("Ваше решение и обоснование…")}/>{tab==='followup'&&!editingCurrent&&<>
+      <label>{t('Вопрос врача')}<textarea rows={3} disabled={busy||current.status==='closed'} value={caseQuestion} placeholder={c('next')} onChange={event=>setCaseQuestion(event.target.value)}/></label>{runControls(true)}
+      <CaseMaterialIntake caseId={current.id} disabled={busy||uploading||saving||current.status==='closed'} onFiles={files=>addFiles(files)}/>
       {uploading&&<p role="status">{t('Подготавливаем материалы…')}</p>}
       <details><summary>{t('Цель разбора')}</summary><select aria-label={t('Цель разбора')} value={goal} disabled={busy} onChange={event=>setGoal(event.target.value as typeof goal)}><option value="question">{t('Ответить на вопрос')}</option><option value="clinical">{t('Диагноз')}</option><option value="workup">{t('План обследований')}</option><option value="management">{t('Лечебная тактика')}</option></select></details>
       {dynamicsNotes.length>0&&<p role="status">{t('Ожидает разбора')} · {dynamicsNotes.length}</p>}
       {dynamicsFiles.length>0&&<section aria-label={t('Файлы для разбора в динамике')}>{renderMaterialRows(current,dynamicsFiles)}</section>}
     </>}
-    <div className={styles.actions}>{(tab==='decision'||editingCurrent)&&<button disabled={busy||saving||current.status==='closed'||!eventText.trim()} onClick={()=>addEvent()}>{t(editingCurrent?'Сохранить правку':'Добавить запись')}</button>}{tab==='followup'&&!editingCurrent&&<button disabled={busy||saving||uploading||current.status==='closed'||(!eventText.trim()&&!dynamicsFiles.length)} onClick={()=>void saveFollowup()}>{t('Сохранить дополнение')}</button>}{editingCurrent&&<button onClick={()=>{setEditingEvent(undefined);setEventDrafts(value=>({...value,[eventKind]:''}));}}>{t('Отменить правку')}</button>}{!editingCurrent&&(tab==='followup'
-      ?<button type="button" className={styles.primary} disabled={!canAnalyze||saving||(!eventText.trim()&&!dynamicsNotes.length&&!dynamicsFiles.length)} onClick={()=>void analyzeDynamics()}>{t('Разобрать обновление')}</button>
-      :<button type="button" className={styles.primary} disabled={!canAnalyze||!eventText.trim()} onClick={()=>addEvent(true)}>{t('Добавить запись и разобрать')}</button>)}</div><div className={styles.timeline}>{current.events.filter(e => e.kind === eventKind).slice().reverse().map(e => <article key={e.id}><small>{date(e.at)}{e.editedAt?' · '+t('Изменено')+' '+date(e.editedAt):''}</small><p>{e.text}</p><button disabled={busy||current.status==='closed'} onClick={()=>{setEditingEvent(e.id);setEventDrafts(value=>({...value,[eventKind]:e.text}));}}>{t('Редактировать запись')}</button>{e.revisions?.length?<details><summary>{t('История правок')} · {e.revisions.length}</summary>{e.revisions.map((revision,index)=><section key={index}><small>{date(revision.at)}</small><p>{revision.text}</p></section>)}</details>:null}</article>)}</div>{tab==='decision'&&current.status==='active'&&<button className={styles.primary} disabled={busy||saving} onClick={()=>void finishCase()}>{t('Завершить и сохранить случай')}</button>}{tab === 'decision' && <label>{t("Статус случая")}<select disabled={busy} value={current.status} onChange={e => {if(e.target.value==='closed')void finishCase();else void storeTransition({...current,status:'active',closedAt:undefined,updated:new Date().toISOString()},'Случай возвращён в работу.');}}><option value="active">{t("В работе")}</option><option value="closed">{t("Завершён")}</option></select></label>}</>}
+    <div className={styles.actions}>{(tab==='decision'||editingCurrent)&&<button disabled={busy||saving||current.status==='closed'||!eventText.trim()} onClick={()=>addEvent()}>{t(editingCurrent?'Сохранить правку':'Добавить запись')}</button>}{tab==='followup'&&!editingCurrent&&<button disabled={busy||saving||uploading||current.status==='closed'||(!eventText.trim()&&!dynamicsFiles.length)} onClick={()=>void saveFollowup()}>{t('Сохранить дополнение')}</button>}{editingCurrent&&<button onClick={()=>{setEditingEvent(undefined);setEventDrafts(value=>({...value,[eventKind]:''}));}}>{t('Отменить правку')}</button>}</div><div className={styles.timeline}>{current.events.filter(e => e.kind === eventKind).slice().reverse().map(e => <article key={e.id}><small>{date(e.at)}{e.editedAt?' · '+t('Изменено')+' '+date(e.editedAt):''}</small><p>{e.text}</p><button disabled={busy||current.status==='closed'} onClick={()=>{setEditingEvent(e.id);setEventDrafts(value=>({...value,[eventKind]:e.text}));}}>{t('Редактировать запись')}</button>{e.revisions?.length?<details><summary>{t('История правок')} · {e.revisions.length}</summary>{e.revisions.map((revision,index)=><section key={index}><small>{date(revision.at)}</small><p>{revision.text}</p></section>)}</details>:null}</article>)}</div>{tab==='decision'&&<><CaseDecisionNote caseId={current.id} text={eventText} disabled={busy||saving||current.status==='closed'} beforeOpen={flushDraft} onBusy={setBusy}/><button type="button" disabled={busy||!eventText.trim()} onClick={()=>void downloadDocx(t('Решение врача'),eventText,answerLocale)}>{t('Скачать решение DOCX')}</button><CaseUsage value={current}/></>}{tab==='decision'&&current.status==='active'&&<button className={styles.primary} disabled={busy||saving} onClick={()=>void finishCase()}>{t('Завершить и сохранить случай')}</button>}{tab === 'decision' && <label>{t("Статус случая")}<select disabled={busy} value={current.status} onChange={e => {if(e.target.value==='closed')void finishCase();else void storeTransition({...current,status:'active',closedAt:undefined,updated:new Date().toISOString()},'Случай возвращён в работу.');}}><option value="active">{t("В работе")}</option><option value="closed">{t("Завершён")}</option></select></label>}</>}
 
     </section></div>
    </>}

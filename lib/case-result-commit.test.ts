@@ -111,3 +111,11 @@ test('a longitudinal review keeps the date and newly attached files with its res
   assert.deepEqual(saved?.analyses[0]?.dynamics,dynamics);
   assert.deepEqual(newDynamicsFiles(saved!),[]);
 });
+
+test('a successful response consumes its focus while preserving a new selection from another editor',async()=>{
+ const {indexedDB}=require('fake-indexeddb');Object.defineProperty(globalThis,'indexedDB',{value:indexedDB,configurable:true});
+ const original={...newCase(),discussionFocus:['first']};await persistCase(original);
+ const saved=await commitClinicalAnalysis(original,step('focus-consumed'),pending);assert.deepEqual(saved.value.discussionFocus,[]);assert.deepEqual((await readCases()).find(c=>c.id===original.id)?.discussionFocus,[]);
+ const concurrent={...newCase(),discussionFocus:['first']};await persistCase({...concurrent,discussionFocus:['second']});
+ const kept=await commitClinicalAnalysis(concurrent,step('focus-concurrent'),pending);assert.deepEqual(kept.value.discussionFocus,['second']);
+});
