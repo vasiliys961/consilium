@@ -39,3 +39,15 @@ Physical instruments are unavailable, as confirmed by the owner. Instrument comp
 Existing offline coverage and prior protocol/library/Radiology real-route checks do not establish fresh clinical end-to-end acceptance of every module. In particular, native CT/MPR/3D and the historical CT 502 require separate exact-input reproduction; no automatic retry was added. Genomics, medicine safety, ultrasound and external guideline retrieval are not declared clinically validated by shell HTTP200 or unit tests.
 
 Reference Doctor Opus RU, Global and links tabs stay open at the owner's explicit request. No patient data, vaults, keys, accepted installations, main, billing or deployments are transferred or modified.
+
+## Final production browser follow-up
+
+Build `msvjbOrPTzcCEhYqHMWcY` completed successfully and is running on 3257 with implementation `9d4b771`. The final documentation-only commit does not change that executable. HTTP200 was followed by actual browser checks:
+
+- Reimported the 508 KB synthetic CSV through the ECG file picker: a rendered digital trace, **500 Hz / 5000 samples**, remained after reload. This proves complete local import/render/persistence, not new digital measurements, ECGFounder inference or a diagnostic model response. Old broken drafts correctly say their samples were not sent; they are not silently reconstructed from a filename.
+- Clicked each of the ten ECG language controls and inspected the rendered interface. No Cyrillic outside RU in this synthetic view. Restored RU afterwards.
+- Imported a separate synthetic case with saved materialVersions but no legacy materialsKey/inputSignature. Before updating3257 its empty Send button was incorrectly enabled; after the new build it was disabled with Add a question, observation or material. Adding one TXT enabled Analyze new material; only that TXT had Queued for the next review. Both old PNGs stayed Processed. Reload preserved the three materials and their states.
+- A second distinct synthetic BMI calculation (180 cm /82 kg) saved into the same case with **one click /0.955 seconds until the case heading**, measured within the browser operation. Model wait0 seconds. The previous81 kg result remained a separate historical calculation. The old unchanged result's save button was disabled after reopening, preventing duplicate saves.
+- The corrected Supported formats label was observed in EN. Local source2 was again paired with its own saved description. A requested640px viewport did not change the measured1280px viewport, so narrow-screen browser acceptance is **not credited**; the override was reset.
+
+The three observed reference tabs remain open: Doctor Opus RU chat, Global chat and Global links. Accepted3207 (`ab00c3f`,321 existing dirty entries) and3247 (`37ffc6b`,clean) still returned HTTP200, the latter using its existing trusted CA without disabling certificate checks. Draft PR129 is stacked on the prior dialogue branch; no merge is performed.
