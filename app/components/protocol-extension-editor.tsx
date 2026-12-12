@@ -13,6 +13,7 @@ import {downloadDocx} from '@/lib/download-docx';
 import {reviewBeforeSending} from '@/lib/privacy-client';
 import {WORKSPACE_LANGUAGES,type WorkspaceLanguage} from '@/lib/workspace-i18n';
 import {EXTENSION_KINDS,EXTENSION_COMMON_KINDS,EXTENSION_TEMPLATES,extensionKind,extensionSource,extensionDraftKey,type ExtensionKind,type ExtensionState} from '@/packages/protocol-extension/catalog';
+import {applyGeneratedExtension,restoreExtensionVersion} from '@/packages/protocol-extension/versions';
 import {extensionCopy} from '@/packages/protocol-extension/copy';
 import {extensionHeading} from '@/packages/protocol-extension/headings';
 import {protocolText,type ProtocolDocument} from '@/packages/protocol/document';
@@ -42,7 +43,7 @@ export function ProtocolExtensionEditor(){
   if(!value||busy||saving||audioBusy||closed||action.current)return;let source:string;try{source=extensionSource(value);if(!source.trim())return;}catch{setNotice(c('error'));return;}
   action.current=true;const request=new AbortController(),version=++generation.current,snapshot=value;abort.current=request;setBusy(true);setNotice('');
   try{await draft.flush();const approved=await reviewBeforeSending({text:source,locale,externalSearch:false},'protocol-document',request.signal);request.signal.throwIfAborted();const response=await fetch('/api/protocol/extended',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind:mode,locale,source:approved.text,privacyReview:approved}),signal:request.signal});const result=await response.json();request.signal.throwIfAborted();if(!response.ok||!result.document?.sections?.length)throw Error('generation');if(version!==generation.current)return;
-   change({document:{...result.document,id:snapshot.document.id,created:snapshot.document.created,extensionSource:{notes:snapshot.notes,transcript:snapshot.transcript,generatedFrom:source}},generatedFrom:source,usage:result.usage});
+   draft.setValue(applyGeneratedExtension(snapshot,{document:result.document,usage:result.usage},source));setNotice('');
   }catch(error){if(version===generation.current)setNotice(c(request.signal.aborted||error instanceof Error&&error.name==='AbortError'?'cancelled':'error'));}
   finally{if(version===generation.current){action.current=false;abort.current=undefined;setBusy(false);}}
  }
@@ -52,6 +53,7 @@ export function ProtocolExtensionEditor(){
  function exportText(document:ProtocolDocument){return c(mode)+'\n'+c('draft')+'\n\n'+protocolText(document);}
  const hasDocument=Boolean(value?.document.sections.some(section=>section.text.trim())),hasSource=Boolean(value&&(value.notes.trim()||value.transcript.trim())),disabled=busy||saving||audioBusy||closed;
  let stale=false;if(value?.generatedFrom)try{stale=value.generatedFrom!==extensionSource(value);}catch{stale=true;}
+ const exportTitle=c(mode)+' · '+c('unsigned');
  const classic='/protocol/case?'+new URLSearchParams({edition:locale==='ru'?'ru':'en',locale,...(caseId?{case:caseId,returnCase:caseId}:{})});
  const destinationPicker=<label>{c('case')}<select disabled={disabled} value={destination} onChange={event=>setDestination(event.target.value)}><option value="">{c('standalone')}</option>{cases.filter(item=>item.status==='active'&&!item.deletedAt).map(item=><option key={item.id} value={item.id}>{caseTitle(item,item.id.slice(0,8))}</option>)}</select></label>;
  return <main className={styles.root} dir={locale==='ar'?'rtl':'ltr'}>
@@ -62,7 +64,7 @@ export function ProtocolExtensionEditor(){
    {closed&&<p role="alert">{t('Верните случай в работу перед добавлением материалов.')}</p>}{draft.error&&<p role="alert">{c('error')}</p>}{notice&&<p role="status">{notice}</p>}
    <div className={styles.quickActions} aria-label={c('document')}>
     {caseId?<button className={styles.primary} type="button" disabled={disabled||!hasDocument||!destination} onClick={()=>void save(false,true)}>{c('saveReturn')}</button>:destinationPicker}
-    <button type="button" disabled={disabled||!hasSource} onClick={()=>void generate()}>{c('generate')}</button>
+    <button type="button" disabled={disabled||!hasSource} onClick={()=>void generate()}>{c(hasDocument?'newVersion':'generate')}</button>
     {!caseId&&destination&&<button className={styles.primary} type="button" disabled={disabled||!hasDocument} onClick={()=>void save(false,true)}>{c('saveReturn')}</button>}
     {busy&&<button type="button" onClick={cancel}>{c('cancel')}</button>}
    </div>
@@ -74,11 +76,12 @@ export function ProtocolExtensionEditor(){
     </section>
     <section className={styles.panel}><h2>{c('document')}</h2>{stale&&<p className={styles.warning} role="status">{c('stale')}</p>}
      {value.document.sections.map((section,index)=><details key={section.id} className={styles.section} open={index===0||Boolean(section.text.trim())}><summary>{section.title}{!section.text.trim()&&<small className={styles.muted}> · {c('missing')}</small>}</summary><label>{section.title}<textarea rows={3} placeholder={c('missing')} disabled={disabled} value={section.text} onChange={event=>editSection(index,event.target.value)}/></label>{Boolean(section.sourceIds?.length)&&<small className={styles.muted}>{section.sourceIds!.map(id=>'['+id+']').join(' ')}</small>}</details>)}
+     {Boolean(value.previousVersions?.length)&&<details><summary>{c('versions')} · {value.previousVersions!.length}</summary>{value.previousVersions!.map((version,index)=><div key={index}><span>{index+1} · {new Date(version.savedAt).toLocaleString(locale)}</span><pre>{protocolText(version.document)}</pre><button type="button" disabled={disabled} onClick={()=>{draft.setValue(restoreExtensionVersion(value,index));setNotice('');}}>{c('restoreVersion')}</button></div>)}</details>}
      {value.document.sourceSnapshot&&<details><summary>{c('sources')}</summary><pre>{value.document.sourceSnapshot}</pre></details>}
      {value.usage&&<p className={styles.muted}>{value.usage.model} · {value.usage.billedUsd!==undefined?'OpenRouter':'≈'} ${Number(value.usage.billedUsd??value.usage.estimatedUsd).toFixed(6)} · {(value.usage.durationMs/1000).toFixed(1)} s</p>}
     </section>
    </div>
-   <details className={styles.export}><summary>{c('moreActions')}</summary><div className={styles.actions}><button type="button" disabled={!hasDocument} onClick={download}>{c('download')}</button><button type="button" disabled={!hasDocument} onClick={()=>void downloadDocx(c(mode),exportText(value.document),locale).catch(()=>setNotice(c('error')))}>DOCX</button><button type="button" disabled={!hasDocument} onClick={()=>setPrint(true)}>{c('print')}</button></div>{caseId&&destinationPicker}<div className={styles.actions}><button type="button" disabled={disabled||!hasDocument||!destination} onClick={()=>void save()}>{c('save')}</button><button type="button" disabled={disabled||!hasDocument} onClick={()=>void save(true,true)}>{c('createCase')}</button></div></details>
-   {print&&<NativeProtocolPrint title={c(mode)} locale={locale} text={exportText(value.document)} onClose={()=>setPrint(false)}/>}</>}
+   <details className={styles.export}><summary>{c('moreActions')}</summary><div className={styles.actions}><button type="button" disabled={!hasDocument} onClick={download}>{c('download')}</button><button type="button" disabled={!hasDocument} onClick={()=>void downloadDocx(exportTitle,exportText(value.document),locale).catch(()=>setNotice(c('error')))}>DOCX</button><button type="button" disabled={!hasDocument} onClick={()=>setPrint(true)}>{c('print')}</button></div>{caseId&&destinationPicker}<div className={styles.actions}><button type="button" disabled={disabled||!hasDocument||!destination} onClick={()=>void save()}>{c('save')}</button><button type="button" disabled={disabled||!hasDocument} onClick={()=>void save(true,true)}>{c('createCase')}</button></div></details>
+   {print&&<NativeProtocolPrint title={exportTitle} locale={locale} text={exportText(value.document)} onClose={()=>setPrint(false)}/>}</>}
  </main>;
 }

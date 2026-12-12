@@ -26,6 +26,6 @@ export function extensionSource(value:ExtensionSources){
  return [value.notes.trim()?`Physician notes (documented facts and proposals must remain distinct):\n${lines(value.notes,'N')}`:'',value.transcript.trim()?`Transcript (speaker roles unverified; questions are not findings):\n${lines(value.transcript,'T')}`:''].filter(Boolean).join('\n\n');
 }
 export function extensionDraftKey(kind:ExtensionKind,locale:string,caseId='',documentId=''){return 'protocol-extension:v1:'+JSON.stringify([caseId||'standalone',locale,kind,documentId||'draft']);}
-export type ExtensionState={version:1;kind:ExtensionKind;locale:string;notes:string;transcript:string;document:import('../protocol/document.ts').ProtocolDocument;generatedFrom?:string;usage?:{model:string;billedUsd?:number;estimatedUsd:number;durationMs:number};};
+export type ExtensionState={previousVersions?:import('./versions.ts').ExtensionVersion[];version:1;kind:ExtensionKind;locale:string;notes:string;transcript:string;document:import('../protocol/document.ts').ProtocolDocument;generatedFrom?:string;usage?:{model:string;billedUsd?:number;estimatedUsd:number;durationMs:number};};
 
 export const EXTENSION_COMMON_KINDS:readonly ExtensionKind[]=['initial','followup','scribe','progress','consultation'];

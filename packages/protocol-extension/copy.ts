@@ -1,5 +1,9 @@
 import {LIVE_LANGS} from '../../lib/live-camera/copy.ts';
 const rows={
+ unsigned:["Physician draft · unsigned", "Черновик врача · не подписан", "Borrador médico · sin firmar", "Brouillon médical · non signé", "مسودة الطبيب · غير موقعة", "चिकित्सक का मसौदा · अहस्ताक्षरित", "Rascunho médico · não assinado", "Draf dokter · belum ditandatangani", "Hekim taslağı · imzasız", "医生草稿 · 未签署"],
+ restoreVersion:["Restore this version", "Восстановить эту версию", "Restaurar esta versión", "Restaurer cette version", "استعادة هذا الإصدار", "यह संस्करण बहाल करें", "Restaurar esta versão", "Pulihkan versi ini", "Bu sürümü geri yükle", "恢复此版本"],
+ versions:["Previous local versions", "Предыдущие локальные версии", "Versiones locales anteriores", "Versions locales précédentes", "الإصدارات المحلية السابقة", "पिछले स्थानीय संस्करण", "Versões locais anteriores", "Versi lokal sebelumnya", "Önceki yerel sürümler", "以前的本地版本"],
+ newVersion:["Create new version · paid", "Создать новую версию · платно", "Crear nueva versión · pago", "Créer une nouvelle version · payant", "إنشاء إصدار جديد · مدفوع", "नया संस्करण बनाएँ · सशुल्क", "Criar nova versão · pago", "Buat versi baru · berbayar", "Yeni sürüm oluştur · ücretli", "创建新版本 · 付费"],
  language:["Language", "Язык", "Idioma", "Langue", "اللغة", "भाषा", "Idioma", "Bahasa", "Dil", "语言"],
  common:["Frequently used", "Часто используемые", "Frecuentes", "Courants", "الأكثر استخدامًا", "अक्सर उपयोग किए जाने वाले", "Mais usados", "Sering digunakan", "Sık kullanılanlar", "常用"],
  other:["Other templates", "Другие шаблоны", "Otras plantillas", "Autres modèles", "قوالب أخرى", "अन्य टेम्पलेट", "Outros modelos", "Template lain", "Diğer şablonlar", "其他模板"],
