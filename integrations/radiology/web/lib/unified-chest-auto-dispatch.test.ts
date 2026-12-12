@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readContractSource as readFileSync} from "./source-contract-test-utils.ts";
 const source=readFileSync(new URL("../components/UnifiedDicomStudyAnalysis.tsx",import.meta.url),"utf8");
 test("one-click chest runs verified automatic original models without browser worker credentials",()=>{
  for(const [name,pattern] of [

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readContractSource as readFileSync} from "./source-contract-test-utils.ts";
 const source=readFileSync(new URL("../components/UnifiedDicomStudyAnalysis.tsx",import.meta.url),"utf8");
 
 test("one-click analysis waits for model discovery before fallback",()=>{
@@ -20,6 +20,6 @@ test("one-click analysis waits for model discovery before fallback",()=>{
 });
 
 test("probe waits end after bounded timeout even if an endpoint hangs",()=>{
-  const signals=source.match(/AbortSignal\.any\(\[controller\.signal,AbortSignal\.timeout\(12_000\)\]\)/g)??[];
+  const signals=source.match(/AbortSignal\.any\(\[controller\.signal,AbortSignal\.timeout\(12_?000\)\]\)/g)??[];
   assert.equal(signals.length,6,"all route probe groups must have a bounded deadline");
 });

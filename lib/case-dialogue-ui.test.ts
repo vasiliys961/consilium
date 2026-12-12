@@ -21,3 +21,11 @@ test('usage distinguishes provider receipts from estimates and speech with unkno
  const value=await answered();value.analyses[0].result.cost={totalUsd:.4,credits:1,steps:[],calls:[{model:'fixture',inputTokens:1,outputTokens:1,durationMs:1,status:'received',usd:.1,billingSource:'openrouter'},{model:'fixture',inputTokens:1,outputTokens:1,durationMs:1,status:'received',usd:.3,billingSource:'estimate'}]};value.speechReceipts=[{id:'s1',at:value.created,model:'fixture-stt',costUsd:.002},{id:'s2',at:value.created,model:'fixture-stt',costUsd:null}];const usage=caseUsageSummary(value);assert.equal(usage.billed,.10200000000000001);assert.equal(usage.estimated,.3);assert.equal(usage.unknown,1);
  for(const language of LIVE_LANGS)for(const key of ['next','focus','ready','voiceConsent','formatDecision','costs'] as const){assert.ok(caseDialogueCopy(language,key));if(language!=='ru')assert.doesNotMatch(caseDialogueCopy(language,key),/[а-яё]/i);}
 });
+
+test('imported material versions use the actual next-turn plan rather than a missing legacy materials key',async()=>{
+ const value=await answered();value.files=[{name:'SYNTHETIC source.txt',sha256:'a'.repeat(64),text:'SYNTHETIC only'}];
+ value.analyses[0].materialVersions=(await caseTurnPlan(value)).versions;value.analyses[0].inputSignature=caseSignature(value);delete value.analyses[0].materialsKey;
+ let plan=await caseTurnPlan(value);assert.equal(plan.mode,'discussion');assert.equal(caseComposerReady(value,'','',plan),false);
+ value.files.push({name:'SYNTHETIC new.txt',sha256:'b'.repeat(64),text:'SYNTHETIC new'});plan=await caseTurnPlan(value);assert.equal(plan.mode,'materials');assert.equal(caseComposerReady(value,'','',plan),true);
+ value.files.pop();value.files[0].masks=[{x:0,y:0,width:2,height:2}];plan=await caseTurnPlan(value);assert.equal(plan.mode,'materials');assert.equal(caseComposerReady(value,'','',plan),true);
+});

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {deflateSync} from "node:zlib";
-import {readFileSync} from "node:fs";
+import {readContractSource as readFileSync} from "./source-contract-test-utils.ts";
 import {autoPrepareVisionPrivacy} from "./auto-privacy-preparation.ts";
 import {createPrivacyFrame,type PrivacyFrame} from "./vision-privacy.ts";
 import {exportPrivacyJournal} from "./privacy-review-journal.ts";

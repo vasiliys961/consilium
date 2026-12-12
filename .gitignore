@@ -44,3 +44,5 @@ venv/
 .next-protocol-review/
 
 .next-case-dialogue/
+
+.next-case-workflow/

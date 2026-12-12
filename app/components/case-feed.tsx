@@ -1,8 +1,11 @@
 'use client';
+import {CaseResponseMaterials} from './case-response-materials';
+import type {MaterialVersions} from '@/lib/case-turn';
+import type {Analysis} from '@/lib/casebook';
 import {chronologicalAnalyses} from '@/lib/case-dialogue-ui';
 import {caseDialogueCopy} from '@/lib/case-dialogue-ux-copy';
 import {imageModelLabel} from '@/packages/medical-images/routing';
-import {memo,useEffect,type ReactNode} from 'react';
+import {memo,useEffect,useState,type ReactNode} from 'react';
 import {synthesisStatus} from '@/lib/synthesis-status';
 import {latestCaseSummary} from '@/lib/case-followup';
 import {analysisDisplayTitle} from '@/lib/case-result-display';
@@ -19,7 +22,8 @@ import {useWorkspaceLanguage} from './workspace-language';
 import styles from '@/app/workspace.module.css';
 
 const roleNames={hypothesis:'Гипотезы',testChooser:'Обследования',challenger:'Критическая проверка',stewardship:'Безопасность лечения',checklist:'Итог консилиума'};
-export const CaseFeed=memo(function CaseFeed({value,busy,onCouncil,onDecision,onFocus,initialEditor}:{value:ClinicalCase;busy:boolean;onCouncil?:()=>void;onDecision:()=>void;onFocus?:(id:string,checked:boolean)=>void;initialEditor?:ReactNode}){
+export const CaseFeed=memo(function CaseFeed({value,busy,onCouncil,onDecision,onFocus,initialEditor,currentVersions,onUseDecision}:{value:ClinicalCase;busy:boolean;onCouncil?:()=>void;onDecision:()=>void;onFocus?:(id:string,checked:boolean)=>void;initialEditor?:ReactNode;currentVersions?:MaterialVersions;onUseDecision?:(analysis:Analysis)=>void}){
+ const [expanded,setExpanded]=useState<Record<string,boolean>>({});
  const {t,language}=useWorkspaceLanguage();const c=(key:Parameters<typeof caseDialogueCopy>[1])=>caseDialogueCopy(language,key);
  useEffect(()=>{if(window.location.hash==='#case-discussion')document.getElementById('case-discussion')?.scrollIntoView({block:'start'});},[value.id]);
  const dynamicsLabel=(analysis:ClinicalCase['analyses'][number])=>analysis.dynamics
@@ -55,6 +59,8 @@ export const CaseFeed=memo(function CaseFeed({value,busy,onCouncil,onDecision,on
       <h4>{t(result.clinicalDraft==='generated'?(newest&&latestCaseSummary(value)?.previous?'Предыдущий итог · новые данные ещё не учтены':'Итог разбора'):'Разбор не завершён')}</h4>
       <ReactMarkdown skipHtml disallowedElements={['img','a']} unwrapDisallowed>{result.draft.summary}</ReactMarkdown>
     </section>
+    <div className={styles.responseActions}><button type="button" aria-pressed={!expanded[analysis.id]} onClick={()=>setExpanded(state=>({...state,[analysis.id]:false}))}>{c('brief')}</button><button type="button" aria-pressed={Boolean(expanded[analysis.id])} onClick={()=>setExpanded(state=>({...state,[analysis.id]:true}))}>{c('detailed')}</button>{onUseDecision&&result.clinicalDraft==='generated'&&<button type="button" disabled={busy||value.status==='closed'} onClick={()=>onUseDecision(analysis)}>{c('useDecision')}</button>}</div>
+    <CaseResponseMaterials value={value} analysis={analysis} versions={currentVersions}/>
     <ClinicalSourcesPanel value={value} analysis={analysis} index={index}/>
     {medicationRisks.risks.length>0&&<section aria-label={t('Лекарственные риски · проверить врачу')} style={{borderLeft:'3px solid #b07c42',padding:'7px 14px',margin:'12px 0',background:'rgba(184,129,57,.06)'}}>
       <h4 style={{margin:'0 0 5px'}}>{t('Перед назначением: важные лекарственные риски')}</h4>
@@ -90,12 +96,12 @@ export const CaseFeed=memo(function CaseFeed({value,busy,onCouncil,onDecision,on
     {result.ledger.filter(entry=>entry.genetics?.review).map(entry=><details key={entry.source}><summary>{entry.source} · {t('Генетический разбор')}</summary><GenomicReviewView finding={entry.genetics!}/></details>)}
     {result.medicationReview&&<details><summary>{t('Проверка инструкций к препаратам')}</summary><MedicationReviewView review={result.medicationReview}/></details>}
     {result.clinicalDraft==='generated'&&result.draft.report&&<section aria-label={t('Краткое резюме')}><h4>{t('Следующий шаг')}</h4><p>{result.draft.report.tactics?.nextStep||result.draft.report.problem}</p>{result.draft.report.questions.length>0&&<><h4>{t('Уточнить перед решением')}</h4><ul>{result.draft.report.questions.map((question,i)=><li key={i}>{question}</li>)}</ul></>}</section>}
-    {result.draft.report&&<details className={styles.feedDetails}><summary>{t('Обоснование, тактика и уточняющие вопросы')}</summary><ClinicalReportView report={result.draft.report} citations={result.citations}/></details>}
+    {result.draft.report&&<details className={styles.feedDetails} open={Boolean(expanded[analysis.id])} onToggle={event=>{const open=event.currentTarget.open;setExpanded(state=>Boolean(state[analysis.id])===open?state:{...state,[analysis.id]:open});}}><summary>{t('Обоснование, тактика и уточняющие вопросы')}</summary><ClinicalReportView report={result.draft.report} citations={result.citations}/></details>}
     {sources.length>0&&<section className={styles.feedStudies}><h4>{t('Результаты по материалам')}</h4>
       {sources.map(source=>{
         const items=reports.filter(report=>report.source===source);
         const label=Array.from(new Set(items.map(report=>report.modality))).join(' · ')||source;
-        return <details key={source}><summary>{label}{sources.some(other=>other!==source&&reports.some(report=>report.source===other&&report.modality===label))?' · '+source:''}</summary>
+        return <details key={source} open={Boolean(expanded[analysis.id])}><summary>{label}{sources.some(other=>other!==source&&reports.some(report=>report.source===other&&report.modality===label))?' · '+source:''}</summary>
           <small>{t('Исходный файл')} · {source}</small>
           <StudyReports reports={items}/>
           {opinions.filter(item=>item.source===source).map((item,i)=><section key={i}><h4>{t('Второе мнение')} · {label}</h4>

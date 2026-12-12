@@ -1,4 +1,5 @@
 "use client";
+import {workbenchText} from '@/lib/workbench-text-intake';
 import {MaterialThumbnail} from './material-thumbnail';
 import {cameraFileMetadata} from '@/lib/live-camera/file-metadata';
 import {CameraImport} from './camera-import';
@@ -746,7 +747,7 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUl
       : null;
   const sheetReason = selectedEntry?.status === "read" ? null : selected && isEcgSheet(selected.name)
     ? inspectEcg({ name: selected.name }, moduleLocale(locale))?.reason ?? null
-    : null;
+    : !ecgTrace&&selected?inspectEcg({name:selected.name,text:selected.text??undefined,binary:selected.binary??undefined},moduleLocale(locale))?.reason??null:null;
   const windowName = ecgTrace || sheetReason
     ? "ecg"
     : selected?.loop || selected?.video
@@ -774,7 +775,6 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUl
 
   async function describe(file: File): Promise<LocalFile> {
     const lower = file.name.toLowerCase();
-    const textLike = [".csv", ".vcf", ".txt", ".xml", ".json"].some((ext) => lower.endsWith(ext));
     const signal = [".edf", ".mat", ".scp"].some((ext) => lower.endsWith(ext));
     const dicom = lower.endsWith(".dcm") || lower.endsWith(".dicom");
     const spreadsheet = lower.endsWith(".xlsx") && file.size <= 1_500_000 ? await labTextFromXlsx(new Uint8Array(await file.arrayBuffer())).catch(() => null) : null;
@@ -821,9 +821,7 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUl
         ?? documentText
         ?? pdfText
         ?? vcfText
-        ?? (file.size <= (lower.endsWith(".xml") ? 1_500_000 : 200_000) && (textLike || file.type.startsWith("text/") || file.type.includes("csv") || file.type.includes("xml"))
-          ? await file.text()
-          : null),
+        ?? await workbenchText(file),
       binary: (signal || lower.endsWith(".pdf")) && file.size <= 8_000_000
         ? base64Of(new Uint8Array(await file.arrayBuffer()))
         : wave && dicomBytes

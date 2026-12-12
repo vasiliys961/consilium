@@ -1,11 +1,12 @@
 import {caseSignature,type ClinicalCase,type Analysis} from './casebook.ts';
 import {pendingCaseMaterials,pendingObservations} from './case-followup.ts';
+import type {caseTurnPlan} from './case-turn.ts';
 /** Text alone is sufficient; after an answer only a new entry or changed evidence lights Send. */
-export function caseComposerReady(value:ClinicalCase,question='',note=''){
+export function caseComposerReady(value:ClinicalCase,question='',note='',plan?:Awaited<ReturnType<typeof caseTurnPlan>>){
  if(question.trim()||note.trim())return true;
  const latest=value.analyses[0];
  if(!latest)return Boolean(value.context.trim()||value.question.trim()||value.files.some(f=>f.includeInAnalysis!==false)||(value.library??[]).some(f=>f.includeInAnalysis!==false)||pendingObservations(value).length);
- return latest.result.clinicalDraft!=='generated'||pendingCaseMaterials(value).length>0||pendingObservations(value).length>0||Boolean(latest.inputSignature&&latest.inputSignature!==caseSignature(value));
+ return latest.result.clinicalDraft!=='generated'||(plan?plan.mode!=='discussion':pendingCaseMaterials(value).length>0)||pendingObservations(value).length>0||Boolean(latest.inputSignature&&latest.inputSignature!==caseSignature(value));
 }
 export function chronologicalAnalyses(analyses:readonly Analysis[]){return [...analyses].reverse();}
 export function selectedDiscussionFocus(value:ClinicalCase,ids:readonly string[]){
