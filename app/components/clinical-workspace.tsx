@@ -1,6 +1,6 @@
 'use client';
 import {caseDialogueCopy} from '@/lib/case-dialogue-ux-copy';
-import {appendDecisionProposal,materialCoverage} from '@/lib/case-material-coverage';
+import {appendDecisionProposal,materialCoverage,visibleMaterialState} from '@/lib/case-material-coverage';
 import {caseComposerReady,selectedDiscussionFocus} from '@/lib/case-dialogue-ui';
 import {CaseStudyComparison} from './case-study-comparison';
 import {CaseUsage} from './case-usage';
@@ -360,7 +360,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
             const tool=materialModule(file,owner);
             const target=(module:string)=>moduleHref(module,owner.id)+'&material='+encodeURIComponent(materialKey(file));
             return <div className={styles.fileRow} key={materialKey(file)}><MaterialSourceView file={file} disabled={busy}/>
-                <div><label><input type="checkbox" checked={file.includeInAnalysis!==false} disabled={busy||owner.status==='closed'} onChange={e=>update({files:owner.files.map(f=>materialKey(f)===materialKey(file)?{...f,includeInAnalysis:e.target.checked}:f)})}/>{t('Будет использован в разборе')}</label><strong>{file.name}</strong><span className={styles.materialStatus}>{c(coverage?.get(file)??(file.includeInAnalysis===false?'excluded':'newMaterial'))}</span>{currentTurnPlan?.files.includes(file)&&<span className={styles.materialStatus}>{c('nextRequest')}</span>}<small>{Math.round((file.bytes||0)/1024)} {t('КБ')}</small></div>
+                <div><label><input type="checkbox" checked={file.includeInAnalysis!==false} disabled={busy||owner.status==='closed'} onChange={e=>update({files:owner.files.map(f=>materialKey(f)===materialKey(file)?{...f,includeInAnalysis:e.target.checked}:f)})}/>{t('Будет использован в разборе')}</label><strong>{file.name}</strong><span className={styles.materialStatus}>{c(visibleMaterialState(file,coverage?.get(file),Boolean(currentTurnPlan?.files.includes(file)),owner.analyses.length>0))}</span>{currentTurnPlan?.files.includes(file)&&<span className={styles.materialStatus}>{c('nextRequest')}</span>}<small>{Math.round((file.bytes||0)/1024)} {t('КБ')}</small></div>
                 {tool&&<button type="button" disabled={busy||uploading||saving} onClick={()=>void openMaterial(target(tool.id))}>{t(tool.label)}</button>}
                 {tool?.id==='images'&&<button type="button" disabled={busy||uploading||saving} onClick={()=>void openMaterial(target('ultrasound'))}>{t('Открыть как УЗИ')}</button>}
                 <button type="button" disabled={busy||uploading||saving||owner.status==='closed'}

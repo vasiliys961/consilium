@@ -7,7 +7,7 @@ export type SavedStudy={id:string;analysisId?:string;source:string;at:string;mod
 /** Reuse saved descriptions only. A missing/replaced source never gains a new preview. */
 export function savedCaseStudies(value:ClinicalCase,versions:MaterialVersions):SavedStudy[]{
  const entries:SavedStudy[]=[];
- for(const analysis of value.analyses){const covered=materialCoverage(value,analysis,versions).filter(row=>row.group==='files'&&!['newMaterial','excluded'].includes(row.state));
+ for(const analysis of value.analyses){const covered=materialCoverage(value,analysis,versions).filter(row=>row.group==='files'&&['submitted','processed','notRead'].includes(row.state));
   for(const [index,report] of (analysis.result.draft.studyReports??[]).entries()){
    const text=studyReportsText([{...report,source:''}],'').trim();if(!text.trim())continue;
    const files=covered.filter(row=>sourceMatches(row.file,report.source,value.files)).map(row=>row.file);const profiles=[...new Set(files.map(file=>file.imageProfile).filter(profile=>profile&&profile!=='auto'))];const modality=report.modality.toLowerCase()==='radiology'&&profiles.length===1?profiles[0]!:report.modality.toLowerCase();
