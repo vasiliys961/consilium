@@ -38,4 +38,9 @@ Actual desktop synthetic browser flow (12 December):
 - Snapshot to visible preview:281ms. Source Stop to receiver Stopped:314ms; receiver Stop to source Stopped:293ms. These are desktop tool-observation timings, not physical phone benchmarks.
 - No model or cloud-media request was made.28 LC tests passed, including binary HTTP, roles, deadlines, rate/size/dimension/sequence bounds, latest-only TTL, late commits, consent and provenance.
 
-Physical iPhone/Safari to Mac, all Android/Windows combinations, rotation, outage/offline pairing and ten-minute physical stability remain unverified for this transport. Use the same QR/start/Stop contract across target platforms; see PRODUCT-CONNECTION.md. The supervised local certificate remains a test-only prerequisite, not the ordinary-user installation flow.
+At this initial synthetic checkpoint physical verification remained open. Later iPhone/Safari to ordinary Chrome/macOS live imagery and one still save/reopen were confirmed; see LC1A.md. All Android/Windows combinations, rotation, outage/offline pairing and ten-minute physical stability remain unverified for this transport. Use the same QR/start/Stop contract across target platforms; see PRODUCT-CONNECTION.md. The supervised local certificate remains a test-only prerequisite, not the ordinary-user installation flow.
+
+
+### Owner scope extension: independent collection
+
+After the physical save test, the owner explicitly requested standalone capture and later destination selection. The local collection now implements that extension without any external service: optional case context, explicit saved stills, selected module drafts and capability-bound return to the originating tool. The fixed capture context is provenance and does not create a clinical case. See LC1A.md for synthetic browser evidence and limits; existing live transport/session/consent/freshness requirements remain unchanged.

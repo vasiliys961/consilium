@@ -1,3 +1,4 @@
+import {cameraFileMetadata} from './live-camera/file-metadata.ts';
 import { CASE_FILE_LIMIT, CASE_FILE_MIB, CASE_RADIOLOGY_FILE_LIMIT, CASE_RADIOLOGY_FILE_MIB } from './case-material-limits';
 import {materialRoute,storeOriginal} from './material-routing';
 import {prepareImage,prepareAudio,prepareVideo} from "./media-intake";
@@ -42,5 +43,5 @@ export async function prepareFile(file: File): Promise<CaseFile> {
     image=await prepareImage(file);
   } else throw new Error(`${file.name}: этот формат поддерживается в расширенной станции.`);
   if (!image && !binary && !audio && !frames?.length && !text?.trim()) throw new Error(`${file.name}: текст не извлечён. Для скана используйте расширенную станцию или добавьте расшифровку.`);
-  return { name: file.name, bytes: file.size, sha256, ...(text ? { text } : {}), ...(image ? { image } : {}), ...(binary ? {binary} : {}), ...(audio ? {audio} : {}), ...(frames ? {frames} : {}) };
+  return { name: file.name, bytes: file.size, sha256, ...cameraFileMetadata(file), ...(text ? { text } : {}), ...(image ? { image } : {}), ...(binary ? {binary} : {}), ...(audio ? {audio} : {}), ...(frames ? {frames} : {}) };
 }

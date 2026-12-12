@@ -1,4 +1,7 @@
 'use client';
+import {cameraFileMetadata} from '@/lib/live-camera/file-metadata';
+import {CameraImport} from './camera-import';
+import {readCameraBatch} from '@/lib/live-camera/tray';
 import {useCaseSessionGuard} from '@/app/components/case-session-guard';
 import {confirmCaseModuleSaved} from '@/lib/case-module-window';
 import{CaseConnections}from'./case-connections';
@@ -26,7 +29,8 @@ export function radiologyStartupNotice(reason:string):string{
 }
 export default function RadiologyModule({initialCaseId='',incomingFiles=EMPTY_FILES,embedded=false,onSaved}:{initialCaseId?:string;incomingFiles?:File[];embedded?:boolean;onSaved?:(id:string)=>void}={}){
  const {t,language,setLanguage}=useWorkspaceLanguage(),frame=useRef<HTMLIFrameElement>(null);const [cases,setCases]=useState<ClinicalCase[]>([]),[selected,setSelected]=useState(''),[session,setSession]=useState(''),[ready,setReady]=useState(false),[starting,setStarting]=useState(false),[report,setReport]=useState(''),[notice,setNotice]=useState('');
-  const originals=useRef<File[]>([]),originalWrite=useRef(Promise.resolve()),nonce=useRef(''),expectedBindings=useRef<Record<string,number>>({}),completedBindings=useRef<string[]>([]),startAttempted=useRef(false);
+  const cameraOrigins=useRef(new Map<string,import('@/lib/live-camera/file-metadata').CameraFileMetadata>());
+ const originals=useRef<File[]>([]),originalWrite=useRef(Promise.resolve()),nonce=useRef(''),expectedBindings=useRef<Record<string,number>>({}),completedBindings=useRef<string[]>([]),startAttempted=useRef(false);
  const [translations,setTranslations]=useState<Record<string,string>>({});
  useEffect(()=>{const controller=new AbortController();setTranslations({});fetch('/api/interface-copy?locale='+encodeURIComponent(language),{signal:controller.signal}).then(response=>response.ok?response.json():{}).then(value=>{if(!controller.signal.aborted)setTranslations(value);}).catch(()=>{});return()=>controller.abort();},[language]);
  const [wideView,setWideView]=useState(false);
@@ -45,19 +49,22 @@ export default function RadiologyModule({initialCaseId='',incomingFiles=EMPTY_FI
  useEffect(()=>{
   let active=true;setSession(crypto.randomUUID());setSelected('');setReport('');setOriginalReport('');setAnalyzing(false);
   originals.current=[];completedBindings.current=[];expectedBindings.current={};reportSource.current=null;acceptIncoming.current=true;
-  void readCases().then(values=>{
+  void readCases().then(async values=>{
    if(!active)return;setCases(values);
    const id=initialCaseId||new URLSearchParams(location.search).get('case');
    const sourceId=id&&values.some(c=>c.id===id&&c.status==='active')?id:'';
    setSourceCaseId(sourceId);
    setSelected(sourceId);
-  });
+   const batch=new URLSearchParams(location.search).get('cameraBatch');if(batch){const files=await readCameraBatch(batch);if(active){originals.current=files;setNotice(files.map(file=>file.name).join(' · '));}}
+  }).catch(()=>{if(active)setNotice('Не удалось открыть сохранённые материалы.');});
   return()=>{active=false;};
  },[initialCaseId]);
- useEffect(()=>{let active=true;const check=async()=>{try{const value=await fetch('/api/integrations').then(r=>r.json());if(active){setBridgeStatus(value.radiology as RadiologyStatus);setReady(opened=>retainRadiologyViewer(opened,value.radiology.running));if(value.radiology.running)setStarting(false);else if(value.radiology.installed&&!startAttempted.current){startAttempted.current=true;void start();}}}catch{}};void check();const timer=setInterval(check,2000);return()=>{active=false;clearInterval(timer);};},[]);
+ useEffect(()=>{let active=true;const check=async()=>{try{const value=await fetch('/api/integrations').then(r=>r.ok?r.json():null);if(active&&value?.radiology&&typeof value.radiology.running==='boolean'){setBridgeStatus(value.radiology as RadiologyStatus);setReady(opened=>retainRadiologyViewer(opened,value.radiology.running));if(value.radiology.running)setStarting(false);else if(value.radiology.installed&&!startAttempted.current){startAttempted.current=true;void start();}}}catch{}};void check();const timer=setInterval(check,2000);return()=>{active=false;clearInterval(timer);};},[]);
+ async function cameraFile(file:File){const id=cameraFileMetadata(file).liveCapture?.id;if(id&&originals.current.some(existing=>cameraFileMetadata(existing).liveCapture?.id===id))return;originals.current=[...originals.current,file];acceptIncoming.current=false;setNotice(file.name);if(ready)await deliverMaterials();}
  async function deliverMaterials(){
   const owner=session;const expected:Record<string,number>={};
   const bindings=new Map<File,string>();let files=acceptIncoming.current&&incomingFiles.length?incomingFiles:originals.current;
+  const cameraBatch=new URLSearchParams(location.search).get('cameraBatch');if(!files.length&&cameraBatch)files=await readCameraBatch(cameraBatch);
   const sourceCase=cases.find(item=>item.id===sourceCaseId);
   if(!files.length&&sourceCase){
     const query=new URLSearchParams(location.search);
@@ -67,15 +74,15 @@ export default function RadiologyModule({initialCaseId='',incomingFiles=EMPTY_FI
     files=(await Promise.all(sources.filter(f=>materialRoute(f)==='radiology'||Boolean(material&&f.image&&materialRoute(f)==='general')).map(async source=>{const file=await restoreMaterial(source);if(file)bindings.set(file,materialKey(source));return file;}))).filter((f):f is File=>f!==null);}
   const expanded:File[]=[],sourceKeys:string[]=[];let size=0;
   for(const file of files){if(!bindings.has(file)&&sourceCase){const raw=await storeOriginal(file);const source=sourceCase.files.find(f=>f.sha256===raw.sha256);if(source)bindings.set(file,materialKey(source));}const sourceKey=bindings.get(file)??'';if(/\.zip$/i.test(file.name)){for(const entry of catalogZip(new Uint8Array(await file.arrayBuffer()))){if(!/\.(dcm|dicom)$/i.test(entry.name))continue;const bytes=await entry.open(8*1024*1024);if(!bytes)throw Error('DICOM из архива не открыт: '+entry.name);expanded.push(new File([new Uint8Array(bytes)],entry.name,{type:'application/dicom'}));sourceKeys.push(sourceKey);if(sourceKey)expected[sourceKey]=(expected[sourceKey]??0)+1;size+=bytes.length;}}else{expanded.push(file);sourceKeys.push(sourceKey);if(sourceKey)expected[sourceKey]=(expected[sourceKey]??0)+1;size+=file.size;}}
-  const hashes=new Set<string>();for(let i=0;i<expanded.length;i++){const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await expanded[i].arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('');if(hashes.has(hash)){expanded.splice(i,1);sourceKeys.splice(i,1);i--;}else hashes.add(hash);}size=expanded.reduce((n,f)=>n+f.size,0);for(const key of Object.keys(expected))delete expected[key];sourceKeys.forEach(key=>{if(key)expected[key]=(expected[key]??0)+1;});
+  const hashes=new Set<string>();for(let i=0;i<expanded.length;i++){const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await expanded[i].arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('');if(cameraFileMetadata(expanded[i]).liveCapture)cameraOrigins.current.set(hash,cameraFileMetadata(expanded[i]));if(hashes.has(hash)){expanded.splice(i,1);sourceKeys.splice(i,1);i--;}else hashes.add(hash);}size=expanded.reduce((n,f)=>n+f.size,0);for(const key of Object.keys(expected))delete expected[key];sourceKeys.forEach(key=>{if(key)expected[key]=(expected[key]??0)+1;});
   if(size>64*1024*1024)throw Error('Передача исходных материалов ограничена 64 МБ. Откройте большую серию непосредственно в радиомодуле.');
   if(!expanded.length||activeSession.current!==owner)return;expectedBindings.current=expected;originals.current=expanded;nonce.current=session+':'+expanded.map(f=>f.name+':'+f.size).join('|');frame.current?.contentWindow?.postMessage({type:'concilium.materials',session,nonce:nonce.current,files:expanded,sourceKeys},source);
  }
- async function attachOriginals(id:string,files:File[]){if(!files.length)return;const materials=await Promise.all(files.map(async file=>({...await storeOriginal(file),processingModule:'radiology' as const})));await persistRadiologyMaterials(id,materials);}
+ async function attachOriginals(id:string,files:File[]){if(!files.length)return;const materials=await Promise.all(files.map(async file=>{const raw=await storeOriginal(file);return {...raw,...cameraOrigins.current.get(raw.sha256??''),processingModule:'radiology' as const};}));await persistRadiologyMaterials(id,materials);}
  async function prepareSave(text:string){
   const study={text,currentFiles:originals.current.slice(),reportSource:reportSource.current??{files:originals.current.slice(),confirmed:completedBindings.current.slice()},caseFiles:current?.files??[]};
   await originalWrite.current;
-  return prepareRadiologyCaseSave(study);
+  const saved=await prepareRadiologyCaseSave(study);return {...saved,materials:saved.materials.map(material=>({...material,...cameraOrigins.current.get(material.sha256??'')}))};
  }
  async function saveReport(id:string,text:string,returnOnSave=false){
    const study=await prepareSave(text);
@@ -140,7 +147,7 @@ export default function RadiologyModule({initialCaseId='',incomingFiles=EMPTY_FI
   }catch{if(activeSession.current===studySession)setNotice('Не удалось перевести описание. Исходный текст сохранён.');}
   finally{setAnalyzing(false);}
  }
- return <main className="module-page" style={{padding:24,fontSize:17,lineHeight:1.7}}><a href={selected?`/workspace?case=${encodeURIComponent(selected)}`:'/workspace'}>← {t('Клинические случаи')}</a><h1>Opus Radiology · {t('КТ, МРТ и рентгенография')}</h1><p>{t('Загрузите DICOM или снимок, просмотрите исследование и получите описание с заключением. Результат можно обсудить и сохранить в клиническом случае.')}</p><CaseConnections/><LanguageSwitcher disabled={analyzing}/><button disabled={analyzing} onClick={()=>void createCase()}>{t('Создать случай из материалов')}</button><label>{t('Сохранение результата')}<select disabled={analyzing} value={selected} onChange={e=>selectCase(e.target.value)}><option value="">{t('Работать отдельно')}</option>{cases.map(c=><option key={c.id} value={c.id}>{caseTitle(c,c.id.slice(0,8))}</option>)}</select></label><p className="module-hint">{t('Работайте отдельно или выберите случай: его данные станут контекстом исследования, а результат можно будет сохранить в его истории.')}</p><p>{t('Смена случая начинает новое исследование. Перед сменой передайте и сохраните подготовленное описание.')}</p>{!ready&&<section style={{border:'1px solid #bfd4c8',background:'#f4f8f3',padding:16,borderRadius:10,marginBlock:16}}>
+ return <main className="module-page" style={{padding:24,fontSize:17,lineHeight:1.7}}><a href={selected?`/workspace?case=${encodeURIComponent(selected)}`:'/workspace'}>← {t('Клинические случаи')}</a><h1>Opus Radiology · {t('КТ, МРТ и рентгенография')}</h1><p>{t('Загрузите DICOM или снимок, просмотрите исследование и получите описание с заключением. Результат можно обсудить и сохранить в клиническом случае.')}</p><CaseConnections/><CameraImport locale={language} disabled={analyzing} caseId={selected} onFile={cameraFile}/><LanguageSwitcher disabled={analyzing}/><button disabled={analyzing} onClick={()=>void createCase()}>{t('Создать случай из материалов')}</button><label>{t('Сохранение результата')}<select disabled={analyzing} value={selected} onChange={e=>selectCase(e.target.value)}><option value="">{t('Работать отдельно')}</option>{cases.map(c=><option key={c.id} value={c.id}>{caseTitle(c,c.id.slice(0,8))}</option>)}</select></label><p className="module-hint">{t('Работайте отдельно или выберите случай: его данные станут контекстом исследования, а результат можно будет сохранить в его истории.')}</p><p>{t('Смена случая начинает новое исследование. Перед сменой передайте и сохраните подготовленное описание.')}</p>{!ready&&<section style={{border:'1px solid #bfd4c8',background:'#f4f8f3',padding:16,borderRadius:10,marginBlock:16}}>
   {bridgeStatus?.readiness==='bridge_dependencies_missing'&&<p role="status">{t("Встроенный модуль на 3210 ещё не подготовлен. Ваша исходная локальная Radiology при этом остаётся независимой и не изменяется.")}</p>}
   {bridgeStatus?.readiness==='bridge_dependencies_missing'&&<p>{t("Подготовка только отдельного Preview: остановите Preview 3207 и выполните")}<code>npm run setup:radiology:preview</code> {t("в")}<code>~/Documents/Consilium-Preview</code>{t(". Установка отдельная и может потребовать значительного места на диске.")}</p>}
   {bridgeStatus?.readiness==='bridge_source_missing'&&<p role="status">{t("Встроенный модуль отсутствует в этой копии. Обновите Preview, не меняя исходный Radiology.")}</p>}

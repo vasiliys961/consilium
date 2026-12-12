@@ -1,6 +1,5 @@
 'use client';
-import Link from 'next/link';
-import {liveCopy} from '@/lib/live-camera/copy';
+import {CameraImport} from './camera-import';
 import {useRef} from 'react';
 import {DocumentScanner} from './document-scanner';
 import {PhoneImport} from './phone-import';
@@ -18,7 +17,7 @@ export function CaseMaterialIntake({caseId,disabled,onFiles}:{caseId:string;disa
  async function receive(file:File){const transfer=new DataTransfer();transfer.items.add(file);if(!await onFiles(transfer.files))throw Error(t('Материал не добавлен. Проверьте сообщение в случае.'));}
  return <section aria-label={t('Добавить материалы в случай')}>
   <div role="group" aria-label={t('Способы добавления материалов')}>
-   {process.env.NEXT_PUBLIC_CONSILIUM_LC1A==='1'&&<Link href={'/live-camera?case='+caseId}>{liveCopy(language)('title')}</Link>}
+   <CameraImport caseId={caseId} disabled={disabled} locale={language} onFile={receive}/>
    <CaseFilePicker disabled={disabled} onFiles={onFiles}/>
    <PhoneImport sessionId={caseId} buttonLabel="Со смартфона · QR" disabled={disabled} locale={language} onFile={receive}/>
    <details><summary>{t('Открыть сканер · добавить PDF в случай')}</summary><DocumentScanner disabled={disabled} pdfActionLabel="Добавить PDF в материалы случая" onPdf={receive}/></details>

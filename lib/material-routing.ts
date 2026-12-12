@@ -1,3 +1,4 @@
+import {rememberCameraFile,cameraFileMetadata} from './live-camera/file-metadata.ts';
 import {CASE_RADIOLOGY_FILE_LIMIT,CASE_RADIOLOGY_FILE_MIB} from './case-material-limits.ts';
 import type{CaseFile}from'./conductor';
 import{dicomLabel}from'../packages/radiology/dicom.ts';
@@ -18,14 +19,15 @@ export function materialRoute(file:CaseFile):'radiology'|'ecg'|'ultrasound'|'lab
 export function materialKey(file:CaseFile){return file.sha256||file.name;}
 export function moduleHref(module:string,caseId:string){return `/${module}?case=${encodeURIComponent(caseId)}&returnCase=${encodeURIComponent(caseId)}`;}
 export async function restoreMaterial(file:CaseFile):Promise<File|null>{
- if(file.binary)return new File([Uint8Array.from(atob(file.binary),c=>c.charCodeAt(0))],file.name,{type:/\.(dcm|dicom)$/i.test(file.name)?'application/dicom':'application/octet-stream'});
- if(file.image){const blob=await fetch(file.image).then(r=>r.blob());return new File([blob],file.name,{type:blob.type});}
- if(file.text!==undefined)return new File([file.text],file.name,{type:'text/plain'});
+ const restored=(value:File)=>file.liveCapture?rememberCameraFile(value,{liveCapture:file.liveCapture,intakeNote:file.intakeNote}):value;
+ if(file.binary)return restored(new File([Uint8Array.from(atob(file.binary),c=>c.charCodeAt(0))],file.name,{type:file.liveCapture?'image/png':/\.(dcm|dicom)$/i.test(file.name)?'application/dicom':'application/octet-stream'}));
+ if(file.image){const blob=await fetch(file.image).then(r=>r.blob());return restored(new File([blob],file.name,{type:blob.type}));}
+ if(file.text!==undefined)return restored(new File([file.text],file.name,{type:'text/plain'}));
  return null;
 }
 export async function storeOriginal(file:File):Promise<CaseFile>{
  if(file.size>CASE_RADIOLOGY_FILE_LIMIT)throw Error(`Исходный файл превышает ${CASE_RADIOLOGY_FILE_MIB} МБ. Сохраните оригинал на диске.`);
  const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));
  const sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
- return {name:file.name,bytes:bytes.length,sha256,binary:btoa(binary)};
+ return {name:file.name,bytes:bytes.length,sha256,binary:btoa(binary),...cameraFileMetadata(file)};
 }

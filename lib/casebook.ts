@@ -724,3 +724,13 @@ export async function persistInstrumentResult(caseId:string,input:{module:'ecg'|
   await writeVaultCase(updated);return updated;
  });
 }
+
+/** Explicit camera-collection import: append to the latest case, preserving newer clinical work. */
+export async function persistCameraMaterials(caseId:string,materials:CaseFile[]):Promise<ClinicalCase>{
+ if(!materials.length||!materials.every(file=>file.liveCapture?.quality==='video-frame-not-original-study'&&typeof file.sha256==='string'&&SHA256.test(file.sha256)&&file.image?.startsWith('data:image/png;base64,')))throw Error('invalid_camera_materials');
+ return serialCaseWrite(caseId,async()=>{const current=await readVaultCaseById(caseId);if(!current||current.deletedAt||current.status!=='active')throw Error('case_not_active');const files=new Map(current.files.map(file=>[materialKey(file),file]));for(const file of materials)if(!files.has(materialKey(file)))files.set(materialKey(file),file);const updated={...current,updated:new Date().toISOString(),files:[...files.values()]};await writeVaultCase(updated);return updated;});
+}
+/** The reserved collection target cannot overwrite a concurrently created/edited case. */
+export async function persistNewCameraCase(value:ClinicalCase):Promise<ClinicalCase>{
+ return serialCaseWrite(value.id,async()=>{const latest=await readVaultCaseById(value.id);if(latest){if(latest.status!=='active'||latest.deletedAt)throw Error('case_not_active');return latest;}await writeVaultCase(value);return value;});
+}

@@ -1,4 +1,6 @@
 "use client";
+import {cameraFileMetadata} from '@/lib/live-camera/file-metadata';
+import {CameraImport} from './camera-import';
 import instrumentStyles from './instrument.module.css';
 import {PhoneImport} from './phone-import';
 import {readVaultDraftVersioned,writeVaultDraftVersioned,registerVaultFlush} from '@/lib/local-vault';
@@ -68,6 +70,7 @@ import { traceDicom } from "@/packages/ecg/wave";
 import { downsample, hearReason, hearWindow, wavBase64, wavDurationSeconds } from "@/packages/translator/wav";
 
 type LocalFile = {
+  liveCapture?:import('@/lib/conductor').CaseFile['liveCapture'];intakeNote?:string;
   originalBinary?:string;originalMime?:string;
   processingModule?:'radiology';
   original?:File;
@@ -532,7 +535,7 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUl
     if(selectedKey && !materials.length){setBridgeNotice('Выбранный материал больше не доступен в случае.');return;}
     if(imageModule&&materials.length===1&&materials[0].imageProfile)setImageProfile(materials[0].imageProfile);
     originSources.current=materials.map(materialKey);const loaded=(await Promise.all(materials.map(restoreMaterial))).filter((f):f is File=>f!==null);if(loaded.length){const transfer=new DataTransfer();loaded.forEach(f=>transfer.items.add(f));await addFiles(transfer.files);setFiles(previous=>previous.map(file=>{const source=materials.find(f=>f.name===file.name);return source?{...file,sha256:source.sha256??file.sha256,processingModule:source.processingModule,text:source.text??file.text,imageData:source.image??file.imageData}:file;}));}}).catch(()=>setBridgeNotice('Локальные случаи недоступны.'));},[compact,draftLoaded]);
-  async function exportMaterials(){return Promise.all(files.map(async file=>{const original=file.original&&(/\.(dcm|dicom|zip)$/i.test(file.name))?await storeOriginal(file.original):null;return {...(original??{}),name:file.name,bytes:file.bytes,sha256:file.sha256,...(file.processingModule?{processingModule:file.processingModule}:{}),...(file.text?{text:file.text}:{}),...(file.imageData?{image:file.imageData}:{}),...(file.binary?{binary:file.binary}:{}),...(file.frames?.length?{frames:file.frames}:{}),imageProfile,...(imageMeasurements[file.id]?.length?{intakeNote:imageMeasurements[file.id].map(item=>`${item.metric}: ${item.value} ${item.unit}; ${item.basis}`).join('\n')}:{})};}));}
+  async function exportMaterials(){return Promise.all(files.map(async file=>{const original=file.original&&(/\.(dcm|dicom|zip)$/i.test(file.name))?await storeOriginal(file.original):null;return {...(original??{}),name:file.name,bytes:file.bytes,sha256:file.sha256,liveCapture:file.liveCapture,intakeNote:file.intakeNote,...(file.processingModule?{processingModule:file.processingModule}:{}),...(file.text?{text:file.text}:{}),...(file.imageData?{image:file.imageData}:{}),...(file.binary?{binary:file.binary}:{}),...(file.frames?.length?{frames:file.frames}:{}),imageProfile,...(imageMeasurements[file.id]?.length?{intakeNote:[file.intakeNote,...imageMeasurements[file.id].map(item=>`${item.metric}: ${item.value} ${item.unit}; ${item.basis}`)].filter(Boolean).join('\n')}:{})};}));}
   const [transferring,setTransferring]=useState(false);
   const transferInFlight=useRef(false);
 
@@ -795,6 +798,7 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUl
     const voice = audio ? await hearFile(file) : null;
     return {
       id: crypto.randomUUID(),
+      ...cameraFileMetadata(file),
       original:file,
       name: file.name,
       bytes: file.size,
@@ -812,7 +816,7 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUl
       frames,
       voice,
       spacing: loop ? null : preview?.spacing ?? null,
-      text: spreadsheet
+      text: cameraFileMetadata(file).intakeNote ?? spreadsheet
         ?? documentText
         ?? pdfText
         ?? vcfText
@@ -901,7 +905,7 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUl
       }
       incoming.push(await describe(file));
     }
-    setFiles((current) => [...current, ...incoming]);
+    setFiles((current) => {const captured=new Set(current.flatMap(file=>file.liveCapture?[file.liveCapture.id]:[]));return [...current,...incoming.filter(file=>{if(!file.liveCapture)return true;if(captured.has(file.liveCapture.id))return false;captured.add(file.liveCapture.id);return true;})];});
     setSelectedId((current) => current ?? incoming[0]?.id ?? null);
   }
   addFilesRef.current = addFiles;
@@ -1007,11 +1011,13 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUl
           text: workbenchRequestText(note,history[0],continueDiscussion),imageProfile,
           referenceFiles,
           ...(task !== "auto" ? {task} : {}),
-          files: files.filter(file=>!isRadiologyFile(file)).map(({ id, name, sha256, bytes, imageData, text, binary, plane, series, loop, frames, clip: sampled }) => ({
+          files: files.filter(file=>!isRadiologyFile(file)).map(({ id, name, sha256, bytes, imageData, text, binary, plane, series, loop, frames, intakeNote, liveCapture, clip: sampled }) => ({
             clientId: id,
             name,
             sha256,
             bytes,
+            ...(liveCapture?{liveCapture}:{}),
+            ...(intakeNote?{intakeNote}:{}),
             ...(frames?.length?{frames}:{}),
             ...(imageData ? { image: imageData } : {}),
             ...(text ? { text } : {}),
@@ -1021,7 +1027,7 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUl
             ...(loop ? { loop } : {}),
             ...(sampled ? { clip: { taken: sampled.taken } } : {}),
             ...(masks[id]?.length ? { masks: masks[id] } : {}),
-            ...(imageMeasurements[id]?.length ? { intakeNote: imageMeasurements[id].map(item=>`${item.metric}: ${item.value} ${item.unit}; ${item.basis}`).join('\n') } : {}),
+            ...(imageMeasurements[id]?.length ? { intakeNote: [intakeNote,...imageMeasurements[id].map(item=>`${item.metric}: ${item.value} ${item.unit}; ${item.basis}`)].filter(Boolean).join('\n') } : {}),
           })),
           locale,
           sourceLocale: language,
@@ -1115,13 +1121,13 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUl
     return () => { image.removeEventListener("load", draw);observer.disconnect(); };
   }, [inkBoxes, selected?.url]);
 
+  const addOne=async(file:File)=>{const transfer=new DataTransfer();transfer.items.add(file);await addFiles(transfer.files);};
   if(compact){
     if(!draftLoaded)return <main className={instrumentStyles.module}><p role="status">{bridgeNotice?t(bridgeNotice):t('Проверяем локальное хранилище…')}</p></main>;
     if(radiologyOpen)return <section className={instrumentStyles.module}><button onClick={()=>setRadiologyOpen(false)}>{t('Вернуться к изображениям')}</button><RadiologyModule embedded initialCaseId={linkedCase} incomingFiles={selected?.original&&isRadiologyFile(selected)?[selected.original]:[]} onSaved={id=>window.location.assign('/workspace?case='+encodeURIComponent(id)+'#saved-results')}/></section>;
-    const addOne=async(file:File)=>{const transfer=new DataTransfer();transfer.items.add(file);await addFiles(transfer.files);};
     const owner=casebook.find(c=>c.id===linkedCase);
     return <main className={instrumentStyles.module} dir={direction(locale)}><header><h1>{t(liveUltrasound?'УЗИ с аппарата · SonOpus':instrument==='ultrasound'?'УЗИ':instrument==='ecg'?'ЭКГ':'Медицинские изображения')}</h1><LanguageSwitcher disabled={analyzing}/></header>
-      <details><summary>{t(instrument==='ecg'?'Открыть ЭКГ':'Открыть изображение')}</summary><LocalizedFileInput type="file" accept={liveUltrasound?'.png,.jpg,.jpeg,.webp':imageModule||fixedProfile==='ultrasound'?'.png,.jpg,.jpeg,.webp,.tif,.tiff,.pdf,.dcm,.dicom,.zip,.mp4,.mov,.avi':undefined} multiple disabled={analyzing} aria-label={t(instrument==='ecg'?'Открыть ЭКГ':'Открыть изображение')} onChange={e=>{void addFiles(e.target.files);e.target.value='';}}/><PhoneImport purpose="inbox" sessionId={draftKey.current} locale={locale} disabled={analyzing} buttonLabel="С телефона" onFile={addOne}/></details>
+      <details><summary>{t(instrument==='ecg'?'Открыть ЭКГ':'Открыть изображение')}</summary><LocalizedFileInput type="file" accept={liveUltrasound?'.png,.jpg,.jpeg,.webp':imageModule||fixedProfile==='ultrasound'?'.png,.jpg,.jpeg,.webp,.tif,.tiff,.pdf,.dcm,.dicom,.zip,.mp4,.mov,.avi':undefined} multiple disabled={analyzing} aria-label={t(instrument==='ecg'?'Открыть ЭКГ':'Открыть изображение')} onChange={e=>{void addFiles(e.target.files);e.target.value='';}}/><CameraImport locale={locale} disabled={analyzing} caseId={linkedCase} onFile={addOne}/><PhoneImport purpose="inbox" sessionId={draftKey.current} locale={locale} disabled={analyzing} buttonLabel="С телефона" onFile={addOne}/></details>
       {liveUltrasound&&<><p>{t('Просмотр и ручной выбор кадров бесплатны. Видео целиком не отправляется. Удалите ненужные кадры перед анализом.')}</p><UltrasoundCapture expanded disabled={analyzing} onFrame={addOne}/></>}
       <details><summary>{t('Форматы и справка')}</summary>{instrument==='ecg'?<EcgFormatHelp language={language}/>:<><p>{liveUltrasound?'PNG · JPEG · WEBP':'PNG · JPEG · WEBP · TIFF · PDF · DICOM · MP4 · MOV'}</p><p>{t('Выберите известный профиль. Автоматическое определение может ошибаться.')}</p></>}</details>
       {owner&&<details><summary>{t('Контекст случая')} · {caseTitle(owner,t('Клинический случай'))}</summary><p style={{whiteSpace:'pre-wrap'}}>{owner.context}</p></details>}
@@ -1197,7 +1203,7 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUl
           />
         </label>
         {fixedProfile==='ultrasound'&&<UltrasoundCapture disabled={analyzing} onFrame={file=>{const transfer=new DataTransfer();transfer.items.add(file);return addFiles(transfer.files);}}/>}
-        <button type="button" className="file" onClick={() => void openPhone()}>{copy.phone}</button>
+        <CameraImport locale={locale} disabled={analyzing} caseId={linkedCase} onFile={addOne}/><button type="button" className="file" onClick={() => void openPhone()}>{copy.phone}</button>
         <details className="station-extra"><summary>{t('Передать с телефона')}</summary><p className="quiet">{copy.phonePlain}</p></details>
         {phoneError ? <p className="quiet">{copy.phoneFailed}</p> : null}{phoneHint && <p className="quiet">{t(phoneHint)}</p>}
         {phoneLink ? (
