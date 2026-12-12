@@ -34,6 +34,7 @@ export class HttpsFramePeer implements CameraPeer{
  attachVideo(video:HTMLVideoElement){this.video=video;return()=>{if(this.video===video)this.video=undefined;};}
  frame(signature:string){if(!this.stopped){this.freshness.frame(signature);this.counters.videoFrames=(this.counters.videoFrames??0)+1;}}
  canCapture(){return !this.stopped&&this.options.role==='owner'&&this.sourceFresh&&performance.now()<this.expires&&this.freshness.fresh();}
+ confirmedFrame(){if(!this.canCapture()||!this.canvas||!this.since)throw Error('frame_not_fresh');return {frameSequence:this.since,width:this.canvas.width,height:this.canvas.height,image:this.canvas.toDataURL('image/png')};}
  private credentials():Record<string,string>{return this.options.token?{authorization:'Bearer '+this.options.token}:{};}
  private async response(res:Response){this.counters.httpStatus=res.status;if(res.ok)return true;const value=await res.json().catch(()=>({}));if([409,429].includes(res.status))return false;throw new LiveRequestError(value.error??'transfer_failed',value.reason);}
  private failure(error:unknown){
@@ -82,9 +83,11 @@ export class HttpsFramePeer implements CameraPeer{
   }
   try{
    if(this.stopped||performance.now()>=expires||width<1||height<1||width>FRAME_MAX_WIDTH||height>FRAME_MAX_HEIGHT)return;
-   const canvas=this.canvas!;canvas.width=width;canvas.height=height;const context=canvas.getContext('2d');if(!context)return;
-   context.drawImage(image,0,0);await liveRequest('owner/frame-ack',{id:this.id,seq},undefined,this.abort.signal);
+   // Decode off-screen; neither preview nor capture can see this frame before ACK.
+   await liveRequest('owner/frame-ack',{id:this.id,seq},undefined,this.abort.signal);
    if(this.stopped||performance.now()>=expires)return;
+   const canvas=this.canvas!;canvas.width=width;canvas.height=height;const context=canvas.getContext('2d');if(!context)return;
+   context.drawImage(image,0,0);
    this.since=seq;this.received++;this.sourceFresh=res.headers.get('x-lc-fresh')==='1';this.expires=expires;this.freshness.remote(seq);this.activity.frame();
   }finally{release();}
  }

@@ -19,7 +19,7 @@ test('local binary HTTPS-adapter flow is gated, scoped, bounded and acknowledged
   assert.equal((await fetch(origin+'/lc-api/owner/frame?id='+room.id,{headers:credential})).status,401);
   const received=await fetch(origin+'/lc-api/owner/frame?id='+room.id,{headers:owner});assert.equal(received.status,200);assert.equal(received.headers.get('content-type'),'image/jpeg');assert.equal(received.headers.get('x-lc-sequence'),'1');assert.deepEqual(new Uint8Array(await received.arrayBuffer()),jpeg());
   assert.equal((await post('owner/capture',{id:room.id,caseId:request.caseId},owner)).status,409);
-  assert.equal((await post('owner/frame-ack',{id:room.id,seq:1},owner)).status,200);assert.equal((await post('owner/capture',{id:room.id,caseId:request.caseId},owner)).status,200);
+  assert.equal((await post('owner/frame-ack',{id:room.id,seq:1},owner)).status,200);assert.equal((await post('owner/capture',{id:room.id,caseId:request.caseId,frameSequence:2},owner)).status,409);const captured=await post('owner/capture',{id:room.id,caseId:request.caseId,frameSequence:1},owner);assert.equal(captured.status,200);const ticket=await captured.json();assert.equal(ticket.frameSequence,1);assert.equal((await post('owner/commit',{id:room.id,caseId:request.caseId,captureId:ticket.captureId,frameSequence:2},owner)).status,409);assert.equal((await post('owner/commit',{id:room.id,caseId:request.caseId,captureId:ticket.captureId,frameSequence:1},owner)).status,200);
   now+=300;assert.equal((await upload(2,new Uint8Array(FRAME_MAX_BYTES+1))).status,413);
   await post('owner/stop',{id:room.id},owner);now+=300;assert.equal((await upload(3,jpeg())).status,410);
  }finally{s.clear();server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));}

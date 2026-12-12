@@ -9,7 +9,7 @@ const uuid=(s:unknown):s is string=>typeof s==='string'&&/^[a-f0-9]{8}(?:-[a-f0-
 export class LiveError extends Error{code:string;status:number;reason?:string;constructor(code:string,status=400,reason?:string){super(code);this.code=code;this.status=status;this.reason=reason;}}
 type Signal={seq:number;kind:'offer'|'answer'|'candidate';payload:unknown};
 type FramePacket={bytes:Uint8Array;seq:number;at:number;fresh:boolean;width:number;height:number};
-type Room={phoneStatus?:FrameStatus;transport:CameraTransport;frame?:FramePacket;frameTimer?:ReturnType<typeof setTimeout>;upload?:symbol;reading?:symbol;lastUpload?:number;lastRead?:number;frameSeq:number;sent?:{seq:number;expires:number;fresh:boolean};ack?:{seq:number;expires:number;fresh:boolean};id:string;owner:string;caseId:string;invite:string;claimBy:number;expires:number;phone?:string;captureAllowed:boolean;source:'phone-camera'|'synthetic-target';last:{owner:number;phone:number};signals:{owner:Signal[];phone:Signal[]};seq:number;captures:Map<string,boolean>};
+type Room={phoneStatus?:FrameStatus;transport:CameraTransport;frame?:FramePacket;frameTimer?:ReturnType<typeof setTimeout>;upload?:symbol;reading?:symbol;lastUpload?:number;lastRead?:number;frameSeq:number;sent?:{seq:number;expires:number;fresh:boolean};ack?:{seq:number;expires:number;fresh:boolean};id:string;owner:string;caseId:string;invite:string;claimBy:number;expires:number;phone?:string;captureAllowed:boolean;source:'phone-camera'|'synthetic-target';last:{owner:number;phone:number};signals:{owner:Signal[];phone:Signal[]};seq:number;captures:Map<string,{frameSequence?:number;expires:number;committed:boolean}>};
 export class LiveSessions{
  private owners=new Map<string,number>();private rooms=new Map<string,Room>();private ended=new Map<string,{owner:string;phone?:string;reason:string;until:number}>();
  private end(r:Room,reason:string){if(r.frameTimer)clearTimeout(r.frameTimer);r.frame=undefined;r.sent=undefined;r.ack=undefined;this.rooms.delete(r.id);this.ended.set(r.id,{owner:r.owner,phone:r.phone,reason,until:this.now()+INVITE_MS});if(this.ended.size>64)this.ended.delete(this.ended.keys().next().value!);}
@@ -55,8 +55,18 @@ export class LiveSessions{
   return {frame,remaining:frame?FRAME_TTL_MS-(now-frame.at):0,release:()=>{if(r.reading===slot)r.reading=undefined;}};
  }
  acknowledgeFrame(id:string,secret:string,seq:number){const r=this.mediaRoom(id,secret,'owner');if(!r.sent||r.sent.seq!==seq||r.sent.expires<=this.now())throw new LiveError('stale_frame',409);r.ack={...r.sent};return {seq};}
- capture(id:string,secret:string,caseId:string){const r=this.room(id,secret,'owner');if(r.caseId!==caseId)throw new LiveError('wrong_case',403);if(!r.phone||!r.captureAllowed||this.now()-r.last.phone>2000||r.transport==='https-frames'&&(!r.ack||!r.ack.fresh||r.ack.expires<=this.now()))throw new LiveError('capture_not_allowed',409);if(r.captures.size>=32)throw new LiveError('capture_capacity',429);const captureId=randomUUID();r.captures.set(captureId,false);return {captureId};}
- commit(id:string,secret:string,caseId:string,captureId:string){const r=this.room(id,secret,'owner');if(r.caseId!==caseId)throw new LiveError('wrong_case',403);if(!r.captureAllowed||!r.captures.has(captureId)||this.now()-r.last.phone>2000)throw new LiveError('capture_not_allowed',409);r.captures.set(captureId,true);return {captureId};}
+ capture(id:string,secret:string,caseId:string,frameSequence?:number){
+  const r=this.room(id,secret,'owner'),now=this.now();if(r.caseId!==caseId)throw new LiveError('wrong_case',403);
+  if(!r.phone||!r.captureAllowed||now-r.last.phone>2000||r.transport==='https-frames'&&(!r.ack||!r.ack.fresh||r.ack.expires<=now||r.ack.seq!==frameSequence))throw new LiveError('capture_not_allowed',409);
+  for(const [id,ticket] of r.captures)if(ticket.expires<=now)r.captures.delete(id);
+  if(r.captures.size>=32)throw new LiveError('capture_capacity',429);const captureId=randomUUID(),sequence=r.transport==='https-frames'?r.ack!.seq:undefined;
+  r.captures.set(captureId,{frameSequence:sequence,expires:now+INVITE_MS,committed:false});return {captureId,...(sequence===undefined?{}:{frameSequence:sequence})};
+ }
+ commit(id:string,secret:string,caseId:string,captureId:string,frameSequence?:number){
+  const r=this.room(id,secret,'owner'),ticket=r.captures.get(captureId);if(r.caseId!==caseId)throw new LiveError('wrong_case',403);
+  if(!r.captureAllowed||!ticket||ticket.expires<=this.now()||ticket.frameSequence!==frameSequence||this.now()-r.last.phone>2000)throw new LiveError('capture_not_allowed',409);
+  ticket.committed=true;return {captureId,...(ticket.frameSequence===undefined?{}:{frameSequence:ticket.frameSequence})};
+ }
  stop(id:string,secret:string,role:'owner'|'phone',reason:unknown='manual'){const r=this.room(id,secret,role);this.end(r,role+'_'+endReason(reason));}
  sweep(){const now=this.now();for(const [id,expiry] of this.owners)if(expiry<=now)this.owners.delete(id);for(const [id,event] of this.ended)if(event.until<=now)this.ended.delete(id);for(const r of this.rooms.values()){
   if(r.frame&&now-r.frame.at>=FRAME_TTL_MS)r.frame=undefined;

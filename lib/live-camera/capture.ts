@@ -1,5 +1,5 @@
 import type {CameraPeer,CameraTransport} from './transport.ts';
-export type CapturedFrame={id:string;caseId:string;capturedAt:string;width:number;height:number;image:string;source:'phone-camera'|'synthetic-target';transport?:CameraTransport};
+export type CapturedFrame={id:string;caseId:string;capturedAt:string;width:number;height:number;image:string;source:'phone-camera'|'synthetic-target';transport?:CameraTransport;frameSequence?:number};
 /** The capture surface takes a MediaStream; transport/source selection is outside it. */
 export function observeVideo(video:HTMLVideoElement,stream:MediaStream,peer:CameraPeer){
  video.srcObject=stream;const detach=peer.attachVideo?.(video);void video.play().catch(()=>{});let cancelled=false,callback=0;const canvas=document.createElement('canvas');canvas.width=24;canvas.height=24;const context=canvas.getContext('2d',{willReadFrequently:true});let last=0;
@@ -8,6 +8,7 @@ export function observeVideo(video:HTMLVideoElement,stream:MediaStream,peer:Came
  return()=>{detach?.();cancelled=true;video.cancelVideoFrameCallback(callback);video.srcObject=null;};
 }
 export function captureVideo(video:HTMLVideoElement,peer:CameraPeer,id:string,caseId:string,source:CapturedFrame['source']='phone-camera'):CapturedFrame{
+ if(peer.transport==='https-frames'){if(!peer.confirmedFrame)throw Error('frame_unavailable');return {id,caseId,capturedAt:new Date().toISOString(),source,transport:peer.transport,...peer.confirmedFrame()};}
  if(!peer.canCapture()||video.readyState<2||!video.videoWidth||video.videoWidth>4096||video.videoHeight>4096)throw Error('frame_not_fresh');
  const canvas=document.createElement('canvas');canvas.width=video.videoWidth;canvas.height=video.videoHeight;const context=canvas.getContext('2d');if(!context)throw Error('frame_unavailable');context.drawImage(video,0,0);if(!peer.canCapture())throw Error('frame_not_fresh');return {id,caseId,capturedAt:new Date().toISOString(),width:canvas.width,height:canvas.height,image:canvas.toDataURL('image/png'),source,transport:peer.transport};
 }

@@ -8,7 +8,7 @@ test('local frames require correct roles, separate still consent and acknowledge
   const bytes=jpeg(),upload=s.beginFrame(r.id,p.phoneToken);upload.commit(bytes,1,true);bytes[0]=0;
   assert.throws(()=>s.capture(r.id,owner,caseId));const read=s.beginFrameRead(r.id,owner,0);assert.equal(read.frame?.seq,1);assert.equal(read.frame?.bytes[0],255);assert.equal(read.frame?.width,3);read.release();
   s.acknowledgeFrame(r.id,owner,1);assert.equal(s.poll(r.id,p.phoneToken,'phone',0).receiverReady,true);
-  assert.equal(typeof s.capture(r.id,owner,caseId).captureId,'string');s.consent(r.id,p.phoneToken,false);assert.throws(()=>s.capture(r.id,owner,caseId));
+  assert.equal(typeof s.capture(r.id,owner,caseId,1).captureId,'string');s.consent(r.id,p.phoneToken,false);assert.throws(()=>s.capture(r.id,owner,caseId));
  }finally{s.clear();}
 });
 test('local frame slots enforce rate, size, JPEG dimensions, sequence and one request in flight',()=>{

@@ -41,8 +41,8 @@ export function liveHttp(store:LiveSessions,config:{hosts:string[];phoneOrigin:s
    if(['/lc-api/owner/signal','/lc-api/phone/signal'].includes(url.pathname)&&post){store.signal(id,secret,role,body.kind,body.payload);return reply({ok:true});}
    if(url.pathname==='/lc-api/owner/frame-ack'&&post){if(!config.frames)throw new LiveError('transport_disabled',403);return reply(store.acknowledgeFrame(id,owner,Number(body.seq)));}
    if(url.pathname==='/lc-api/phone/consent'&&post){store.consent(id,phone,body.allowed===true);return reply({ok:true});}
-   if(url.pathname==='/lc-api/owner/capture'&&post)return reply(store.capture(id,owner,String(body.caseId??'')));
-   if(url.pathname==='/lc-api/owner/commit'&&post)return reply(store.commit(id,owner,String(body.caseId??''),String(body.captureId??'')));
+   if(url.pathname==='/lc-api/owner/capture'&&post)return reply(store.capture(id,owner,String(body.caseId??''),body.frameSequence===undefined?undefined:Number(body.frameSequence)));
+   if(url.pathname==='/lc-api/owner/commit'&&post)return reply(store.commit(id,owner,String(body.caseId??''),String(body.captureId??''),body.frameSequence===undefined?undefined:Number(body.frameSequence)));
    if(['/lc-api/owner/stop','/lc-api/phone/stop'].includes(url.pathname)&&post){store.stop(id,secret,role,body.reason);return reply({ok:true});}
    throw new LiveError('not_found',404);
   }catch(error){const known=error instanceof LiveError;reply({error:known?error.code:'request_failed',...(known&&error.reason?{reason:error.reason}:{})},known?error.status:400);}
