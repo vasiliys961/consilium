@@ -3,7 +3,8 @@ import {LocalizedUi,useUiTranslator} from './ConciliumBridge';
 import { useEffect, useState, useRef } from "react";
 import type { DicomSeries, TechnicalDicomMetadata } from "../lib/dicom-series";
 import { decodeDicomPreview } from "../lib/dicom-lite";
-import { buildVisionPrivacyPacket, createPrivacyFrame, markPrivacyReview, pngFromBase64 } from "../lib/vision-privacy";
+import type {VisionPrivacyPacket} from "../lib/vision-privacy";
+import VisionPrivacyPreparation from "./VisionPrivacyPreparation";
 import { runCxrXrvFromOpenedDicom, toSafeXrvScores, XRV_CXR_LABELS, type OriginalXrvCxrResult } from "../lib/xrv-original-cxr";
 import {IndependentImageOpinion} from "./IndependentImageOpinion";
 import type { SanitizedModelReview } from "../lib/sanitized-cloud-review";
@@ -65,10 +66,14 @@ export default function PlainImageAnalysis({ series, files, photos, views, autoS
     const [busy, setBusy] = useState(false);
     const [scores, setScores] = useState<OriginalXrvCxrResult | null>(null);
     const requestPayload=useRef<Record<string,unknown>|null>(null);
+    const [preparation,setPreparation]=useState<{previews:string[];modality:Kind;cxr:OriginalXrvCxrResult|null}|null>(null);
+    const [singleReader,setSingleReader]=useState(true),[sent,setSent]=useState(false);
+    const attempt=useRef(0),active=useRef<AbortController|null>(null);
+    useEffect(()=>()=>{attempt.current++;active.current?.abort();},[]);
     const [editableReport,setEditableReport]=useState("");
     const [report, setReport] = useState<SanitizedModelReview | null>(null);
     const sourceKey = (series?.key ?? "") + ":" + (photos?.map(p => p.id).join(",") ?? "") + ":" + (views?.map(v => v.id).join(",") ?? "");
-    useEffect(() => { setReport(null);setEditableReport("");requestPayload.current=null; setScores(null); setError(""); setStatus(autoStart ? "Готовим снимки…" : ""); }, [sourceKey, autoStart]);
+    useEffect(() => { attempt.current++;active.current?.abort();setBusy(false);setPreparation(null);setSent(false);setReport(null);setEditableReport("");requestPayload.current=null; setScores(null); setError(""); setStatus(autoStart ? "Готовим снимки…" : ""); }, [sourceKey, autoStart]);
     useEffect(() => {
         const controller = new AbortController();
         void fetch("/api/ai/deidentified-openrouter-review", { cache: "no-store", credentials: "same-origin", signal: controller.signal })
@@ -86,14 +91,14 @@ export default function PlainImageAnalysis({ series, files, photos, views, autoS
         });
         return () => controller.abort();
     }, [sourceKey]);
-    async function analyze() {
+    async function prepare() {
         if (busy)
             return;
         setBusy(true);
         setError("");
-        setReport(null);
+        setReport(null);setEditableReport("");setPreparation(null);setSent(false);
         setScores(null);
-        const controller = new AbortController();
+        const controller = new AbortController();active.current=controller;const version=++attempt.current;
         try {
             const frames: (File | {
                 dicom: File;
@@ -153,7 +158,19 @@ export default function PlainImageAnalysis({ series, files, photos, views, autoS
                     }
                 }
             }
-            const packet = buildVisionPrivacyPacket(prepared.map((base64, i) => markPrivacyReview(markPrivacyReview(createPrivacyFrame(pngFromBase64(base64), `frame-${i + 1}`, modality), "pixel", true), "visual", true)), crypto.randomUUID());
+            controller.signal.throwIfAborted();if(version!==attempt.current)return;
+            setPreparation({previews:prepared.map(base64=>'data:image/png;base64,'+base64),modality,cxr});
+            setSingleReader(prepared.length===1);
+            setStatus("Проверьте точные копии перед отправкой.");
+        }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:"Подготовка не выполнена.");}
+        finally{if(version===attempt.current){active.current=null;setBusy(false);}}
+    }
+    async function sendReviewed(packet:VisionPrivacyPacket){
+        if(!preparation||busy||sent)return;
+        if(singleReader&&packet.frames.length!==1)throw Error("Нужен один проверенный кадр.");
+        const controller=new AbortController();active.current=controller;const version=++attempt.current;
+        const cxr=preparation.cxr;setBusy(true);setSent(true);setError("");
+        try{
             setStatus("Argon анализирует выбранные изображения…");
             const ready = await fetch("/api/ai/deidentified-openrouter-review", { cache: "no-store", credentials: "same-origin", signal: controller.signal });
             const readiness: unknown = ready.ok ? await ready.json() : null;
@@ -163,7 +180,7 @@ export default function PlainImageAnalysis({ series, files, photos, views, autoS
             setConnectionNotice(reason);
             if (!live)
                 throw Error(reason);
-            requestPayload.current={packet,acknowledgeClinicianLawfulDisclosure:true,acknowledgeProviderHealthDataTerms:true,acknowledgePixelIdentityReviewed:true,acknowledgeTwoPaidCalls:true,...(cxr?{cxrModelEvidence:toSafeXrvScores(cxr)}:{})};
+            requestPayload.current={packet,acknowledgeClinicianLawfulDisclosure:true,acknowledgeProviderHealthDataTerms:true,acknowledgePixelIdentityReviewed:true,...(singleReader?{singleReader:true,acknowledgeOnePaidCall:true}:{acknowledgeTwoPaidCalls:true}),...(cxr?{cxrModelEvidence:toSafeXrvScores(cxr)}:{})};
             const response = await fetch("/api/ai/deidentified-openrouter-review", {
                 method: "POST", cache: "no-store", credentials: "same-origin", signal: controller.signal,
                 headers: { "Content-Type": "application/json" },
@@ -177,7 +194,7 @@ export default function PlainImageAnalysis({ series, files, photos, views, autoS
             const doc = body as SanitizedModelReview;
             if (doc.schema !== "opus-sanitized-cloud-pilot/v1" || !doc.results?.length || doc.results.length > 2)
                 throw Error("Ответ анализа не разобран.");
-            setReport(doc);setEditableReport(doc.opusSynthesis?.summary??"");
+            controller.signal.throwIfAborted();if(version!==attempt.current)return;setReport(doc);setEditableReport(doc.opusSynthesis?.summary??"");
             setStatus("Готово. Врач сверяет текст с исходным снимком.");
         }
         catch (e) {
@@ -185,19 +202,25 @@ export default function PlainImageAnalysis({ series, files, photos, views, autoS
                 setError(e instanceof Error ? e.message : "Анализ не выполнен.");
         }
         finally {
-            setBusy(false);
+            if(version===attempt.current){active.current=null;setBusy(false);}
         }
     }
+    function cancel(){attempt.current++;active.current?.abort();active.current=null;setPreparation(null);setBusy(false);setStatus("Подготовка или запрос остановлены. Автоматического повтора нет.");}
     useEffect(() => {
         if (autoStart)
-            void analyze();
+            void prepare();
     }, [autoStart, sourceKey]);
     const gemini = report?.results.find(r => r.reviewer === "gemini")?.review;
     const text = editableReport;
     return <section className="cs-geometry" aria-label={__ui("Анализ рентгенограммы или снимка")}>
   <h3><LocalizedUi value={views && views.length > 1 ? "Разбор выбранных проекций" : series ? "Рентгенограмма" : "Снимок PNG или JPEG"}/></h3>
-  <p role="status"><LocalizedUi value={connected === null ? "Проверяем подключение Argon…" : connected ? "Argon подключён. Opus — при расхождении или по запросу." : connectionNotice || "Сеанс анализа сейчас не подтверждён."}/></p>
-  <LocalizedUi value={!autoStart && <button type="button" className="cs-analyze" disabled={busy} onClick={() => void analyze()}><LocalizedUi value={busy ? "Анализ выполняется…" : views && views.length > 1 ? "Анализировать выбранные проекции" : "Анализировать снимок"}/></button>}/>
+  <p role="status"><LocalizedUi value={connected === null ? "Проверяем подключение Argon…" : connected ? "Argon подключён." : connectionNotice || "Сеанс анализа сейчас не подтверждён."}/></p>
+  <LocalizedUi value={!autoStart && <button type="button" className="cs-analyze" disabled={busy} onClick={() => void prepare()}><LocalizedUi value={busy ? "Анализ выполняется…" : "Подготовить копии для анализа"}/></button>}/>
+  {(busy||preparation)&&<button type="button" onClick={cancel}><LocalizedUi value="Отменить подготовку или запрос"/></button>}
+  {preparation&&<>
+   <label><input type="checkbox" checked={singleReader} disabled={busy||sent||preparation.previews.length!==1} onChange={e=>setSingleReader(e.target.checked)}/><LocalizedUi value="Только Argon · один платный вызов, без автоматического второго мнения"/></label>
+   <VisionPrivacyPreparation key={sourceKey+':'+preparation.previews.join('').length} previews={preparation.previews} modality={preparation.modality} originalLocalFileIds={[]} onOpenOriginalSlice={()=>{}} autoStartAfterDetectors requireCloudConsent batchSubmitting={busy} submissionBlocked={sent} reviewedBatchLabel="Отправить проверенные копии · платно" onReviewedBatch={sendReviewed}/>
+  </>}
   <LocalizedUi value={status && <p role="status"><LocalizedUi value={status}/></p>}/>
   <LocalizedUi value={error && <p role="alert"><LocalizedUi value={error}/></p>}/>
   <LocalizedUi value={scores && <div><LocalizedUi value={XRV_CXR_LABELS.map(label => <p key={label}><strong><LocalizedUi value={label}/></strong>: <LocalizedUi value={scores.labels[label].toFixed(3)}/></p>)}/>
@@ -205,6 +228,6 @@ export default function PlainImageAnalysis({ series, files, photos, views, autoS
   <LocalizedUi value={gemini && <div><h3>Argon</h3><LocalizedUi value={gemini.observations.map(item => <p key={item.id}><strong><LocalizedUi value={item.anatomy}/>.</strong> <LocalizedUi value={item.sign}/> <LocalizedUi value={item.uncertainty}/></p>)}/>
    <LocalizedUi value={gemini.limitations.map(item => <p key={item}><LocalizedUi value={item}/></p>)}/></div>}/>
   <LocalizedUi value={report?.opusSynthesis && <div><h3><LocalizedUi value={"Основное заключение Argon"}/></h3><textarea data-concilium-report="true" data-concilium-report-language={report?.outputLanguage} aria-label={__ui("Основное заключение Argon")} style={{width:"100%",fontSize:17}} rows={14} value={editableReport} onChange={e=>setEditableReport(e.target.value)}/></div>}/>
-   {report&&<IndependentImageOpinion key={sourceKey} result={report} payload={requestPayload.current} onResult={setReport}/>}
+   {report&&!singleReader&&<IndependentImageOpinion key={sourceKey} result={report} payload={requestPayload.current} onResult={setReport}/>}
 </section>;
 }

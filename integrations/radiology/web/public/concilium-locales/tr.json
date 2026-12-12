@@ -3407,5 +3407,14 @@
   "Проекция добавлена. Откройте ещё одну рентгенограмму — она встанет рядом.": "Projeksiyon eklendi. Yan yana karşılaştırmak için başka bir radyografi açın.",
   "В сравнении {0} проекция. Следующую можно открыть отдельно.": "Karşılaştırılan projeksiyonlar: {0}. Bir başkasını ayrı açabilirsiniz.",
   "В сравнении {0} проекции. Следующую можно открыть отдельно.": "Karşılaştırılan projeksiyonlar: {0}. Bir başkasını ayrı açabilirsiniz.",
-  "В сравнении {0} проекций. Следующую можно открыть отдельно.": "Karşılaştırılan projeksiyonlar: {0}. Bir başkasını ayrı açabilirsiniz."
+  "В сравнении {0} проекций. Следующую можно открыть отдельно.": "Karşılaştırılan projeksiyonlar: {0}. Bir başkasını ayrı açabilirsiniz.",
+  "Подготовить копии для анализа": "Analiz için kopyaları hazırla",
+  "Отменить подготовку или запрос": "Hazırlığı veya isteği iptal et",
+  "Только Argon · один платный вызов, без автоматического второго мнения": "Yalnızca Argon · tek ücretli çağrı, otomatik ikinci görüş yok",
+  "Проверьте точные копии перед отправкой.": "Göndermeden önce birebir kopyaları inceleyin.",
+  "Отправить проверенные копии · платно": "İncelenen kopyaları gönder · ücretli",
+  "Разрешаю платный анализ этих точных проверенных копий через OpenRouter. Я вправе передать их на условиях провайдера; после изменения копий разрешение нужно дать заново.": "Bu incelenmiş birebir kopyaların OpenRouter üzerinden ücretli analizini onaylıyorum. Sağlayıcı koşulları uyarınca bunları paylaşma yetkim var; değişiklikten sonra yeniden onay gerekir.",
+  "Подготовка или запрос остановлены. Автоматического повтора нет.": "Hazırlık veya istek durduruldu. Otomatik yeniden deneme yok.",
+  "Argon подключён.": "Argon bağlı.",
+  "Анализируются проверенные кадры…": "İncelenmiş kareler analiz ediliyor…"
 }

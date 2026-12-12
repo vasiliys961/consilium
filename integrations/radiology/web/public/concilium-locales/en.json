@@ -3424,5 +3424,14 @@
   "Проекция добавлена. Откройте ещё одну рентгенограмму — она встанет рядом.": "Projection added. Open another radiograph to compare it beside this one.",
   "В сравнении {0} проекция. Следующую можно открыть отдельно.": "Comparison projections: {0}. You can open another one separately.",
   "В сравнении {0} проекции. Следующую можно открыть отдельно.": "Comparison projections: {0}. You can open another one separately.",
-  "В сравнении {0} проекций. Следующую можно открыть отдельно.": "Comparison projections: {0}. You can open another one separately."
+  "В сравнении {0} проекций. Следующую можно открыть отдельно.": "Comparison projections: {0}. You can open another one separately.",
+  "Подготовить копии для анализа": "Prepare copies for analysis",
+  "Отменить подготовку или запрос": "Cancel preparation or request",
+  "Только Argon · один платный вызов, без автоматического второго мнения": "Argon only · one paid call, no automatic second opinion",
+  "Проверьте точные копии перед отправкой.": "Review the exact copies before sending.",
+  "Отправить проверенные копии · платно": "Send reviewed copies · paid",
+  "Разрешаю платный анализ этих точных проверенных копий через OpenRouter. Я вправе передать их на условиях провайдера; после изменения копий разрешение нужно дать заново.": "I approve paid analysis of these exact reviewed copies through OpenRouter. I am entitled to share them under the provider terms; changing the copies requires renewed approval.",
+  "Подготовка или запрос остановлены. Автоматического повтора нет.": "Preparation or request stopped. No automatic retry.",
+  "Argon подключён.": "Argon connected.",
+  "Анализируются проверенные кадры…": "Analysing reviewed frames…"
 }

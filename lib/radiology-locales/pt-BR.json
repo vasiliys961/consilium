@@ -3385,5 +3385,14 @@
   "OCR отметил возможные надписи. Скройте персональные данные или подтвердите, что отмеченные надписи не идентифицируют пациента.": "O OCR marcou possíveis textos. Oculte os dados pessoais ou confirme que o texto marcado não identifica o paciente.",
   "Запрос уже отправлен; автоматического повтора нет": "Solicitação já enviada; sem nova tentativa automática",
   "Ответ модели ссылается на другой снимок или не подтверждает проверенный кадр. HTTP 502. Автоматического повторного запроса нет.": "O modelo se refere a outra imagem ou não confirma o quadro revisado. HTTP 502. Sem nova tentativa automática.",
-  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "O formato das observações do modelo falhou na validação. A descrição não foi salva. HTTP 502. Sem nova tentativa automática."
+  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "O formato das observações do modelo falhou na validação. A descrição não foi salva. HTTP 502. Sem nova tentativa automática.",
+  "Подготовить копии для анализа": "Preparar cópias para análise",
+  "Отменить подготовку или запрос": "Cancelar preparação ou solicitação",
+  "Только Argon · один платный вызов, без автоматического второго мнения": "Somente Argon · uma chamada paga, sem segunda opinião automática",
+  "Проверьте точные копии перед отправкой.": "Revise as cópias exatas antes do envio.",
+  "Отправить проверенные копии · платно": "Enviar cópias revisadas · pago",
+  "Разрешаю платный анализ этих точных проверенных копий через OpenRouter. Я вправе передать их на условиях провайдера; после изменения копий разрешение нужно дать заново.": "Autorizo a análise paga destas cópias exatas revisadas pelo OpenRouter. Tenho direito de compartilhá-las nos termos do provedor; alterações exigem nova autorização.",
+  "Подготовка или запрос остановлены. Автоматического повтора нет.": "Preparação ou solicitação interrompida. Sem repetição automática.",
+  "Argon подключён.": "Argon conectado.",
+  "Анализируются проверенные кадры…": "Analisando os quadros revisados…"
 }

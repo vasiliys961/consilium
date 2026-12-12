@@ -3385,5 +3385,14 @@
   "OCR отметил возможные надписи. Скройте персональные данные или подтвердите, что отмеченные надписи не идентифицируют пациента.": "OCR marked possible text. Hide personal data or confirm that the marked text does not identify the patient.",
   "Запрос уже отправлен; автоматического повтора нет": "Request already sent; no automatic retry",
   "Ответ модели ссылается на другой снимок или не подтверждает проверенный кадр. HTTP 502. Автоматического повторного запроса нет.": "The model refers to another image or does not confirm the reviewed frame. HTTP 502. No automatic retry.",
-  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "The model observation format failed validation. The description was not saved. HTTP 502. No automatic retry."
+  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "The model observation format failed validation. The description was not saved. HTTP 502. No automatic retry.",
+  "Подготовить копии для анализа": "Prepare copies for analysis",
+  "Отменить подготовку или запрос": "Cancel preparation or request",
+  "Только Argon · один платный вызов, без автоматического второго мнения": "Argon only · one paid call, no automatic second opinion",
+  "Проверьте точные копии перед отправкой.": "Review the exact copies before sending.",
+  "Отправить проверенные копии · платно": "Send reviewed copies · paid",
+  "Разрешаю платный анализ этих точных проверенных копий через OpenRouter. Я вправе передать их на условиях провайдера; после изменения копий разрешение нужно дать заново.": "I approve paid analysis of these exact reviewed copies through OpenRouter. I am entitled to share them under the provider terms; changing the copies requires renewed approval.",
+  "Подготовка или запрос остановлены. Автоматического повтора нет.": "Preparation or request stopped. No automatic retry.",
+  "Argon подключён.": "Argon connected.",
+  "Анализируются проверенные кадры…": "Analysing reviewed frames…"
 }

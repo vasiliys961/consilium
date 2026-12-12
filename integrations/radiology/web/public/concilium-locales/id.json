@@ -3407,5 +3407,14 @@
   "Проекция добавлена. Откройте ещё одну рентгенограмму — она встанет рядом.": "Proyeksi ditambahkan. Buka radiograf lain untuk membandingkan berdampingan.",
   "В сравнении {0} проекция. Следующую можно открыть отдельно.": "Proyeksi pembanding: {0}. Anda dapat membuka yang lain secara terpisah.",
   "В сравнении {0} проекции. Следующую можно открыть отдельно.": "Proyeksi pembanding: {0}. Anda dapat membuka yang lain secara terpisah.",
-  "В сравнении {0} проекций. Следующую можно открыть отдельно.": "Proyeksi pembanding: {0}. Anda dapat membuka yang lain secara terpisah."
+  "В сравнении {0} проекций. Следующую можно открыть отдельно.": "Proyeksi pembanding: {0}. Anda dapat membuka yang lain secara terpisah.",
+  "Подготовить копии для анализа": "Siapkan salinan untuk analisis",
+  "Отменить подготовку или запрос": "Batalkan persiapan atau permintaan",
+  "Только Argon · один платный вызов, без автоматического второго мнения": "Hanya Argon · satu panggilan berbayar, tanpa pendapat kedua otomatis",
+  "Проверьте точные копии перед отправкой.": "Periksa salinan yang persis sebelum dikirim.",
+  "Отправить проверенные копии · платно": "Kirim salinan yang diperiksa · berbayar",
+  "Разрешаю платный анализ этих точных проверенных копий через OpenRouter. Я вправе передать их на условиях провайдера; после изменения копий разрешение нужно дать заново.": "Saya menyetujui analisis berbayar atas salinan persis yang diperiksa ini melalui OpenRouter. Saya berhak membagikannya sesuai ketentuan penyedia; perubahan memerlukan persetujuan baru.",
+  "Подготовка или запрос остановлены. Автоматического повтора нет.": "Persiapan atau permintaan dihentikan. Tidak ada pengulangan otomatis.",
+  "Argon подключён.": "Argon terhubung.",
+  "Анализируются проверенные кадры…": "Menganalisis bingkai yang diperiksa…"
 }

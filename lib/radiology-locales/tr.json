@@ -3385,5 +3385,14 @@
   "OCR отметил возможные надписи. Скройте персональные данные или подтвердите, что отмеченные надписи не идентифицируют пациента.": "OCR olası metinleri işaretledi. Kişisel verileri gizleyin veya işaretlenen metnin hastayı tanımlamadığını onaylayın.",
   "Запрос уже отправлен; автоматического повтора нет": "İstek zaten gönderildi; otomatik yeniden deneme yok",
   "Ответ модели ссылается на другой снимок или не подтверждает проверенный кадр. HTTP 502. Автоматического повторного запроса нет.": "Model başka bir görüntüye atıfta bulunuyor veya incelenen kareyi doğrulamıyor. HTTP 502. Otomatik yeniden deneme yok.",
-  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "Model gözlemlerinin biçimi doğrulamadan geçemedi. Açıklama kaydedilmedi. HTTP 502. Otomatik yeniden deneme yok."
+  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "Model gözlemlerinin biçimi doğrulamadan geçemedi. Açıklama kaydedilmedi. HTTP 502. Otomatik yeniden deneme yok.",
+  "Подготовить копии для анализа": "Analiz için kopyaları hazırla",
+  "Отменить подготовку или запрос": "Hazırlığı veya isteği iptal et",
+  "Только Argon · один платный вызов, без автоматического второго мнения": "Yalnızca Argon · tek ücretli çağrı, otomatik ikinci görüş yok",
+  "Проверьте точные копии перед отправкой.": "Göndermeden önce birebir kopyaları inceleyin.",
+  "Отправить проверенные копии · платно": "İncelenen kopyaları gönder · ücretli",
+  "Разрешаю платный анализ этих точных проверенных копий через OpenRouter. Я вправе передать их на условиях провайдера; после изменения копий разрешение нужно дать заново.": "Bu incelenmiş birebir kopyaların OpenRouter üzerinden ücretli analizini onaylıyorum. Sağlayıcı koşulları uyarınca bunları paylaşma yetkim var; değişiklikten sonra yeniden onay gerekir.",
+  "Подготовка или запрос остановлены. Автоматического повтора нет.": "Hazırlık veya istek durduruldu. Otomatik yeniden deneme yok.",
+  "Argon подключён.": "Argon bağlı.",
+  "Анализируются проверенные кадры…": "İncelenmiş kareler analiz ediliyor…"
 }

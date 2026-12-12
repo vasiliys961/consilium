@@ -1,6 +1,7 @@
 "use client";
 import {LocalizedUi,useUiTranslator} from './ConciliumBridge';
 import { useEffect, useRef, useState } from "react";
+import {privacyConsentBinding} from '../lib/privacy-consent-binding';
 import { buildVisionPrivacyPacket, createPrivacyFrame, markPrivacyReview, pngFromBase64, validatePrivacyRectangle, type PrivacyFrame, type PrivacyRectangle } from "../lib/vision-privacy";
 import { redactPrivacyRegions, validatePrivacyRaster } from "../lib/vision-privacy-browser";
 import { scanPrivacyText, type PrivacyOcrResult } from "../lib/privacy-ocr";
@@ -19,7 +20,7 @@ const actionLabels: Record<PrivacyAction["kind"], string> = { redacted: "Скр�
     "ocr-completed": "OCR завершён", "ocr-cancelled": "OCR отменён", "ocr-failed": "OCR не завершён",
     "text-retained": "Надписи оставлены по ручной отметке", "review-set": "Ручная проверка", "copy-restored": "Копия восстановлена · проверки сняты" };
 /** OCR reads same-origin fixed assets only. No image upload or recognized-text export. */
-export default function VisionPrivacyPreparation({ previews, modality, originalLocalFileIds, onOpenOriginalSlice, specialistFacts, specialistLocalBinding, localLaa950, originalDetectorEvidence = null, originalCxrEvidence = null, frameRelativeClnEvidence = null, autoStartAfterDetectors = false, primaryAnalysisStage = "idle", onReviewedBatch, batchSubmitting = false, initialPreparation, simple = false, submissionBlocked = false, reviewedBatchLabel = "Кадры проверены — продолжить анализ серии" }: {
+export default function VisionPrivacyPreparation({ previews, modality, originalLocalFileIds, onOpenOriginalSlice, specialistFacts, specialistLocalBinding, localLaa950, originalDetectorEvidence = null, originalCxrEvidence = null, frameRelativeClnEvidence = null, autoStartAfterDetectors = false, primaryAnalysisStage = "idle", onReviewedBatch, batchSubmitting = false, initialPreparation, requireCloudConsent = false, simple = false, submissionBlocked = false, reviewedBatchLabel = "Кадры проверены — продолжить анализ серии" }: {
     previews: readonly (string | undefined)[];
     modality: string;
     originalLocalFileIds: readonly string[];
@@ -34,13 +35,17 @@ export default function VisionPrivacyPreparation({ previews, modality, originalL
     primaryAnalysisStage?: "idle" | "running" | "completed" | "vision-only" | "cancelled";
     onReviewedBatch?: (packet: ReturnType<typeof buildVisionPrivacyPacket>, preparation?: import("../lib/auto-privacy-preparation").AutomaticPrivacyPreparation) => Promise<void>;
     batchSubmitting?: boolean;
+    requireCloudConsent?: boolean;
     simple?: boolean;
     submissionBlocked?: boolean;
     reviewedBatchLabel?: string;
     initialPreparation?: import("../lib/auto-privacy-preparation").AutomaticPrivacyPreparation;
 }) {
     const __ui = useUiTranslator();
+    const [cloudConsentBinding,setCloudConsentBinding]=useState<string|null>(null);
     const [frames, setFrames] = useState<PrivacyFrame[]>([]), [selected, setSelected] = useState(0);
+    const consentBinding=privacyConsentBinding(frames);
+    const cloudConsent=frames.length>0&&cloudConsentBinding===consentBinding;
     const [redactionMode, setRedactionMode] = useState(false);
     const dragStart = useRef<{
         x: number;
@@ -77,7 +82,7 @@ export default function VisionPrivacyPreparation({ previews, modality, originalL
         }
         if (!autoStartAfterDetectors || autoAttempt.current === previews || !previews.length || previews.some(p => !p?.startsWith("data:image/png;base64,")))
             return;
-        if (!["CT", "MR", "CR", "DX"].includes(modality))
+        if (!["CT", "MR", "CR", "DX", "IMG"].includes(modality))
             return;
         autoAttempt.current = previews;
         const controller = new AbortController();
@@ -87,7 +92,7 @@ export default function VisionPrivacyPreparation({ previews, modality, originalL
         setOcrBusy(true);
         setError("");
         setOcrNotice("Подготавливаем PNG и проверяем OCR всех выбранных кадров локально, без закрашивания анатомии…");
-        void autoPrepareVisionPrivacy(previews, modality as "CT" | "MR" | "CR" | "DX", controller.signal, notice => {
+        void autoPrepareVisionPrivacy(previews, modality as "CT" | "MR" | "CR" | "DX" | "IMG", controller.signal, notice => {
             if (version === generation.current && !controller.signal.aborted)
                 setOcrNotice(notice);
         }, { autoRedact: false }).then(result => {
@@ -158,9 +163,9 @@ export default function VisionPrivacyPreparation({ previews, modality, originalL
         setJournal(next);
     };
     const initialCopies = () => {
-        if (!["CT", "MR", "CR", "DX"].includes(modality) || !previews.length || previews.length > 4 || previews.some(p => !p?.startsWith("data:image/png;base64,")))
+        if (!["CT", "MR", "CR", "DX", "IMG"].includes(modality) || !previews.length || previews.length > 4 || previews.some(p => !p?.startsWith("data:image/png;base64,")))
             throw new Error("Сначала дождитесь локальных PNG-миниатюр всех выбранных срезов.");
-        return previews.map((url, i) => createPrivacyFrame(pngFromBase64(url!.split(",")[1]), `frame-${i + 1}`, modality as "CT" | "MR" | "CR" | "DX"));
+        return previews.map((url, i) => createPrivacyFrame(pngFromBase64(url!.split(",")[1]), `frame-${i + 1}`, modality as "CT" | "MR" | "CR" | "DX" | "IMG"));
     };
     const prepare = () => {
         ++generation.current;
@@ -527,8 +532,9 @@ export default function VisionPrivacyPreparation({ previews, modality, originalL
       {!simple && technicalStatus}
     </>}/>
     {simple && <details className="ora-privacy-technical"><summary><LocalizedUi value="Техническая панель"/></summary>{technicalRestore}{technicalOcr}{technicalStatus}</details>}
-    <LocalizedUi value={frames.length > 0 && onReviewedBatch && <button type="button" disabled={!pilotReady || batchSubmitting || submissionBlocked} onClick={() => void onReviewedBatch(makePilotPacket(), { frames, ocr, journal: journalRef.current!, unresolved: 0, redacted: frames.reduce((sum, f) => sum + f.redactions.length, 0) }).catch(e => setError(e instanceof Error ? e.message : "Пакет не обработан."))}>
-      <LocalizedUi value={batchSubmitting ? "Gemini анализирует проверенные кадры…" : submissionBlocked ? "Запрос уже отправлен; автоматического повтора нет" : reviewedBatchLabel}/>
+    {requireCloudConsent&&<label><input type="checkbox" checked={cloudConsent} disabled={!pilotReady||batchSubmitting||submissionBlocked} onChange={e=>setCloudConsentBinding(e.target.checked?consentBinding:null)}/><LocalizedUi value="Разрешаю платный анализ этих точных проверенных копий через OpenRouter. Я вправе передать их на условиях провайдера; после изменения копий разрешение нужно дать заново."/></label>}
+    <LocalizedUi value={frames.length > 0 && onReviewedBatch && <button type="button" disabled={!pilotReady || batchSubmitting || submissionBlocked || requireCloudConsent&&!cloudConsent} onClick={() => {if(requireCloudConsent&&!cloudConsent)return;void onReviewedBatch(makePilotPacket(), { frames, ocr, journal: journalRef.current!, unresolved: 0, redacted: frames.reduce((sum, f) => sum + f.redactions.length, 0) }).catch(e => setError(e instanceof Error ? e.message : "Пакет не обработан."));}}>
+      <LocalizedUi value={batchSubmitting ? "Анализируются проверенные кадры…" : submissionBlocked ? "Запрос уже отправлен; автоматического повтора нет" : reviewedBatchLabel}/>
     </button>}/>
     <LocalizedUi value={frames.length > 0 && !onReviewedBatch && <DeidentifiedOpenRouterPanel key={frames.map(f => f.sha256).join(":")} enabledByLocalChecks={pilotReady} autoConnect={autoStartAfterDetectors} primaryAnalysisStage={primaryAnalysisStage} exactReviewedHashes={frames.map(f => ({ imageId: f.frameId, sha256: f.sha256 }))} prepareReviewedPacket={makePilotPacket} originalLocalFileIds={originalLocalFileIds} specialistFacts={specialistFacts} originalDetectorEvidence={originalDetectorEvidence} frameRelativeClnEvidence={frameRelativeClnEvidence} originalCxrEvidence={originalCxrEvidence} localLaa950={localLaa950} specialistLocalBinding={specialistLocalBinding} onOpenOriginalSlice={onOpenOriginalSlice}/>}/>
     </fieldset>

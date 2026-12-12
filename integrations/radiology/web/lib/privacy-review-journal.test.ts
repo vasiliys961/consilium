@@ -279,3 +279,10 @@ test("changed or restored copies revoke readiness and invalid metadata cannot be
   for(const frames of [[frame(),frame()],Array(5).fill(frame()),[{...frame(),width:Infinity}],[{...frame(),frameId:"patient-filename"}]])
     assert.throws(()=>assessPrivacyReadiness({...input,frames}));
 });
+
+test('plain PNG readiness retains unreviewed status and consent changes with pixels, masks or manual checks',async()=>{
+ const {privacyConsentBinding}=await import('./privacy-consent-binding.ts');
+ const f=createPrivacyFrame(png(),'frame-1','IMG');
+ const status=assessPrivacyReadiness({frames:[f],ocr:{},keptText:{},busy:false});assert.equal(status.localReviewDone,false);assert.equal(status.frames[0].modality,'IMG');
+ const binding=privacyConsentBinding([f]);assert.notEqual(binding,privacyConsentBinding([{...f,redactions:[rect]}]));assert.notEqual(binding,privacyConsentBinding([markPrivacyReview(f,'pixel',true)]));assert.notEqual(binding,privacyConsentBinding([{...f,sha256:'f'.repeat(64)}]));assert.equal(binding,privacyConsentBinding([structuredClone(f)]));
+});

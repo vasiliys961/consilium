@@ -3407,5 +3407,14 @@
   "Проекция добавлена. Откройте ещё одну рентгенограмму — она встанет рядом.": "Projection ajoutée. Ouvrez une autre radiographie pour les comparer côte à côte.",
   "В сравнении {0} проекция. Следующую можно открыть отдельно.": "Projections comparées : {0}. Vous pouvez en ouvrir une autre séparément.",
   "В сравнении {0} проекции. Следующую можно открыть отдельно.": "Projections comparées : {0}. Vous pouvez en ouvrir une autre séparément.",
-  "В сравнении {0} проекций. Следующую можно открыть отдельно.": "Projections comparées : {0}. Vous pouvez en ouvrir une autre séparément."
+  "В сравнении {0} проекций. Следующую можно открыть отдельно.": "Projections comparées : {0}. Vous pouvez en ouvrir une autre séparément.",
+  "Подготовить копии для анализа": "Préparer les copies pour analyse",
+  "Отменить подготовку или запрос": "Annuler la préparation ou la demande",
+  "Только Argon · один платный вызов, без автоматического второго мнения": "Argon seul · un appel payant, sans second avis automatique",
+  "Проверьте точные копии перед отправкой.": "Vérifiez les copies exactes avant l’envoi.",
+  "Отправить проверенные копии · платно": "Envoyer les copies vérifiées · payant",
+  "Разрешаю платный анализ этих точных проверенных копий через OpenRouter. Я вправе передать их на условиях провайдера; после изменения копий разрешение нужно дать заново.": "J’autorise l’analyse payante de ces copies exactes vérifiées via OpenRouter. Je suis habilité à les partager selon les conditions du fournisseur ; toute modification exige une nouvelle autorisation.",
+  "Подготовка или запрос остановлены. Автоматического повтора нет.": "Préparation ou demande arrêtée. Aucun nouvel essai automatique.",
+  "Argon подключён.": "Argon connecté.",
+  "Анализируются проверенные кадры…": "Analyse des images vérifiées…"
 }
