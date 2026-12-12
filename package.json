@@ -25,7 +25,8 @@
     "test:hub:bridge": "dotnet run --project native/hub-universal/Tests/HubBridge.Tests.csproj",
     "setup:dictation": "node --require ./scripts/openrouter-only.cjs scripts/setup-local-whisper.mjs",
     "dev:live-camera": "node --require ./scripts/openrouter-only.cjs --experimental-strip-types scripts/live-camera/start.mjs",
-    "test:live-camera": "node --require ./scripts/openrouter-only.cjs --experimental-strip-types --test lib/live-camera*.test.ts"
+    "test:live-camera": "node --require ./scripts/openrouter-only.cjs --experimental-strip-types --test lib/live-camera*.test.ts",
+    "dev:protocol": "node --require ./scripts/openrouter-only.cjs scripts/protocol-preview.mjs"
   },
   "dependencies": {
     "@noble/hashes": "2.4.0",

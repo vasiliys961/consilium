@@ -18,13 +18,14 @@ const PREVIEW = Object.freeze({
   protocolEn: 3212,
   translator: 3213,
 });
+const PROTOCOL_PREVIEW = Object.freeze({app:3257,phone:3258,radiology:3260,protocolRu:3261,protocolEn:3262,translator:3263});
 export type LocalService = keyof typeof PRIMARY;
 
 export function isPreviewInstance(): boolean {
   return process.env.NEXT_PUBLIC_CONCILIUM_PREVIEW === '1';
 }
 export function localPorts() {
-  return isPreviewInstance() ? PREVIEW : PRIMARY;
+  return process.env.NEXT_PUBLIC_CONCILIUM_PROTOCOL_PREVIEW==='1'?PROTOCOL_PREVIEW:isPreviewInstance()?PREVIEW:PRIMARY;
 }
 export function localOrigin(service: LocalService): string {
   return `http://127.0.0.1:${localPorts()[service]}`;
@@ -36,4 +37,4 @@ export function allowedAppOrigin(origin: string | null): boolean {
 }
 
 /** Reserve BOTH the main and Preview port sets to avoid opening app or bridge services as standalone Radiology. */
-export function reservedLocalPorts():number[]{return [...Object.values(PRIMARY),...Object.values(PREVIEW)];}
+export function reservedLocalPorts():number[]{return [...Object.values(PRIMARY),...Object.values(PREVIEW),...Object.values(PROTOCOL_PREVIEW)];}
