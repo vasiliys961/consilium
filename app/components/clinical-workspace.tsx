@@ -6,7 +6,7 @@ import {CaseDecisionNote} from './case-decision-note';
 import {ProtocolExtensionLink} from './protocol-extension-link';
 import {caseBatchText} from '@/lib/case-batch-copy';
 import {expandCaseBatch} from '@/lib/case-batch-intake';
-import {MaterialThumbnail} from './material-thumbnail';
+import {MaterialSourceView} from './material-source-view';
 import {caseTurnPlan,caseDiscussionInput,retainedCaseReadings,retainedCaseReferences} from '@/lib/case-turn';
 import {latestCaseSummary,pendingCaseMaterials,caseAnalysisModel,hasCaseAnalysisInput,observationSnapshot,pendingObservations,saveCaseFollowup} from '@/lib/case-followup';
 import {caseSourceLinks} from '@/lib/case-source-links';
@@ -354,7 +354,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         return files.map(file=>{
             const tool=materialModule(file,owner);
             const target=(module:string)=>moduleHref(module,owner.id)+'&material='+encodeURIComponent(materialKey(file));
-            return <div className={styles.fileRow} key={materialKey(file)}><MaterialThumbnail file={file}/>
+            return <div className={styles.fileRow} key={materialKey(file)}><MaterialSourceView file={file} disabled={busy}/>
                 <div><label><input type="checkbox" checked={file.includeInAnalysis!==false} disabled={busy||owner.status==='closed'} onChange={e=>update({files:owner.files.map(f=>materialKey(f)===materialKey(file)?{...f,includeInAnalysis:e.target.checked}:f)})}/>{t('Будет использован в разборе')}</label><strong>{file.name}</strong><small>{Math.round((file.bytes||0)/1024)} {t('КБ')}</small></div>
                 {tool&&<button type="button" disabled={busy||uploading||saving} onClick={()=>void openMaterial(target(tool.id))}>{t(tool.label)}</button>}
                 {tool?.id==='images'&&<button type="button" disabled={busy||uploading||saving} onClick={()=>void openMaterial(target('ultrasound'))}>{t('Открыть как УЗИ')}</button>}
@@ -702,13 +702,13 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         <CaseVoiceInput key={current.id+'-voice-question'} onUsage={receipt=>{setCurrent(value=>value?.id===current.id?{...value,speechReceipts:[...(value.speechReceipts??[]),receipt],updated:new Date().toISOString()}:value);setDirty(true);}} disabled={busy||uploading||current.status==='closed'} onText={text=>setCaseQuestion(previous=>[(previous||(!current.analyses.length?current.question:'')).trim(),text].filter(Boolean).join('\n'))}/>
        {runControls()}
       </section>
-      <details key={current.id+':materials:'+current.analyses.length} className={styles.composerMaterials} open={pendingCaseMaterials(current).length>0}>
-       <summary>{c('materialOptions')} · {current.files.length+(current.library?.length??0)}{pendingCaseMaterials(current).length>0?' · +'+pendingCaseMaterials(current).length:''}</summary>
-       <div><h2>{t("Материалы и источники")}</h2><h3>{t("Исследования и документы")}</h3><details><summary>{t("Поддерживаемые форматы")}</summary><p className={styles.muted}>{t("PDF, DOCX, XLSX, TXT, CSV, XML, JSON, VCF, JPG/PNG/WebP, TIFF, DICOM, ZIP, цифровая ЭКГ, короткое аудио и видео. До 24 МБ на файл. DICOM для Opus Radiology — до 64 МБ на файл. До 40 МБ на запрос с учётом подготовки и кодирования. Книги до 250 МБ добавляйте в Личную библиотеку.")}</p></details><div hidden={!mainView}><CaseMaterialIntake key={current.id} caseId={current.id} disabled={busy||uploading||current.status==='closed'} onFiles={files=>addFiles(files)}/></div><p className={styles.muted}>{t('По кнопке разбора исследования обрабатываются внутри случая. Проверьте подготовленные материалы один раз перед отправкой. Для DICOM оцениваются только доступные кадры; ограничения будут в ответе.')}</p><div className={styles.actions}>
+      <section className={styles.composerMaterials} aria-label={c('materialOptions')}>
+       <header className={styles.materialsHeading}><h2>{c('materialOptions')}</h2><span>{current.files.length+(current.library?.length??0)}</span></header><p className={styles.materialsHint}>{c('materialsHint')}</p>
+       <div><h3>{t("Исследования и документы")}</h3><details><summary>{t("Поддерживаемые форматы")}</summary><p className={styles.muted}>{t("PDF, DOCX, XLSX, TXT, CSV, XML, JSON, VCF, JPG/PNG/WebP, TIFF, DICOM, ZIP, цифровая ЭКГ, короткое аудио и видео. До 24 МБ на файл. DICOM для Opus Radiology — до 64 МБ на файл. До 40 МБ на запрос с учётом подготовки и кодирования. Книги до 250 МБ добавляйте в Личную библиотеку.")}</p></details><div hidden={!mainView}><CaseMaterialIntake key={current.id} caseId={current.id} disabled={busy||uploading||current.status==='closed'} onFiles={files=>addFiles(files)}/></div><p className={styles.muted}>{t('По кнопке разбора исследования обрабатываются внутри случая. Проверьте подготовленные материалы один раз перед отправкой. Для DICOM оцениваются только доступные кадры; ограничения будут в ответе.')}</p><div className={styles.actions}>
 
       <button type="button" disabled={busy||uploading||saving} onClick={()=>void openMaterial(moduleHref('scanner',current.id))}>{t('Открыть папку приёма файлов')}</button>
     </div><p className={styles.muted}>{t('Рекомендации можно найти по теме случая. Для загруженных книг и руководств используйте Личную библиотеку.')}</p>
-    {renderMaterialRows(current,current.analyses.length?current.files.filter(file=>pendingCaseMaterials(current).includes(file)):current.files)}{current.analyses.length>0&&<details><summary>{c('oldMaterials')} · {current.files.filter(file=>!pendingCaseMaterials(current).includes(file)).length}</summary>{renderMaterialRows(current,current.files.filter(file=>!pendingCaseMaterials(current).includes(file)))}</details>}<>{current.files.filter(f=>/\.vcf(?:\.gz)?$/i.test(f.name)).map(f=><GeneticExtraction key={f.sha256} file={f}/>)}</>
+    <div className={styles.materialsList}>{renderMaterialRows(current,current.files)}</div><>{current.files.filter(f=>/\.vcf(?:\.gz)?$/i.test(f.name)).map(f=><GeneticExtraction key={f.sha256} file={f}/>)}</>
         <h3>{t("Книги, руководства и ссылки")}</h3><div className={styles.actions}><button disabled={busy||saving} onClick={openGuidelinesForCase}>{t('Подобрать рекомендации')}</button><button disabled={busy||saving} onClick={()=>void openMaterial(moduleHref('library',current.id))}>{t('Личная библиотека')}</button><button disabled={busy||saving} onClick={()=>void openMaterial(moduleHref('link-collection',current.id)+'&lookup=1')}>{t('Поиск публикаций и ссылки')}</button></div><ul>{caseSourceLinks(current.events).map(url=><li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{url}</a> · {t(current.library?.some(file=>file.referenceSource?.url===url)?'Аннотация':'Только ссылка')}</li>)}</ul><p>{t("Ссылка не означает, что документ прочитан.")}</p><details className={helpStyles.referencePanel} onToggle={event=>setLibraryPickerOpen(event.currentTarget.open)}><summary>{t("Выбрать источник из библиотеки")}</summary>{libraryPickerOpen&&<LibrarySuggestions caseId={current.id} allowImport renderSelectedBook={book=><EcgAtlas key={book.id} book={book} files={current.files} locale={answerLocale} training={training} disabled={busy||uploading||current.status==='closed'}/>} onOptionsChange={setLibraryOptions} key={current.id} context={caseLibraryContext(current)} query={caseLibraryQuery(current,caseQuestion)} onSelectionChange={(files,question)=>setSelectedLibrary({caseId:current.id,question,files})} disabled={busy||uploading||current.status==='closed'}/>}{libraryOptions.enabled&&selectedLibrary.files.length>0&&
           <button type="button" disabled={busy||uploading||saving||current.status==='closed'} onClick={()=>void pinLibraryPages()}>{t('Закрепить выбранные страницы в случае')}</button>}</details>
         {current.library?.map((file, i) => <div className={styles.fileRow} key={file.sha256}><span>{file.name} · {t(file.referenceSource?'Аннотация':'Фрагмент прикреплён')}</span><label><input type="checkbox" checked={file.includeInAnalysis!==false} disabled={busy} onChange={e=>update({library:current.library?.map((f,j)=>j===i?{...f,includeInAnalysis:e.target.checked}:f)})}/>{t('Будет использован в разборе')}</label><button disabled={busy} onClick={() => update({ library: current.library?.filter((_, j) => j !== i) })}>{t("Удалить")}</button></div>)}
@@ -724,7 +724,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         }}/></details></div>
 
 </div>
-      </details>
+      </section>
       {latestCompleted&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>goToTab('decision')}>{c('summary')}</button><ProtocolExtensionLink caseId={current.id}/></div>}
       {runCase===current.id&&noticeBox}<CaseUsage value={current}/>
     </>}
