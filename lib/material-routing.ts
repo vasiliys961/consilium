@@ -2,6 +2,7 @@ import {rememberCameraFile,cameraFileMetadata} from './live-camera/file-metadata
 import {CASE_RADIOLOGY_FILE_LIMIT,CASE_RADIOLOGY_FILE_MIB} from './case-material-limits.ts';
 import type{CaseFile}from'./conductor';
 import{dicomLabel}from'../packages/radiology/dicom.ts';
+import {dicomSeriesMembers} from '../packages/intake/archive-path.ts';
 import{catalogZip}from'../packages/intake/zip.ts';
 export function materialRoute(file:CaseFile):'radiology'|'ecg'|'ultrasound'|'laboratory'|'general'{
  if(file.processingModule==='radiology'||file.image&&['xray','ct','mri'].includes(file.imageProfile??''))return 'radiology';
@@ -9,7 +10,7 @@ export function materialRoute(file:CaseFile):'radiology'|'ecg'|'ultrasound'|'lab
   try{const bytes=Uint8Array.from(atob(file.binary??''),c=>c.charCodeAt(0));const modality=dicomLabel(bytes)?.modality;if(modality==='ECG')return 'ecg';if(modality==='US')return 'ultrasound';}catch{}
   return 'radiology';
  }
- if(/\.zip$/i.test(file.name)&&file.binary){try{const entries=catalogZip(Uint8Array.from(atob(file.binary),c=>c.charCodeAt(0)));if(entries.length&&entries.every(e=>/\.(dcm|dicom)$/i.test(e.name)))return 'radiology';}catch{}}
+ if(/\.zip$/i.test(file.name)&&file.binary){try{const entries=catalogZip(Uint8Array.from(atob(file.binary),c=>c.charCodeAt(0)),'full');if(dicomSeriesMembers(entries))return 'radiology';}catch{}}
  if(file.imageProfile==='ultrasound')return 'ultrasound';
  if(/\.(edf|mat|scp)$/i.test(file.name)||file.imageProfile==='ecg')return 'ecg';
  if(/\.(csv|xml)$/i.test(file.name)&&/ECG|MDC_ECG|\b(?:aVR|aVL|aVF|V[1-6])\b/i.test(file.text??''))return 'ecg';

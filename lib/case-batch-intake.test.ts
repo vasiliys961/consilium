@@ -60,3 +60,13 @@ test('thumbnails accept only available local images and labels exist for all ten
  const data='data:image/png;base64,aGVsbG8=';assert.equal(materialThumbnail({name:'phone.png',image:data}),data);assert.equal(materialThumbnail({name:'pc.png',imageData:data}),data);assert.equal(materialThumbnail({name:'video.mp4',frames:[{image:data}]}),data);assert.equal(materialThumbnail({name:'external.png',image:'https://external.invalid/private.png'}),null);assert.equal(materialFileType('article.pdf'),'PDF');
  for(const locale of LIVE_LANGS)for(const key of ['folder','zip','hidden','path','limit','archive','unreadable','nested'] as const){const value=caseBatchText(locale,key);assert.ok(value.length);if(locale!=='ru')assert.doesNotMatch(value,/[а-яё]/i);}
 });
+
+test('Finder DICOM ZIP retains one series through persistence and the same Radiology route; mixed ZIP still expands',async()=>{
+ const {materialRoute,storeOriginal,restoreMaterial}=await import('./material-routing.ts');const files=[{name:'series/a.dcm',data:text('SYNTHETIC DICOM A')},{name:'series/b.dcm',data:text('SYNTHETIC DICOM B')}];
+ for(const members of [files,[...files,{name:'__MACOSX/series/._a.dcm',data:text('FINDER METADATA')},{name:'series/.DS_Store',data:text('FINDER')}]] ){
+  const original=zip(members),batch=await expandCaseBatch([original]);assert.equal(batch.files.length,1);assert.equal(batch.files[0],original);
+  const persisted=JSON.parse(JSON.stringify(await storeOriginal(batch.files[0])));assert.equal(materialRoute(persisted),'radiology');const restored=await restoreMaterial(persisted);assert.ok(restored);assert.deepEqual(new Uint8Array(await restored.arrayBuffer()),new Uint8Array(await original.arrayBuffer()));assert.equal((await expandCaseBatch([restored])).files.length,1);
+ }
+ assert.equal((await expandCaseBatch([zip([...files,{name:'notes.txt',data:text('SYNTHETIC')}])])).files.length,3);
+ const {finderMetadata,dicomSeriesMembers}=await import('../packages/intake/archive-path.ts');assert.equal(finderMetadata('../__MACOSX/._a.dcm'),false);assert.equal(dicomSeriesMembers([{name:'../__MACOSX/._a.dcm'},{name:'a.dcm'}]),false);
+});
