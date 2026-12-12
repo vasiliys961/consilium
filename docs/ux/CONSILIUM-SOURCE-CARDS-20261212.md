@@ -35,3 +35,9 @@ The actual case button opened a separate source tab with case/returnCase/lookup.
 No new model calls, automatic full-text fetching, clinical image reading, billing or deployment. Existing public search APIs are reused. Source relevance and clinical interpretation are not validated by UI tests.
 
 The earlier synthetic library case `de67aae7-ea7d-4a64-bb78-d9b17fd16a13` also rendered its existing 312-character book excerpt with the original document ID and PDF page 1 link. No reindexing or new RAG retrieval was performed in this check.
+
+## Independent acceptance and open boundary
+
+Avdey independently opened search from synthetic case `9be55302`, reattached two existing test links in one action and returned to the same case discussion. He confirmed exactly three cards, abstract separate from links and the abstract inclusion checkbox still unchecked. No model call.
+
+He also identified an existing limitation outside publication snapshot selection: `newCaseReferences` still compares non-library reference sources by URL. Distinct excerpts from one article in an automatically retrieved batch are therefore **not accepted** by this stage. Book passages use document/chunk identity, but that does not prove the same-article reference-excerpt route. Preserve this as a separate follow-up; do not describe the source-card release as fixing every multi-excerpt path.
