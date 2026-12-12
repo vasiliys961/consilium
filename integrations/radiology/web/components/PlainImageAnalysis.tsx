@@ -159,7 +159,7 @@ export default function PlainImageAnalysis({ series, files, photos, views, autoS
                 }
             }
             controller.signal.throwIfAborted();if(version!==attempt.current)return;
-            setPreparation({previews:prepared.map(base64=>'data:image/png;base64,'+base64),modality,cxr});
+            setPreparation({id:crypto.randomUUID(),previews:prepared.map(base64=>'data:image/png;base64,'+base64),modality,cxr});
             setSingleReader(prepared.length===1);
             setStatus("Проверьте точные копии перед отправкой.");
         }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:"Подготовка не выполнена.");}
@@ -219,7 +219,7 @@ export default function PlainImageAnalysis({ series, files, photos, views, autoS
   {(busy||preparation)&&<button type="button" onClick={cancel}><LocalizedUi value="Отменить подготовку или запрос"/></button>}
   {preparation&&<>
    <label><input type="checkbox" checked={singleReader} disabled={busy||sent||preparation.previews.length!==1} onChange={e=>setSingleReader(e.target.checked)}/><LocalizedUi value="Только Argon · один платный вызов, без автоматического второго мнения"/></label>
-   <VisionPrivacyPreparation key={sourceKey+':'+preparation.previews.join('').length} previews={preparation.previews} modality={preparation.modality} originalLocalFileIds={[]} onOpenOriginalSlice={()=>{}} autoStartAfterDetectors requireCloudConsent batchSubmitting={busy} submissionBlocked={sent} reviewedBatchLabel="Отправить проверенные копии · платно" onReviewedBatch={sendReviewed}/>
+   <VisionPrivacyPreparation key={preparation.id} previews={preparation.previews} modality={preparation.modality} originalLocalFileIds={[]} onOpenOriginalSlice={()=>{}} autoStartAfterDetectors requireCloudConsent batchSubmitting={busy} submissionBlocked={sent} reviewedBatchLabel="Отправить проверенные копии · платно" onReviewedBatch={sendReviewed}/>
   </>}
   <LocalizedUi value={status && <p role="status"><LocalizedUi value={status}/></p>}/>
   <LocalizedUi value={error && <p role="alert"><LocalizedUi value={error}/></p>}/>

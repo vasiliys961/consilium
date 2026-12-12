@@ -44,3 +44,12 @@ test('mocked successful regeneration preserves unsaved physician edits and sourc
  // A cancelled/failed mock never reaches the successful commit function.
  const cancelled=new AbortController();cancelled.abort();let modelCalls=0;const review={text:source};const cancelledResponse=await extendedProtocolPost(new Request('http://127.0.0.1/api/protocol/extended',{method:'POST',body:JSON.stringify({kind:'initial',source,privacyReview:{...review,privacy:{consent:true,token:signPrivacy(review)}}}),signal:cancelled.signal}),async()=>{modelCalls++;return null;});assert.equal(cancelledResponse.status,499);assert.equal(modelCalls,0);assert.deepEqual((await readVaultDraftVersioned<typeof next>(key)).value,reopened);
 });
+
+test('unsaved regenerated versions follow a standalone document into a case and merge concurrent histories',async()=>{
+ const {saveExtendedProtocol}=await import('./protocol-extension-store.ts');const {persistExtensionVersions,readExtensionVersions}=await import('./protocol-extension-versions.ts');const {restoreExtensionVersion}=await import('../packages/protocol-extension/versions.ts');
+ const id=crypto.randomUUID(),document:any={id,kind:'encounter',created:'2026-12-12T00:00:00Z',locale:'en',extensionKind:'initial',extensionVersion:1,sections:[{id:'history',title:'History',text:'SYNTHETIC regenerated text'}]};
+ const version:any={version:1,kind:'initial',locale:'en',notes:'SYNTHETIC original notes',transcript:'No medication prescribed',document:{...document,sections:[{id:'history',title:'History',text:'SYNTHETIC unsaved physician correction'}]},savedAt:'2026-12-12T00:01:00Z'};
+ const record=await saveExtendedProtocol('',document,[version]);assert.equal(record.protocols?.length,1);
+ const versions=await readExtensionVersions(id);const reopened:any={version:1,kind:'initial',locale:'en',notes:'New source',transcript:'',document:record.protocols![0],previousVersions:versions};const restored=restoreExtensionVersion(reopened,0);assert.equal(restored.document.sections[0].text,'SYNTHETIC unsaved physician correction');assert.equal(restored.transcript,'No medication prescribed');
+ const other={...version,savedAt:'2026-12-12T00:02:00Z',notes:'SYNTHETIC concurrent history'};await Promise.all([persistExtensionVersions(id,[version]),persistExtensionVersions(id,[other])]);assert.equal((await readExtensionVersions(id)).length,2);
+});

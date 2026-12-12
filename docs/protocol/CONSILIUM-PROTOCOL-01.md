@@ -99,3 +99,7 @@ A separate existing blocker was discovered before the coordinated paid PNG/DX Ar
 ### Final route follow-up
 
 The live Argon result exposed an additional thumbnail gap: raster originals returned by modules have binary bytes without the intake image field. Safe bounded PNG/JPEG originals now get local thumbnails as well; a filename alone, external URL or non-image binary cannot create an image request. The Radiology return targets saved-results. Separate production output can be explicitly selected for building while another profile output is serving. Full root suite: 1670/1670; native exact-copy evidence is recorded in CONSILIUM-RAD-EXACT-COPY-20261212.md.
+
+### History across standalone-to-case reopening
+
+Previous unsaved document versions also persist under encrypted local document identity when a draft is explicitly saved to a case. Reopening through the saved document URL merges this history with that route's draft; it does not depend on returning to the old standalone URL. Concurrent history writes merge with compare-and-swap instead of discarding another tab's versions. A mocked standalone generation/save/reopen/restore test verifies the original physician correction and transcript, and concurrent history writes; it calls no provider. The plain-image review component also uses a small stable preparation ID, avoiding joining full PNG strings during rendering.
