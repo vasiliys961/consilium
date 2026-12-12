@@ -120,7 +120,7 @@ export function physicianTaskHref(tool:PhysicianTool,caseId?:string,locale='ru')
   medications:'/drug-checker',guidelines:'/guidelines',clinical:'/workspace',specialist:'/consult',
   protocol:'/protocol/case',ambient:'/protocol/case',documents:'/workbench',calculators:'/calculators',references:'/link-collection',hub:'/hub'};
  const params=new URLSearchParams();
- if(caseId)params.set('case',caseId);
+ if(caseId&&tool!=='protocol'&&tool!=='ambient')params.set('case',caseId);
  if(tool==='protocol'||tool==='ambient')params.set('locale',locale);
  if(tool==='ambient')params.set('ambient','1');
  return path[tool]+(params.size?'?'+params.toString():'');

@@ -10,14 +10,14 @@ test('W3: existing Ambient is routed to original protocol, not a second recorder
   const href=physicianTaskHref('ambient','synthetic-case-42',locale);
   const url=new URL(href,'http://127.0.0.1:3207');
   assert.equal(url.pathname,'/protocol/case');
-  assert.equal(url.searchParams.get('case'),'synthetic-case-42');
+  assert.equal(url.searchParams.has('case'),false);
   assert.equal(url.searchParams.get('ambient'),'1');
   assert.equal(url.searchParams.get('locale'),locale);
   const bridge=source('app/protocol/case/page.tsx');
   assert.match(bridge,/params\.get\('ambient'\)==='1'/);
-  assert.match(bridge,/requested==='ru'\?'ru':'en'/);
-  assert.match(bridge,/conciliumAmbient=\$\{ambientRequested\?'1':'0'\}/);
-  assert.match(bridge,/persistNativeProtocol\(selected,document,edition,documentLanguage\)/);
+  assert.match(bridge,/locale==='ru'\?'ru':'en'/);
+  assert.match(bridge,/conciliumAmbient:ambientRequested\?'1':'0'/);
+  assert.doesNotMatch(bridge,/persistNativeProtocol|protocolSource|conciliumOrigin/);
   assert.ok(expectedEdition==='ru'||expectedEdition==='en');
  }
  const normal=new URL(physicianTaskHref('protocol','synthetic-case-42','ru'),'http://127.0.0.1:3207');
@@ -34,13 +34,10 @@ test('W3: Copilot explains existing Ambient and does not trigger STT or other pa
  assert.doesNotMatch(assistant,/MediaRecorder|navigator\.mediaDevices\.getUserMedia/);
 });
 
-test('W3: case-button opens the same Ambient after preserving the selected case',()=>{
+test('W3: case work no longer offers an ambient/protocol handoff, while other material returns stay intact',()=>{
  const caseUI=source('app/components/clinical-workspace.tsx');
- assert.match(caseUI,/function openExistingAmbientFromCase\(\)/);
- assert.match(caseUI,/current\.status!=='active'/);
+ assert.doesNotMatch(caseUI,/openExistingAmbientFromCase|ProtocolLanguageOffer|setProtocolOffer|<ProtocolExtensionLink|<CaseDecisionNote/);
  assert.match(caseUI,/async function openMaterial[\s\S]*await flushDraft\(\)[\s\S]*child\.location\.replace/);
- assert.match(caseUI,/openMaterial\(physicianTaskHref\('ambient',current\.id,language\)\)/);
- assert.match(caseUI,/onClick=\{\(\)=>void openExistingAmbientFromCase\(\)\}/);
  assert.doesNotMatch(caseUI,/new MediaRecorder|navigator\.mediaDevices\.getUserMedia/);
 });
 
