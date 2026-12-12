@@ -51,3 +51,9 @@ Build `msvjbOrPTzcCEhYqHMWcY` completed successfully and is running on 3257 with
 - The corrected Supported formats label was observed in EN. Local source2 was again paired with its own saved description. A requested640px viewport did not change the measured1280px viewport, so narrow-screen browser acceptance is **not credited**; the override was reset.
 
 The three observed reference tabs remain open: Doctor Opus RU chat, Global chat and Global links. Accepted3207 (`ab00c3f`,321 existing dirty entries) and3247 (`37ffc6b`,clean) still returned HTTP200, the latter using its existing trusted CA without disabling certificate checks. Draft PR129 is stacked on the prior dialogue branch; no merge is performed.
+
+## Independent review: unknown material versions
+
+Avdey independently confirmed source2's green rectangle/description pairing, comparison-to-question without send, physician wording after reload, and only the new TXT in the queue. His separate browser showed both old PNGs labelled New or changed while an empty run was disabled. This stable combination did not reproduce in the development browser, where both remained Processed, but source inspection identified an incorrect New fallback during asynchronous version-plan loading and no distinction for missing imported version history.
+
+`c851cd1` adds Version status unknown in all ten languages. A pending plan, missing verifiable historical snapshot, or a latest-response difference that is not queued does not claim that a material is new, read or about to be uploaded. Only the actual turn plan determines the queue badge. Historical descriptions remain readable but unknown bindings never gain a preview of the current file. Fifteen targeted tests and TypeScript passed; full root suite1689/1689 passed. New production/browser acceptance is recorded after the build completes.
