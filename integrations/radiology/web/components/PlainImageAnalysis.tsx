@@ -66,7 +66,7 @@ export default function PlainImageAnalysis({ series, files, photos, views, autoS
     const [busy, setBusy] = useState(false);
     const [scores, setScores] = useState<OriginalXrvCxrResult | null>(null);
     const requestPayload=useRef<Record<string,unknown>|null>(null);
-    const [preparation,setPreparation]=useState<{previews:string[];modality:Kind;cxr:OriginalXrvCxrResult|null}|null>(null);
+    const [preparation,setPreparation]=useState<{id:string;previews:string[];modality:Kind;cxr:OriginalXrvCxrResult|null}|null>(null);
     const [singleReader,setSingleReader]=useState(true),[sent,setSent]=useState(false);
     const attempt=useRef(0),active=useRef<AbortController|null>(null);
     useEffect(()=>()=>{attempt.current++;active.current?.abort();},[]);
