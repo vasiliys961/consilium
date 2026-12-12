@@ -1,4 +1,5 @@
 'use client';
+import styles from './live-camera.module.css';
 import {useEffect,useRef,useState} from 'react';import {useSearchParams,useRouter} from 'next/navigation';import Link from 'next/link';
 import {CAMERA_CLIENT_REVISION,phoneInvitation} from '@/lib/live-camera/client-version';
 import {readLiveStatus} from '@/lib/live-camera/last-status';
@@ -34,27 +35,53 @@ function LocalVideoProbe({c,disabled}:{c:(key:LiveCopyKey)=>string;disabled:bool
 export function LiveCameraDoctor(){
  const transport:CameraTransport=process.env.NEXT_PUBLIC_LC_LOCAL_FRAMES==='1'?'https-frames':'webrtc';
  const query=useSearchParams(),router=useRouter(),caseId=query.get('case')??'',{language,setLanguage,c}=useLanguage();
- const[diagnostics,setDiagnostics]=useState('');
+ const[diagnostics,setDiagnostics]=useState(''),[paired,setPaired]=useState(false);
  const[clinicalCase,setCase]=useState<ClinicalCase|null>(null),[state,setState]=useState<LiveState|'ready'>('ready'),[stream,setStream]=useState<MediaStream|null>(null),[consent,setConsent]=useState(false),[qr,setQr]=useState(''),[link,setLink]=useState(''),[frame,setFrame]=useState<CapturedFrame|null>(null),[saved,setSaved]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false),[source,setSource]=useState<CapturedFrame['source']>('phone-camera');
  const peer=useRef<CameraPeer>(),generation=useRef(0),action=useRef(false);const video=useVideo(stream,peer.current,()=>{setError(true);peer.current?.stop();});
  useStopOnLeave(peer,()=>{generation.current++;setState('stopped');setFrame(null);setQr('');setLink('');setConsent(false);});
  useEffect(()=>{let current=true;generation.current++;peer.current?.stop();setFrame(null);setSaved(false);setCase(null);setState('ready');setConsent(false);setQr('');setLink('');if(caseId)void readVaultCaseById(caseId).then(value=>{if(current&&value?.title.startsWith('SYNTHETIC')&&value.status==='active'&&!value.deletedAt)setCase(value);}).catch(()=>setError(true));const unsubscribe=onCaseLifecycle(value=>{if(value.id===caseId&&(value.status==='closed'||value.deletedAt)){generation.current++;peer.current?.stop(true,'case_changed');setFrame(null);setCase(null);}});return()=>{current=false;generation.current++;peer.current?.stop(true,'case_changed');unsubscribe();};},[caseId]);
  async function create(){if(action.current)return;action.current=true;try{const value=newCase();value.title='SYNTHETIC · Camera nearby · '+new Date().toISOString().slice(0,10);value.context='SYNTHETIC SOFTWARE TEST ONLY. No patient data or diagnostic image.';await persistCase(value);router.replace('/live-camera?case='+value.id);}catch{setError(true);}finally{action.current=false;}}
- async function connect(){if(!clinicalCase||action.current)return;action.current=true;setBusy(true);setError(false);setDiagnostics('');setFrame(null);setSaved(false);peer.current?.stop();const version=++generation.current;try{
+ async function connect(){if(!clinicalCase||action.current)return;action.current=true;setBusy(true);setError(false);setDiagnostics('');setPaired(false);setFrame(null);setSaved(false);peer.current?.stop();const version=++generation.current;try{
   const auth=await liveRequest('owner',{}),room=await liveRequest('rooms',{caseId:clinicalCase.id,transport});if(version!==generation.current)return;
   const Peer=room.transport==='https-frames'?HttpsFramePeer:LivePeer;
-  const next=new Peer({role:'owner',id:room.id,onStream:setStream,onState:value=>{if(version===generation.current){setState(value);if(value==='stopped'){setDiagnostics('');setQr('');setLink('');setFrame(null);}}},onConsent:allowed=>{if(version===generation.current){setConsent(allowed);if(!allowed)setFrame(null);}},onSource:setSource});peer.current=next;
+  const next=new Peer({role:'owner',id:room.id,onStream:setStream,onState:value=>{if(version===generation.current){setState(value);if(value==='live')setPaired(true);if(value==='stopped'){setDiagnostics('');setQr('');setLink('');setFrame(null);}}},onConsent:allowed=>{if(version===generation.current){setConsent(allowed);if(!allowed)setFrame(null);}},onSource:setSource});peer.current=next;
   const invitation=phoneInvitation(auth.phoneOrigin,room.invite,language,room.transport);const image=await (await import('qrcode')).toDataURL(invitation,{width:224,margin:1});if(version===generation.current){setLink(invitation);setQr(image);}
  }catch{if(version===generation.current){setError(true);setState('stopped');}}finally{action.current=false;setBusy(false);}}
  function stop(){setDiagnostics('');generation.current++;peer.current?.stop();peer.current=undefined;setStream(null);setState('stopped');setQr('');setLink('');setFrame(null);setConsent(false);}
  async function snapshot(){const p=peer.current;if(!p||!video.current||!consent||action.current)return;action.current=true;setBusy(true);setError(false);const version=generation.current;try{const ticket=await liveRequest('owner/capture',{id:p.id,caseId});if(version!==generation.current||!p.canCapture())throw Error('stale');setFrame(captureVideo(video.current,p,ticket.captureId,caseId,source));setSaved(false);}catch{setError(true);}finally{action.current=false;setBusy(false);}}
  async function use(){const p=peer.current;if(!frame||!p||!consent||saved||action.current)return;action.current=true;setBusy(true);setError(false);const version=generation.current;try{await liveRequest('owner/commit',{id:p.id,caseId,captureId:frame.id});if(version!==generation.current)throw Error('wrong_case');await saveLiveFrame(caseId,frame);if(version===generation.current)setSaved(true);}catch{setError(true);}finally{action.current=false;setBusy(false);}}
- return <main style={box} dir={language==='ar'?'rtl':'ltr'}><Language value={language} onChange={setLanguage}/><h1>{c('title')}</h1><p>{c('prototype')}</p><p>{c('local')}</p>{transport==='https-frames'&&<p role='note'>{c('httpsMode')}</p>}<Link href="/live-camera/help">{c('help')}</Link>{!clinicalCase?<section style={panel}><p>{c('onlySynthetic')}</p><button onClick={()=>void create()}>{c('create')}</button></section>:<>
-  <section style={panel}><strong>{clinicalCase.title}</strong><p><Link target='_blank' rel='noreferrer' href={'/workspace?case='+caseId+'#case-discussion'}>{c('back')}</Link></p><p role="status">{c(state)}</p><div style={actions}>{!stream&&<button disabled={busy||state==='connecting'} onClick={()=>void connect()}>{c('connect')}</button>}<button disabled={busy||state!=='live'||!consent} onClick={()=>void snapshot()}>{c('snapshot')}</button><button style={{minHeight:48,minWidth:110,fontWeight:700}} disabled={state==='ready'||state==='stopped'} onClick={()=>stop()}>{c('stop')}</button></div></section>
-  {qr&&<section style={panel}><p>{c('invite')}</p><img src={qr} width={224} height={224} alt={c('qr')}/><p><a href={link} target={process.env.NEXT_PUBLIC_LC_SYNTHETIC_TARGET==='1'?'lc1a-phone':'_blank'} rel='noreferrer'>{c('qr')}</a></p><p><button onClick={()=>void navigator.clipboard.writeText(link).catch(()=>setError(true))}>{c('link')}</button></p></section>}
-  <video ref={video} autoPlay muted playsInline hidden={!stream} style={{width:'100%',maxHeight:500,background:'#10251f'}} aria-label={c('title')}/>{stream&&<p>{c('motion')}</p>}{stream&&!consent&&<p>{c('captureBlocked')}</p>}
-  {frame&&<section style={panel}><h2>{c('frame')}</h2><img src={frame.image} alt={c('frame')} style={{width:'100%',maxHeight:500,objectFit:'contain'}}/><p>{frame.width} × {frame.height} px · {frame.capturedAt}</p><p>{c('quality')}</p><div style={actions}><button disabled={busy||saved} onClick={()=>setFrame(null)}>{c('retake')}</button><button disabled={busy||saved||!consent} onClick={()=>void use()}>{c('use')}</button></div>{saved&&<p role="status">{c('saved')}</p>}</section>}
-  <p><Link href={'/workspace?case='+caseId}>{c('fallback')}</Link></p></>}{process.env.NEXT_PUBLIC_LC_SYNTHETIC_TARGET==='1'&&<details open style={panel}><summary>{c('test')}</summary><iframe name='lc1a-phone' title={c('test')} style={{width:'100%',height:620,border:0}}/></details>}{process.env.NEXT_PUBLIC_CONSILIUM_LC1A==='1'&&<details><summary>{transport==='https-frames'?'HTTPS':'WebRTC'} · {c('help')}</summary><button onClick={()=>void (peer.current?.diagnostics()??Promise.resolve(readLiveStatus('owner'))).then(value=>setDiagnostics(value?JSON.stringify(value,null,2):c('ready')))}>{transport==='https-frames'?'HTTPS':'WebRTC'} · {c('help')}</button><pre>{diagnostics}</pre></details>}{process.env.NEXT_PUBLIC_LC_SYNTHETIC_TARGET==='1'&&<LocalVideoProbe c={c} disabled={state!=='ready'&&state!=='stopped'}/>}{error&&<p role="alert">{c('error')}</p>}</main>;
+ return <main className={styles.root} dir={language==='ar'?'rtl':'ltr'}>
+  <header className={styles.header}><h1>{c('title')}</h1><Language value={language} onChange={setLanguage}/><Link href="/live-camera/help">{c('help')}</Link></header>
+  <p className={styles.notice}>{c('prototype')}{transport==='https-frames'&&<> · {c('httpsMode')}</>}</p>
+  {!clinicalCase?<section className={styles.caseBar}><p>{c('onlySynthetic')}</p><button onClick={()=>void create()}>{c('create')}</button></section>:<>
+   <div className={styles.caseBar}><strong>{clinicalCase.title}</strong><Link target='_blank' rel='noreferrer' href={'/workspace?case='+caseId+'#case-discussion'}>{c('back')}</Link></div>
+   <section className={styles.workspace} data-pairing={Boolean(qr&&!paired)} aria-label={c('title')}>
+    {qr&&!paired&&<aside className={styles.pairing}><img src={qr} width={192} height={192} alt={c('qr')}/><p>{c('invite')}</p><a href={link} target={process.env.NEXT_PUBLIC_LC_SYNTHETIC_TARGET==='1'?'lc1a-phone':'_blank'} rel='noreferrer'>{c('qr')}</a><button onClick={()=>void navigator.clipboard.writeText(link).catch(()=>setError(true))}>{c('link')}</button></aside>}
+    <div className={styles.preview}>
+     <div className={styles.media} hidden={!stream&&!frame}>
+      <video ref={video} autoPlay muted playsInline hidden={!stream} aria-label={c('title')}/>
+      {frame&&<img className={styles.still} src={frame.image} alt={c('frame')}/>}
+     </div>
+     <div className={styles.controls}>
+      <p role="status">{c(state)}</p>
+      <div className={styles.actions}>
+       {!stream&&<button disabled={busy||state==='connecting'} onClick={()=>void connect()}>{c('connect')}</button>}
+       <button disabled={busy||state!=='live'||!consent} onClick={()=>void snapshot()}>{c('snapshot')}</button>
+       <button className={styles.primary} disabled={busy||!frame||saved||!consent} onClick={()=>void use()}>{c('use')}</button>
+       {frame&&!saved&&<button disabled={busy} onClick={()=>setFrame(null)}>{c('retake')}</button>}
+       <button className={styles.stop} disabled={state==='ready'||state==='stopped'} onClick={()=>stop()}>{c('stop')}</button>
+      </div>
+      {saved?<p role="status">{c('saved')}</p>:frame?<p>{c('frame')} · {frame.width} × {frame.height} px · {frame.capturedAt}</p>:stream&&!consent?<p>{c('captureBlocked')}</p>:stream?<p>{c('motion')}</p>:null}
+     </div>
+    </div>
+   </section>
+   {frame&&<p className={styles.notice}>{c('quality')}</p>}
+   <p className={styles.notice}><Link href={'/workspace?case='+caseId}>{c('fallback')}</Link></p>
+  </>}
+  {process.env.NEXT_PUBLIC_LC_SYNTHETIC_TARGET==='1'&&<details open style={panel}><summary>{c('test')}</summary><iframe name='lc1a-phone' title={c('test')} style={{width:'100%',height:620,border:0}}/></details>}
+  {process.env.NEXT_PUBLIC_CONSILIUM_LC1A==='1'&&<details className={styles.technical}><summary>{transport==='https-frames'?'HTTPS':'WebRTC'} · {c('help')}</summary><p>{c('local')}</p><button onClick={()=>void (peer.current?.diagnostics()??Promise.resolve(readLiveStatus('owner'))).then(value=>setDiagnostics(value?JSON.stringify(value,null,2):c('ready')))}>{transport==='https-frames'?'HTTPS':'WebRTC'} · {c('help')}</button><pre>{diagnostics}</pre></details>}
+  {process.env.NEXT_PUBLIC_LC_SYNTHETIC_TARGET==='1'&&<LocalVideoProbe c={c} disabled={state!=='ready'&&state!=='stopped'}/>}{error&&<p role="alert">{c('error')}</p>}
+ </main>;
 }
 export function LiveCameraPhone(){
  const{language,setLanguage,c}=useLanguage();const[transport,setTransport]=useState<CameraTransport>('webrtc');const[stream,setStream]=useState<MediaStream|null>(null),[state,setState]=useState<LiveState|'ready'>('ready'),[hasInvite,setHasInvite]=useState(false),[captureConsent,setCaptureConsent]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false),[secure,setSecure]=useState(false),[diagnostics,setDiagnostics]=useState('');
