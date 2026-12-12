@@ -21,3 +21,17 @@ Reading or updating a reusable layout never automatically changes a saved docume
 Eight new offline tests plus seven existing protocol tests passed. They exercise14 kinds×10 languages, exact text/unit/source-ID preservation, invalid/cross-kind structures, blank-heading recovery, concurrent storage, capacity/schema failures without eviction, save/reopen/export, mocked successful generation/version restoration, and absence of medical text in reusable layouts. Full station suite1697/1697 and TypeScript passed.
 
 The model result in the regeneration test is explicitly a fixture; no paid model or physical microphone was used. No clinical validation is established. Production build/browser acceptance is recorded after the actual run; existing accepted3207/3247 and their data/keys are unchanged.
+
+## Production browser acceptance
+
+Build `6uBTF3Zy27jY-8UDptKxV`, implementation5629b04, now runs on3257. All data below are synthetic; no model was called.
+
+- Created a control document before updating: case430420a0-a9be-4f6c-b2b6-94ab87a96c83, documentb4647204-77fb-4a36-85a9-802df432e36f, one manual History paragraph explicitly marked NO MODEL CALL.
+- Cleared a heading: the editor remained visible, Save layout disabled, and typing restored it. Renamed History to SYNTHETIC custom history, moved it after Medicines, saved SYNTHETIC doctor layout, and reloaded. Exact clinical text and order remained.
+- Before saving the edited document to the case, opened its old saved URL separately: original headings and exact old wording were unchanged despite the new reusable template. Explicit Save to case and return took one click/0.857s to the case heading; model wait0s. Reopening the saved URL showed the new order and exact retained paragraph. Repeat save left one document and one previous revision.
+- Print preview showed the custom order, unchanged paragraph and unsigned physician-draft heading. This is print-view inspection; no new native TXT/DOCX download acceptance is claimed.
+- In a second fresh case31b80c0e-c4ff-4590-80c9-86ff3fb22d9c, explicitly applied the saved layout. All ten textareas (notes, transcript and eight sections) remained empty. Save case and generation remained disabled, so neither previous notes nor medical facts were copied.
+- EN initial and RU follow-up showed no RU initial-layout entry. Returning to RU initial retained its own draft. All ten language controls were exercised with the personal-layout area expanded; no Cyrillic outside RU in this synthetic view. RU was restored.
+- A640px override again measured1280px, including a newly opened tab; the override was reset and narrow-screen acceptance is not credited. The digital ECG500Hz/5000samples remained after reload of the new build.
+
+Draft PR130 targets the preceding materials branch, not main. Reference RU/Global/links sites remain open. Model-generation/layout retention and restoration are verified with explicit mocked responses and storage tests, not a newly paid medical result.
