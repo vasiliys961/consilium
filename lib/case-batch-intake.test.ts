@@ -70,3 +70,9 @@ test('Finder DICOM ZIP retains one series through persistence and the same Radio
  assert.equal((await expandCaseBatch([zip([...files,{name:'notes.txt',data:text('SYNTHETIC')}])])).files.length,3);
  const {finderMetadata,dicomSeriesMembers}=await import('../packages/intake/archive-path.ts');assert.equal(finderMetadata('../__MACOSX/._a.dcm'),false);assert.equal(dicomSeriesMembers([{name:'../__MACOSX/._a.dcm'},{name:'a.dcm'}]),false);
 });
+
+test('the Radiology wrapper excludes Finder sidecars from actual viewer payload and source-key count',async()=>{
+ const {radiologyDicomEntries}=await import('./radiology-source-selection.ts');
+ const bytes=storedZip([{name:'series/a.dcm',data:text('SYNTHETIC DICOM')},{name:'series/._a.dcm',data:text('Finder metadata')},{name:'__MACOSX/series/._a.dcm',data:text('Finder metadata')},{name:'series/.DS_Store',data:text('Finder metadata')},{name:'.hidden/b.dcm',data:text('hidden') }]);
+ const entries=radiologyDicomEntries(bytes);assert.deepEqual(entries.map(entry=>entry.name),['series/a.dcm']);assert.equal(entries.map(()=> 'source-key').length,1);const opened=await entries[0].open(1024);assert.ok(opened);assert.equal(new TextDecoder().decode(new Uint8Array(opened)),'SYNTHETIC DICOM');
+});

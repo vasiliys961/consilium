@@ -12,6 +12,7 @@ import {billingNavigationLabels} from './billing/i18n.ts';
 import {clinicalToolsRows,clinicalToolsEnglish} from './clinical-tools-i18n.ts';
 import {stationUpdateRows,stationUpdateEnglish} from './station-update-i18n.ts';
 import {moduleReturnRows} from './module-return-i18n.ts';
+import {radiologySourceRows} from './radiology-source-i18n.ts';
 import {bookTransferRows} from './book-transfer-i18n.ts';
 import {medicationUiRows} from './medication-ui-i18n.ts';
 import {consultWorkflowRows} from './consult-workflow-i18n.ts';
@@ -173,7 +174,7 @@ Object.assign(english,{
 Object.assign(english,stationUpdateEnglish,clinicalToolsEnglish);
 // Long reference help has an explicit English fallback until its local copy is reviewed.
 for(const catalog of Object.values(workspaceCatalogs)){const entries=catalog as Record<string,string>;for(const [key,value] of Object.entries({...stationUpdateEnglish,...clinicalToolsEnglish}))if(!(key in entries))entries[key]=value;}
-for(const row of [...clinicalToolsRows,...stationUpdateRows,...coordinatorRows,...consultWorkflowRows,...medicationUiRows,...bookTransferRows,...moduleReturnRows]){english[row[0]]=row[1];for(const [locale,catalog] of Object.entries(workspaceCatalogs)){const index=coordinatorLocales.indexOf(locale as typeof coordinatorLocales[number]);if(index>=0)(catalog as Record<string,string>)[row[0]]=row[index+1];}}
+for(const row of [...clinicalToolsRows,...stationUpdateRows,...coordinatorRows,...consultWorkflowRows,...medicationUiRows,...bookTransferRows,...radiologySourceRows,...moduleReturnRows]){english[row[0]]=row[1];for(const [locale,catalog] of Object.entries(workspaceCatalogs)){const index=coordinatorLocales.indexOf(locale as typeof coordinatorLocales[number]);if(index>=0)(catalog as Record<string,string>)[row[0]]=row[index+1];}}
 
 // Billing follows the same persisted interface language as the workstation.
 english['Тариф и оплата']=billingNavigationLabels.en;

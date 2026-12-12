@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import type {ClinicalCase} from '@/lib/casebook';
+import {radiologySavedReportHref} from '@/lib/radiology-source-selection';
 import {radiologyEvidenceText} from '@/lib/module-evidence';
 import {radiologySourceStatus,protocolEditorHref,earlierProtocolVersions} from '@/lib/c11-module-overview';
 import {protocolText,PROTOCOL_KINDS} from '@/packages/protocol/document';
@@ -41,7 +42,7 @@ export function CaseResultsSummary({record}:{record:ClinicalCase}){
     <summary>{t('Opus Radiology')} · {report.sources.join(', ')||t('Источник не указан')}</summary>
     <p>{t(source==='linked'?'Исходные материалы связаны по SHA-256.':source==='stale'?'Исходные материалы изменились или отсутствуют в этом случае.':'Связь с исходными материалами не подтверждена.')}</p>
     <p style={{whiteSpace:'pre-wrap'}}>{radiologyEvidenceText(report)}</p>
-    <Link href={`/radiology?case=${encodeURIComponent(record.id)}`}>{t('Открыть Radiology для этого случая')}</Link>
+    <Link href={radiologySavedReportHref(record.id,report.id)}>{t('Открыть Radiology для этого случая')}</Link>
    </details>;
   })}
   {vcf.length>0&&<p>{t('Генетические исходные файлы')}: {vcf.length}. <Link href={`/genetics?case=${encodeURIComponent(record.id)}`}>{t('Продолжить генетический разбор')}</Link>. {t('Сохранённые генетические заключения доступны в истории анализов.')}</p>}
