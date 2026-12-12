@@ -1,3 +1,4 @@
+import {validReference,type Reference} from './reference-types.ts';
 import {validDrugSelections} from './drug-labels.ts';
 import {mergeGeneticsIntoCase,geneticsWorkspaceForCase,type GeneticsDiscussionTurn} from './genetics-case-handoff.ts';
 import {guidelineCaseReference,validGuidelineDraft,type GuidelineDraft,type GuidelineResult,type GuidelineCaseReport} from './guideline-case-return.ts';
@@ -8,7 +9,7 @@ import {CURRENT_MEDICATIONS_HEADING} from './drug-interaction-rules.ts';
 import {studyReportsText} from './study-report.ts';
 import type { CaseFile, CaseResult } from './conductor';
 import { ecgEvidenceText, radiologyEvidenceText, type RadiologyModuleReport } from './module-evidence.ts';
-export type Event = { moduleResult?:{module:'ecg'|'images'|'ultrasound'|'sonopus';sources:Array<{key:string;name:string}>}; id: string; at: string; kind: 'note' | 'decision' | 'question'; text: string; editedAt?:string; revisions?:Array<{at:string;text:string}> };
+export type Event = { reference?:Omit<Reference,'abstract'>; moduleResult?:{module:'ecg'|'images'|'ultrasound'|'sonopus';sources:Array<{key:string;name:string}>}; id: string; at: string; kind: 'note' | 'decision' | 'question'; text: string; editedAt?:string; revisions?:Array<{at:string;text:string}> };
 type VisualEvidence = { key: string; readings: NonNullable<CaseResult['visualReadings']>; items?: Array<{fileKey:string; reading:NonNullable<CaseResult['visualReadings']>[number]}> };
 export type AnalysisKind = 'question' | 'analysis' | 'management' | 'council' | 'summary';
 export type Analysis = {focusAnalysisIds?:string[]; approvedText?:string;execution?:'discussion'|'materials'|'analysis';materialVersions?:import('./case-turn.ts').MaterialVersions; observationSnapshot?:Array<{id:string;text:string;editedAt?:string}>; requestOptionsKey?: string; question?:string; kind?:AnalysisKind; clinicalContext?:string; newFacts?:string; dynamics?:{startedAt:string;files:string[]}; reusedSources?:string[]; inputSignature?: string; materialsKey?: string; visualEvidence?: VisualEvidence; id: string; at: string; context: string; result: CaseResult };
@@ -233,19 +234,31 @@ export async function attachCaseLibraryPages(caseId:string,files:readonly CaseFi
   return updated;
  });
 }
-/** Append selected source content and its provenance together; repeated returns are idempotent. */
-export async function attachCaseReference(caseId:string,id:string,text:string,file?:CaseFile):Promise<ClinicalCase>{
+export type CaseReferenceEntry={id:string;text:string;file?:CaseFile;reference?:Reference};
+/** Commit a selected batch once; validation/capacity failures never leave a partial source set. */
+export async function attachCaseReferences(caseId:string,entries:readonly CaseReferenceEntry[]):Promise<ClinicalCase>{
+ if(!entries.length||entries.length>32||entries.some(entry=>!entry.id||entry.id.length>200||!entry.text.trim()||entry.text.length>100000||entry.reference&&!validReference(entry.reference)))throw Error('invalid_reference_batch');
  return serialCaseWrite(caseId,async()=>{
   const current=await readVaultCaseById(caseId);
   if(!current||current.deletedAt||current.status!=='active')throw Error('case_not_active');
-  const library=new Map((current.library??[]).map(item=>[item.sha256??item.name,item]));
-  if(file?.sha256&&file.referenceSource&&file.text?.trim())library.set(file.sha256,file);
-  if(library.size>400)throw Error('case_library_capacity');
-  const events=current.events.some(event=>event.id===id)?current.events:[...current.events,{id,at:new Date().toISOString(),kind:'note' as const,text}];
+  const library=new Map((current.library??[]).map(item=>[item.sha256??item.name,item])),events=[...current.events];
+  for(const {id,text,file,reference} of entries){
+   if(file?.sha256&&file.referenceSource&&file.text?.trim()){
+    const previous=library.get(file.sha256);library.set(file.sha256,{...file,...(previous?.includeInAnalysis!==undefined?{includeInAnalysis:previous.includeInAnalysis}:{})});
+   }
+   if(!events.some(event=>event.id===id)){
+    const normalized=reference&&validReference(reference);let metadata:Omit<Reference,'abstract'>|undefined;
+    if(normalized){const {abstract:_,...rest}=normalized;metadata=rest;}
+    events.push({id,at:new Date().toISOString(),kind:'note',text,...(metadata?{reference:metadata}:{})});
+   }
+  }
+  if(library.size>400||events.length>3000)throw Error('case_library_capacity');
   const updated={...current,updated:new Date().toISOString(),library:[...library.values()],events};
   await writeVaultCase(updated);return updated;
  });
 }
+/** Backwards-compatible single source route uses the same atomic writer. */
+export async function attachCaseReference(caseId:string,id:string,text:string,file?:CaseFile):Promise<ClinicalCase>{return attachCaseReferences(caseId,[{id,text,file}]);}
 export async function attachCaseDrugLabels(caseId:string,labels:import('./drug-labels.ts').DrugLabelSelection[]):Promise<ClinicalCase>{
  return serialCaseWrite(caseId,async()=>{
   const current=await readVaultCaseById(caseId);
