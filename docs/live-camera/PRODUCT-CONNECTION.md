@@ -20,7 +20,7 @@ An institution that already manages its devices can provision trust through its 
 
 ## Current state
 
-LC1a remains an isolated synthetic prototype on3247. Its short-lived local CA is a development test mechanism only; no system trust is installed automatically. The original WebRTC route has not passed acceptance. A separately owner-approved local HTTPS frame experiment now passes the desktop synthetic delivery/capture/save flow; physical phone acceptance remains open. Existing file transfer is a distinct tested fallback. Preview3207 and production remain unchanged. Next product work must choose the online browser route or offline companion explicitly; do not quietly relax the offline/no-external-services gate.
+LC1a remains an isolated synthetic prototype on3247. Its short-lived local CA is a development test mechanism only; no system trust is installed automatically. The original WebRTC route has not passed acceptance. A separately owner-approved local HTTPS frame experiment passes the desktop synthetic delivery/capture/save flow. Physical iPhone→ordinary Chrome/macOS image delivery is now confirmed (190 decoded frames); complete physical capture/save/stability acceptance remains open. Existing file transfer is a distinct tested fallback. Preview3207 and production remain unchanged. Next product work must choose the online browser route or offline companion explicitly; do not quietly relax the offline/no-external-services gate.
 
 References: [getUserMedia security and permission requirements](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia#privacy_and_security); [Apple certificate trust and managed deployment](https://support.apple.com/en-us/102390); [Let's Encrypt on localhost certificates and shared private keys](https://letsencrypt.org/docs/certificates-for-localhost/).
 
@@ -32,7 +32,7 @@ References: [getUserMedia security and permission requirements](https://develope
 | Windows | Android / Chrome | Not tested |
 | Windows | iPhone / Safari | Not tested |
 | macOS | Android / Chrome | Not tested |
-| macOS | iPhone / Safari | WebRTC: phone preview only, receiver failed; new HTTPS experiment: pending supervised test |
+| macOS | iPhone / Safari | WebRTC failed. HTTPS: live image confirmed in ordinary Chrome (190 decoded frames); still save/10-minute acceptance pending |
 
 Use the same browser MediaStream/session/Stop contract on both operating systems; no macOS-only product assumption. The LC1a npm entry point no longer uses a POSIX-only environment assignment, but this is source portability, not a verified Windows installation. Desktop canvas and mocked peers are not Android, iPhone or Windows physical acceptance.
 
