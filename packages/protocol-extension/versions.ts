@@ -1,4 +1,5 @@
 import type {ExtensionState} from './catalog.ts';
+import {retainProtocolLayout} from './layout.ts';
 
 export type ExtensionVersion=Omit<ExtensionState,'previousVersions'> & {savedAt:string};
 function snapshot(value:ExtensionState):ExtensionVersion{
@@ -8,7 +9,7 @@ function snapshot(value:ExtensionState):ExtensionVersion{
 /** Called only after a successful, validated response; cancellation never changes the draft. */
 export function applyGeneratedExtension(current:ExtensionState,generated:Pick<ExtensionState,'document'|'usage'>,source:string):ExtensionState{
  const hasText=current.document.sections.some(section=>section.text.trim());
- return {...current,document:{...generated.document,id:current.document.id,created:current.document.created,extensionSource:{notes:current.notes,transcript:current.transcript,generatedFrom:source}},usage:generated.usage,generatedFrom:source,
+ return {...current,document:{...retainProtocolLayout(current.document,generated.document),id:current.document.id,created:current.document.created,extensionSource:{notes:current.notes,transcript:current.transcript,generatedFrom:source}},usage:generated.usage,generatedFrom:source,
   previousVersions:hasText?[...(current.previousVersions??[]),snapshot(current)]:current.previousVersions};
 }
 /** Restoring a local version retains the current document as well. */
