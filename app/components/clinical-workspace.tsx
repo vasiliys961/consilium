@@ -11,7 +11,8 @@ import {expandCaseBatch} from '@/lib/case-batch-intake';
 import {MaterialSourceView} from './material-source-view';
 import {caseTurnPlan,caseDiscussionInput,retainedCaseReadings,retainedCaseReferences} from '@/lib/case-turn';
 import {latestCaseSummary,pendingCaseMaterials,caseAnalysisModel,hasCaseAnalysisInput,observationSnapshot,pendingObservations,saveCaseFollowup} from '@/lib/case-followup';
-import {caseSourceLinks} from '@/lib/case-source-links';
+import {CaseSourceCards} from './case-source-cards';
+import {caseSourceCards} from '@/lib/case-source-cards';
 import {CaseSavedModuleResults} from './case-saved-module-results';
 import {setCaseTrashed} from '@/lib/casebook';
 import {caseModuleWindowHref,onCaseModuleSaved} from '@/lib/case-module-window';
@@ -60,7 +61,7 @@ import {profileModality} from '@/packages/medical-images/profiles';
 
 import type {MedicationContext} from '@/lib/drug-interaction-rules';
 import {medicationCopy} from '@/lib/medication-copy';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { openNewCase, caseTitle, caseAnalysisInput, decisionDraftFrom, newDynamicsFiles, caseContext, caseSignature, readCases, persistCase, persistCaseAutosave, exportCase, finishClinicalCase, reviseCaseEvent, decisionDocument, type AnalysisKind, type Analysis, type ClinicalCase, type Event } from '@/lib/casebook';
 import { prepareFile } from '@/lib/case-intake';
 import type { CaseTask } from '@/lib/case-plan';
@@ -117,6 +118,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     const [current, setCurrent] = useState<ClinicalCase | null>(null);
     const [currentTurn,setCurrentTurn]=useState<{record:ClinicalCase;plan:Awaited<ReturnType<typeof caseTurnPlan>>}>();
     const currentTurnPlan=currentTurn?.record===current?currentTurn.plan:undefined;
+    const sourceCards=useMemo(()=>current?caseSourceCards(current):[],[current]);
     const [nextTurn,setNextTurn]=useState<'analysis'|'materials'|'discussion'>('analysis');
     useEffect(()=>{let active=true;if(current)void caseTurnPlan(current).then(plan=>{if(active){setNextTurn(plan.mode);setCurrentTurn({record:current,plan});}}).catch(()=>{if(active)setNextTurn('materials');});else setNextTurn('analysis');return()=>{active=false;};},[current]);
     useCaseSessionGuard(current?.id,true);
@@ -709,15 +711,15 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
        {runControls()}
       </section>
       <section className={styles.composerMaterials} aria-label={c('materialOptions')}>
-       <header className={styles.materialsHeading}><h2>{c('materialOptions')}</h2><span>{current.files.length+(current.library?.length??0)}</span></header><p className={styles.materialsHint}>{c('materialsHint')}</p>
+       <header className={styles.materialsHeading}><h2>{c('materialOptions')}</h2><span>{current.files.length+sourceCards.length}</span></header><p className={styles.materialsHint}>{c('materialsHint')}</p>
        <div><h3>{t("Исследования и документы")}</h3><details><summary>{c('supportedFormats')}</summary><p className={styles.muted}>{t("PDF, DOCX, XLSX, TXT, CSV, XML, JSON, VCF, JPG/PNG/WebP, TIFF, DICOM, ZIP, цифровая ЭКГ, короткое аудио и видео. До 24 МБ на файл. DICOM для Opus Radiology — до 64 МБ на файл. До 40 МБ на запрос с учётом подготовки и кодирования. Книги до 250 МБ добавляйте в Личную библиотеку.")}</p></details><div hidden={!mainView}><CaseMaterialIntake key={current.id} caseId={current.id} disabled={busy||uploading||current.status==='closed'} onFiles={files=>addFiles(files)}/></div><p className={styles.muted}>{t('По кнопке разбора исследования обрабатываются внутри случая. Проверьте подготовленные материалы один раз перед отправкой. Для DICOM оцениваются только доступные кадры; ограничения будут в ответе.')}</p><div className={styles.actions}>
 
       <button type="button" disabled={busy||uploading||saving} onClick={()=>void openMaterial(moduleHref('scanner',current.id))}>{t('Открыть папку приёма файлов')}</button>
     </div><p className={styles.muted}>{t('Рекомендации можно найти по теме случая. Для загруженных книг и руководств используйте Личную библиотеку.')}</p>
     <div className={styles.materialsList}>{renderMaterialRows(current,current.files)}</div><>{current.files.filter(f=>/\.vcf(?:\.gz)?$/i.test(f.name)).map(f=><GeneticExtraction key={f.sha256} file={f}/>)}</>
-        <h3>{t("Книги, руководства и ссылки")}</h3><div className={styles.actions}><button disabled={busy||saving} onClick={openGuidelinesForCase}>{t('Подобрать рекомендации')}</button><button disabled={busy||saving} onClick={()=>void openMaterial(moduleHref('library',current.id))}>{t('Личная библиотека')}</button><button disabled={busy||saving} onClick={()=>void openMaterial(moduleHref('link-collection',current.id)+'&lookup=1')}>{t('Поиск публикаций и ссылки')}</button></div><ul>{caseSourceLinks(current.events).map(url=><li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{url}</a> · {t(current.library?.some(file=>file.referenceSource?.url===url)?'Аннотация':'Только ссылка')}</li>)}</ul><p>{t("Ссылка не означает, что документ прочитан.")}</p><details className={helpStyles.referencePanel} onToggle={event=>setLibraryPickerOpen(event.currentTarget.open)}><summary>{t("Выбрать источник из библиотеки")}</summary>{libraryPickerOpen&&<LibrarySuggestions caseId={current.id} allowImport renderSelectedBook={book=><EcgAtlas key={book.id} book={book} files={current.files} locale={answerLocale} training={training} disabled={busy||uploading||current.status==='closed'}/>} onOptionsChange={setLibraryOptions} key={current.id} context={caseLibraryContext(current)} query={caseLibraryQuery(current,caseQuestion)} onSelectionChange={(files,question)=>setSelectedLibrary({caseId:current.id,question,files})} disabled={busy||uploading||current.status==='closed'}/>}{libraryOptions.enabled&&selectedLibrary.files.length>0&&
+        <h3>{t("Книги, руководства и ссылки")}</h3><div className={styles.actions}><button disabled={busy||saving} onClick={openGuidelinesForCase}>{t('Подобрать рекомендации')}</button><button disabled={busy||saving} onClick={()=>void openMaterial(moduleHref('library',current.id))}>{t('Личная библиотека')}</button><button disabled={busy||saving} onClick={()=>void openMaterial(moduleHref('link-collection',current.id)+'&lookup=1')}>{t('Поиск публикаций и ссылки')}</button></div><CaseSourceCards value={current} cards={sourceCards} plan={currentTurnPlan} disabled={busy||uploading||saving||current.status==='closed'} onInclude={(index,included)=>update({library:current.library?.map((file,i)=>i===index?{...file,includeInAnalysis:included}:file)})} onRemove={index=>update({library:current.library?.filter((_,i)=>i!==index)})}/><p>{t("Ссылка не означает, что документ прочитан.")}</p><details className={helpStyles.referencePanel} onToggle={event=>setLibraryPickerOpen(event.currentTarget.open)}><summary>{t("Выбрать источник из библиотеки")}</summary>{libraryPickerOpen&&<LibrarySuggestions caseId={current.id} allowImport renderSelectedBook={book=><EcgAtlas key={book.id} book={book} files={current.files} locale={answerLocale} training={training} disabled={busy||uploading||current.status==='closed'}/>} onOptionsChange={setLibraryOptions} key={current.id} context={caseLibraryContext(current)} query={caseLibraryQuery(current,caseQuestion)} onSelectionChange={(files,question)=>setSelectedLibrary({caseId:current.id,question,files})} disabled={busy||uploading||current.status==='closed'}/>}{libraryOptions.enabled&&selectedLibrary.files.length>0&&
           <button type="button" disabled={busy||uploading||saving||current.status==='closed'} onClick={()=>void pinLibraryPages()}>{t('Закрепить выбранные страницы в случае')}</button>}</details>
-        {current.library?.map((file, i) => <div className={styles.fileRow} key={file.sha256}><span>{file.name} · {t(file.referenceSource?.kind==='abstract'?'Аннотация':'Фрагмент прикреплён')}</span><label><input type="checkbox" checked={file.includeInAnalysis!==false} disabled={busy} onChange={e=>update({library:current.library?.map((f,j)=>j===i?{...f,includeInAnalysis:e.target.checked}:f)})}/>{t('Будет использован в разборе')}</label><button disabled={busy} onClick={() => update({ library: current.library?.filter((_, j) => j !== i) })}>{t("Удалить")}</button></div>)}
+
 
         <div hidden={!mainView}><details><summary>{t('Препараты и взаимодействия')}</summary><CaseMedicationPanel key={current.id} value={current} disabled={busy||current.status==='closed'} onCurrentChange={currentMedications=>update({currentMedications})} onLabelsChange={drugLabels=>update({drugLabels})} onSaveReview={async(id,text)=>{
           const latest=latestDraft.current;
