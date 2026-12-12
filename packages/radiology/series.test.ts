@@ -31,6 +31,13 @@ test("a DICOM zip opens one frame and does not read the patient name", async () 
   assert.match(readSeries({ name: "chest.zip", series: { total: 3, opened: false } }, "en")?.reason ?? "", /did not open/);
 });
 
+test('Finder metadata cannot become a slice or change the bounded DICOM series count',async()=>{
+ const frames=[{name:'study/a.dcm',data:synthetic([0,1024,2048,4095])},{name:'study/b.dcm',data:synthetic([4095,4095,4095,4095])}];
+ const clean=await openDicomSeries(store(frames));const finder=await openDicomSeries(store([...frames,{name:'__MACOSX/study/._a.dcm',data:Uint8Array.of(1,2,3)},{name:'study/.DS_Store',data:Uint8Array.of(4)}]));
+ assert.ok(clean?.opened);assert.ok(finder?.opened);assert.equal(finder.total,2);assert.deepEqual(finder,clean);
+ assert.equal(await openDicomSeries(store([...frames,{name:'notes.txt',data:Uint8Array.of(1)}])),null);
+});
+
 function synthetic(values: number[], center?: number, width?: number, modality?: string) {
   const parts: number[] = Array.from({ length: 128 }, () => 0);
   parts.push(...Buffer.from("DICM"));
