@@ -15,7 +15,7 @@ const rows={
  title:['Extended protocol','Расширенный протокол','Protocolo ampliado','Protocole étendu','التوثيق الموسّع','विस्तृत प्रोटोकॉल','Protocolo ampliado','Protokol lanjutan','Genişletilmiş protokol','扩展记录'],
  initial:['Initial visit','Первичный приём','Primera consulta','Première consultation','زيارة أولى','प्रथम परामर्श','Primeira consulta','Kunjungan awal','İlk muayene','初诊'],
  followup:['Follow-up visit','Повторный приём','Consulta de seguimiento','Consultation de suivi','زيارة متابعة','अनुवर्ती परामर्श','Consulta de retorno','Kunjungan tindak lanjut','Kontrol muayenesi','复诊'],
- scribe:['AI Scribe · transcript and notes','AI Scribe · транскрипт и заметки','AI Scribe · transcripción y notas','AI Scribe · transcription et notes','AI Scribe · النص والملاحظات','AI Scribe · प्रतिलिपि और नोट्स','AI Scribe · transcrição e notas','AI Scribe · transkrip dan catatan','AI Scribe · döküm ve notlar','AI Scribe · 转录与笔记'],
+ scribe:['Free-form note','Свободная запись','Nota libre','Note libre','ملاحظة حرة','मुक्त रूप नोट','Nota livre','Catatan bebas','Serbest not','自由记录'],
  progress:['Progress note','Дневник наблюдения','Nota de evolución','Note d’évolution','ملاحظة المتابعة','प्रगति नोट','Evolução clínica','Catatan perkembangan','İzlem notu','病程记录'],
  discharge:['Discharge summary','Выписной эпикриз','Informe de alta','Compte rendu de sortie','ملخص الخروج','डिस्चार्ज सारांश','Resumo de alta','Ringkasan pulang','Epikriz','出院小结'],
  consultation:['Specialist consultation','Консультативное заключение','Consulta especializada','Avis spécialisé','استشارة اختصاصية','विशेषज्ञ परामर्श','Parecer especializado','Konsultasi spesialis','Uzman görüşü','专科会诊意见'],
