@@ -75,6 +75,8 @@ export default function ViewerPage() {
     }[]>([]);
     const [currentSeriesKey, setCurrentSeriesKey] = useState("");
     const [wmhSlice, setWmhSlice] = useState<number | undefined>(undefined);
+    const [maskHint, setMaskHint] = useState(false);
+    const [maskToolsRequest, setMaskToolsRequest] = useState(0);
     const [displayWindow, setDisplayWindow] = useState<{
         width: number;
         center: number;
@@ -103,10 +105,18 @@ export default function ViewerPage() {
     const [preparedMonaiResult, setPreparedMonaiResult] = useState<BoundNoduleReport | null>(null);
     const [message, setMessage] = useState("Выберите папку с DICOM-файлами или набор отдельных файлов.");
     const [reading, setReading] = useState(false);
+    const [rangeStart, setRangeStart] = useState<{ seriesKey: string; index: number }>();
+    const [marked, setMarked] = useState<{ seriesKey: string; indices: number[] }>();
     const series = useMemo(() => groupDicomSeries(indexed.map((item) => ({ id: item.id, name: item.file.name, metadata: item.header }))), [indexed]);
     const suggestion = useMemo(() => suggestPrimaryDicomSeries(series, new Set(indexed.map(item => item.id))), [series, indexed]);
     const selected: DicomSeries | undefined = series.find(item => item.key === (currentSeriesKey || suggestion.key)) ?? series[0];
     const visionSeries = useMemo(() => selected ? [selected] : [], [selected]);
+    const markedIndices = marked?.seriesKey === selected?.key ? marked?.indices ?? [] : [];
+    const currentSlice = Math.min(wmhSlice ?? 0, Math.max(0, (selected?.members.length ?? 1) - 1));
+    const rangeAnchor = rangeStart?.seriesKey === selected?.key ? rangeStart?.index : undefined;
+    const singleDicom = !researchMode && selected?.members.length===1 && ['CT','MR'].includes(selected.modality);
+    const standardVolume = !researchMode && !!selected && selected.members.length > 1 && ['CT', 'MR'].includes(selected.modality);
+    const DetectorPanel = standardVolume ? 'details' : 'div';
     const indexedById = useMemo(() => new Map(indexed.map((item) => [item.id, item.file])), [indexed]);
     const radiographViews = useMemo(() => {
         const raw = series.flatMap(item => {
@@ -128,7 +138,7 @@ export default function ViewerPage() {
     const selectedFiles = useMemo(() => selected?.members.map((item) => indexedById.get(item.id)).filter((file): file is File => !!file) ?? [], [selected, indexedById]);
     const mprCheck = useMemo(() => checkMprEligibility(selected ?? null, selectedFiles.map(file => file.size)), [selected, selectedFiles]);
     const mprQuality = useMemo(() => assessMprQuality(selected ?? null), [selected]);
-    useEffect(() => setViewMode("2d"), [selected?.key]);
+    useEffect(() => { setViewMode("2d"); setMaskToolsRequest(0); setMaskHint(false); }, [selected?.key]);
     async function loadFiles(input: FileList | null) {
         if (!input || reading)
             return;
@@ -339,7 +349,9 @@ export default function ViewerPage() {
             <div className="cs-series-list"><LocalizedUi value={series.map((s) => <button type="button" className={selected?.key === s.key ? "cs-series active" : "cs-series"} key={s.key} onClick={() => { setWmhSlice(undefined); setViewMode("2d"); setVisionOpen(false); setVisionFromPrimary(false); setPrimaryStage(null); setVisionDetectorEvidence(null); setClnVerified(null); setCurrentSeriesKey(s.key); }}><LocalizedUi value={s.label}/></button>)}/></div>
           </>}/>
           <LocalizedUi value={researchMode && selected && <details className="cs-geometry"><summary><LocalizedUi value={"\u0421\u0432\u0435\u0434\u0435\u043D\u0438\u044F \u043E\u0431 \u0438\u0441\u0441\u043B\u0435\u0434\u043E\u0432\u0430\u043D\u0438\u0438"}/></summary><h3><LocalizedUi value={"\u041A\u043E\u043D\u0442\u0440\u043E\u043B\u044C \u0433\u0435\u043E\u043C\u0435\u0442\u0440\u0438\u0438"}/></h3><p><LocalizedUi value={selected.spatiallySorted ? "✓ Пространственный порядок подтверждён" : "⚠ Порядок условный"}/></p><p><LocalizedUi value={selected.volumeReady ? `✓ Предварительная геометрия для будущего 3D · ${selected.sliceSpacingMm?.toFixed(2)} мм` : "3D/MPR НЕ РАЗРЕШЕНЫ"}/></p><LocalizedUi value={selected.warning && <p><LocalizedUi value={selected.warning}/></p>}/></details>}/>
-          <LocalizedUi value={selected && <UnifiedDicomStudyAnalysis researchMode={researchMode} key={"unified-" + selected.key} series={selected} allSeries={series} files={indexedById} onMonaiReady={(file, session, report) => {
+          <LocalizedUi value={selected && !singleDicom && <DetectorPanel hidden={viewMode !== "2d"}>
+            {standardVolume && <summary><LocalizedUi value={"Дополнительная обработка"}/></summary>}
+            <UnifiedDicomStudyAnalysis researchMode={researchMode} key={"unified-" + selected.key} series={selected} allSeries={series} files={indexedById} onMonaiReady={(file, session, report) => {
                     setPreparedMonaiSource(file);
                     setPreparedMonaiSession(session);
                     setPreparedMonaiResult(report ?? null);
@@ -365,7 +377,7 @@ export default function ViewerPage() {
                     if (previous?.seriesKey === key && JSON.stringify(previous.bundle) === JSON.stringify(bundle))
                         return previous;
                     return { seriesKey: key, bundle };
-                })}/>}/>
+                })}/></DetectorPanel>}/>
           <LocalizedUi value={researchMode && <details className="cs-geometry" onToggle={event => setResearchOpen(event.currentTarget.open)}><summary><LocalizedUi value={"\u0414\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C\u043D\u044B\u0435 \u0434\u0438\u0430\u0433\u043D\u043E\u0441\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0435 \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442\u044B"}/></summary>
           <LocalizedUi value={researchOpen && <>
           <DetectorAvailabilityGuide compact/>
@@ -386,7 +398,7 @@ export default function ViewerPage() {
           <LocalizedUi value={selected && <NativeCtResearchExport key={"native-export-" + selected.key} series={selected} files={selectedFiles} onPreparedSource={(file, session) => { setPreparedMonaiSession(session ?? null); setPreparedMonaiSource(file); setPreparedMonaiResult(null); setSourceMode("nodules"); }}/>}/>
           </>}/>
           </details>}/>
-          <button type="button" className="cs-clear" disabled={reading || (indexed.length === 0 && photos.length === 0)} onClick={() => { setIndexed([]); setPhotos(current => { current.forEach(item => URL.revokeObjectURL(item.url)); return []; }); setPreparedMonaiSource(null); setPreparedMonaiSession(null); setPreparedMonaiResult(null); setCurrentSeriesKey(""); setVisionOpen(false); setVisionFromPrimary(false); setPrimaryStage(null); setVisionDetectorEvidence(null); setClnVerified(null); setMessage("Список очищен, файлы на диске не изменены."); }}><LocalizedUi value={"\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u043D\u043E\u0435"}/></button>
+          <button type="button" className="cs-clear" disabled={reading || (indexed.length === 0 && photos.length === 0)} onClick={() => { setIndexed([]); setRangeStart(undefined); setMarked(undefined); setPhotos(current => { current.forEach(item => URL.revokeObjectURL(item.url)); return []; }); setPreparedMonaiSource(null); setPreparedMonaiSession(null); setPreparedMonaiResult(null); setCurrentSeriesKey(""); setVisionOpen(false); setVisionFromPrimary(false); setPrimaryStage(null); setVisionDetectorEvidence(null); setClnVerified(null); setMessage("Список очищен, файлы на диске не изменены."); }}><LocalizedUi value={"\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u043D\u043E\u0435"}/></button>
         </aside>
         <div className="cs-stage"><div className="cs-expand-toolbar"><button type="button" aria-pressed={wide} onClick={()=>setWide(!wide)}><LocalizedUi value={wide?"Свернуть изображение · Esc":"На весь экран · панель вниз"}/></button></div>
           <LocalizedUi value={compareItems.length > 1 && <RadiographCompare items={compareItems}/>}/>
@@ -398,21 +410,68 @@ export default function ViewerPage() {
             <button type="button" aria-pressed={viewMode === "2d"} onClick={() => setViewMode("2d")}><LocalizedUi value={"\u0421\u0440\u0435\u0437\u044B \u00B7 2D"}/></button>
             <button type="button" aria-pressed={viewMode === "mpr"} disabled={!mprCheck.eligible} title={mprCheck.eligible ? undefined : mprCheck.reason} onClick={() => setViewMode("mpr")}><LocalizedUi value={"\u0422\u0440\u0438 \u043F\u043B\u043E\u0441\u043A\u043E\u0441\u0442\u0438"}/></button>
             <button type="button" aria-pressed={viewMode === "3d"} disabled={!mprCheck.eligible} title={mprCheck.eligible ? undefined : mprCheck.reason} onClick={() => setViewMode("3d")}><LocalizedUi value={"3D \u00B7 \u0432\u0440\u0430\u0449\u0435\u043D\u0438\u0435"}/></button>
+            <button type="button" aria-expanded={viewMode === "2d" ? maskHint : undefined} onClick={() => {
+              if (viewMode === "2d") setMaskHint(value => !value);
+              else setMaskToolsRequest(request => request + 1);
+            }}>{__ui("Цветная разметка тканей")}</button>
           </div>}/>
+          {viewMode !== "2d" && selected && ["CT", "MR"].includes(selected.modality) && <div className="cs-view-modes">
+            <button type="button" onClick={() => setViewMode("2d")}>{__ui("К анализу исходных срезов в 2D")}</button>
+            <small>{__ui("Три плоскости и 3D служат для просмотра.")}</small>
+          </div>}
+          {viewMode === "2d" && maskHint && <div className="cs-view-modes">
+            <p>{__ui("Готовая маска накладывается в режиме «Три плоскости».")}</p>
+            <button type="button" disabled={!mprCheck.eligible} onClick={() => {
+              setMaskToolsRequest(request => request + 1);
+              setMaskHint(false);
+              setViewMode("mpr");
+            }}>{__ui("Открыть три плоскости и разметку")}</button>
+          </div>}
           <LocalizedUi value={photos.length === 0 && selectedFiles.length > 0 && !mprCheck.eligible && <p role="status"><LocalizedUi value={"\u0422\u0440\u0438 \u043F\u043B\u043E\u0441\u043A\u043E\u0441\u0442\u0438 \u0438 3D \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B:"}/><LocalizedUi value={mprCheck.reason}/><LocalizedUi value={"\u042D\u0442\u043E \u043E\u0433\u0440\u0430\u043D\u0438\u0447\u0435\u043D\u0438\u0435 \u043E\u0431\u044A\u0451\u043C\u043D\u043E\u0433\u043E \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430; \u043F\u043E\u0441\u043B\u0435\u0434\u043E\u0432\u0430\u0442\u0435\u043B\u044C\u043D\u044B\u0439 \u0430\u043D\u0430\u043B\u0438\u0437 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u044B\u0445 2D-\u0441\u0440\u0435\u0437\u043E\u0432 \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u043E."}/></p>}/>
           <LocalizedUi value={photos.length === 0 && (selectedFiles.length > 0 && selected && viewMode !== "2d" && mprCheck.eligible ?
-                <CornerstoneMPR key={"mpr-" + selected.key} files={selectedFiles} sourceSeries={selected} quality={mprQuality} show3D={viewMode === "3d"} onShow3DChange={enabled => setViewMode(enabled ? "3d" : "mpr")}/> :
+                <CornerstoneMPR key={"mpr-" + selected.key} files={selectedFiles} sourceSeries={selected} quality={mprQuality} maskToolsRequest={maskToolsRequest} show3D={viewMode === "3d"} onShow3DChange={enabled => setViewMode(enabled ? "3d" : "mpr")}/> :
                 selectedFiles.length ?
-                    <CornerstoneStack key={selected?.key} files={selectedFiles} modality={selected?.modality} selectedIndex={wmhSlice} onSliceChange={setWmhSlice} displayWindow={displayWindow}/> :
+                    <CornerstoneStack key={selected?.key} files={selectedFiles} modality={selected?.modality} bodyRegion={selected?.members[0]?.metadata.bodyRegion} selectedIndex={wmhSlice} onSliceChange={setWmhSlice} displayWindow={displayWindow}/> :
                     <div className="cs-placeholder"><span>✚</span><strong><LocalizedUi value={"\u041E\u0431\u043B\u0430\u0441\u0442\u044C \u0438\u0437\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u0439"}/></strong><p><LocalizedUi value={"\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 DICOM, \u0440\u0435\u043D\u0442\u0433\u0435\u043D\u043E\u0433\u0440\u0430\u043C\u043C\u0443, PNG \u0438\u043B\u0438 JPEG."}/></p></div>)}/>
-          <LocalizedUi value={photos.length === 0 && selected && ["CT", "MR", "CR", "DX"].includes(selected.modality) && <section className="cs-geometry" aria-label={__ui("\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430 Gemini \u0438 Opus \u043F\u043E \u043E\u0442\u043A\u0440\u044B\u0442\u043E\u043C\u0443 DICOM")}>
+          {photos.length === 0 && selected && selected.members.length > 1 &&
+            ["CT", "MR"].includes(selected.modality) && viewMode === "2d" && <div className="cs-expand-toolbar">
+              <button type="button" aria-pressed={markedIndices.includes(currentSlice)}
+                onClick={() => setMarked({ seriesKey: selected.key, indices: markedIndices.includes(currentSlice)
+                  ? markedIndices.filter(index => index !== currentSlice)
+                  : [...markedIndices, currentSlice].sort((a, b) => a - b) })}>
+                <LocalizedUi value={markedIndices.includes(currentSlice) ? "Снять отметку со среза" : "Отметить срез для анализа"}/> {currentSlice + 1}
+              </button>
+              <button type="button" onClick={() => {
+                if (rangeAnchor === undefined) {
+                  setRangeStart({ seriesKey: selected.key, index: currentSlice });
+                  return;
+                }
+                const from = Math.min(rangeAnchor, currentSlice);
+                const to = Math.max(rangeAnchor, currentSlice);
+                const range = Array.from({ length: to - from + 1 }, (_, index) => from + index);
+                setMarked({ seriesKey: selected.key, indices: [...new Set([...markedIndices, ...range])].sort((a, b) => a - b) });
+                setRangeStart(undefined);
+              }}><LocalizedUi value={rangeAnchor === undefined ? "Начало диапазона" : "Отметить до этого среза"}/> {currentSlice + 1}</button>
+              {rangeAnchor !== undefined && <button type="button" onClick={() => setRangeStart(undefined)}>
+                <LocalizedUi value={"Отменить начало диапазона"}/> {rangeAnchor + 1}
+              </button>}
+              <span role="status">{__ui("Отмечено:")} {markedIndices.length}.
+                {' '}{rangeAnchor !== undefined
+                  ? __ui("Пролистайте до последнего нужного среза и отметьте конец.")
+                  : markedIndices.length > 0
+                    ? __ui("Перейдите к подготовке выбранных срезов.")
+                    : __ui("Отметьте срез или начало диапазона.")}
+              </span>
+              {markedIndices.length > 0 && <button type="button" onClick={() => setMarked(undefined)}><LocalizedUi value={"Снять все отметки"}/></button>}
+            </div>}
+          <LocalizedUi value={photos.length === 0 && selected && ["CT", "MR", "CR", "DX"].includes(selected.modality) && <section className="cs-geometry" hidden={viewMode !== "2d"} aria-label={__ui("\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430 Gemini \u0438 Opus \u043F\u043E \u043E\u0442\u043A\u0440\u044B\u0442\u043E\u043C\u0443 DICOM")}>
             <LocalizedUi value={visionFromPrimary && <h3><LocalizedUi value={"\u041E\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u0438 \u0437\u0430\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435"}/></h3>}/>
             <LocalizedUi value={researchMode && !visionFromPrimary && <button type="button" disabled={reading} onClick={() => setVisionOpen(v => !v)}>
               <LocalizedUi value={visionOpen ? "Закрыть дополнительные инструменты" : "Анализировать отдельные срезы"}/>
             </button>}/>
 
-            <LocalizedUi value={visionOpen && <AnalysisSoundProvider>
-              <VisionFramePlanningPanel key={"vision-" + selected.key} series={visionSeries} comparisonSeries={series} activeSeriesKey={selected.key} fileById={indexedById} originalDetectorEvidence={visionDetectorEvidence?.seriesKey === selected.key ? visionDetectorEvidence.bundle : null} clnVerifiedLocal={clnVerified?.seriesKey === selected.key ? clnVerified.value : null} fromPrimaryAnalysis={visionFromPrimary} researchMode={researchMode} primaryActionAvailable={true} primaryAnalysisStage={visionFromPrimary && primaryStage?.seriesKey === selected.key ? primaryStage.stage : "idle"} onOpenSlice={id => {
+            <LocalizedUi value={(visionOpen || singleDicom || standardVolume) && <AnalysisSoundProvider>
+              <VisionFramePlanningPanel key={"vision-" + selected.key} series={visionSeries} markedIndices={markedIndices} comparisonSeries={series} activeSeriesKey={selected.key} fileById={indexedById} originalDetectorEvidence={visionDetectorEvidence?.seriesKey === selected.key ? visionDetectorEvidence.bundle : null} clnVerifiedLocal={clnVerified?.seriesKey === selected.key ? clnVerified.value : null} fromPrimaryAnalysis={visionFromPrimary || singleDicom || standardVolume} researchMode={researchMode} primaryActionAvailable={true} primaryAnalysisStage={visionFromPrimary && primaryStage?.seriesKey === selected.key ? primaryStage.stage : "idle"} onOpenSlice={id => {
                         const index = selected.members.findIndex(m => m.id === id);
                         if (index >= 0)
                             setWmhSlice(index);

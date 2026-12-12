@@ -10,6 +10,7 @@ test("sol, opus, gemini and sonnet use the maternal prices", () => {
   assert.equal(priceUsd(MODELS.hydrogen, 1_000_000, 1_000_000), 9);
   assert.equal(priceUsd(MODELS.flash, 1_000_000, 1_000_000), 4.5);
   assert.equal(priceUsd(MODELS.sonnet, 1_000_000, 1_000_000), 18);
+  assert.equal(priceUsd(MODELS.haiku, 1_000_000, 1_000_000), 0.6);
   assert.equal(priceUsd("other/model", 1_000_000, 1_000_000), 6);
   assert.equal(priceUsd(MODELS.sol, -10, Number.NaN), 0);
   assert.equal(creditsFor(7), 700);

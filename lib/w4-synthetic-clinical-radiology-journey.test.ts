@@ -35,7 +35,8 @@ function caseFixture(){
   'Анамнез: артериальная гипертензия, хроническая болезнь почек, фибрилляция предсердий в анамнезе.',
   'СКФ: 28 мл/мин/1,73 м²',
   'Калий: 5,6 ммоль/л',
-  'QTc: 520 мс (сообщено врачом; не измерено автоматически тестовым ECG CSV)',
+  'QTc: 520 мс',
+  'Источник QTc: сообщено врачом; не измерено автоматически тестовым ECG CSV.',
   'Активное патологическое кровотечение: нет',
   'Рентгеновская проекция не подтверждена: вложенная миниатюра — только тестовый маркер.'
  ].join('\n');
@@ -74,7 +75,7 @@ test('W4: pending Radiology does NOT hijack clinical reasoning; ECG and labs rem
  assert.doesNotMatch(report.draft.summary,/снимок без патологии|normal chest radiograph/i);
  const workspace=readFileSync('app/components/clinical-workspace.tsx','utf8');
  assert.doesNotMatch(workspace,/if\(caseAnalysisInput\(snapshot\)\.pendingModules\.length\)\s*\{/);
- assert.match(workspace,/href=\{`\/radiology\?case=\$\{encodeURIComponent\(current\.id\)\}`\}/);
+ assert.match(workspace,/href=\{moduleHref\('radiology',current\.id\)\}/);
  // Standalone Radiology still opens from explicit module button; it cannot block clinical analysis.
 });
 

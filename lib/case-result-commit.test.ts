@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { newCase, readCases, persistCase, caseAnalysisInput, type Analysis } from './casebook.ts';
+import { newCase, readCases, persistCase, caseAnalysisInput, newDynamicsFiles, type Analysis } from './casebook.ts';
 import { commitClinicalAnalysis } from './case-result-commit.ts';
 import { conduct } from './conductor.ts';
 const require=createRequire(import.meta.url);
@@ -66,4 +66,48 @@ test('C2: a second completed analysis retains the first and does not duplicate p
   const second=await commitClinicalAnalysis(first.value,{...step('second'),at:'2026-11-15T20:00:00Z'},pending,async()=>{});
   assert.deepEqual(second.value.analyses.map(a=>a.id),['second','first']);
   assert.deepEqual(second.value.events.map(e=>e.id),['question-1']);
+});
+
+test('continuation retains a submitted physician correction and clears the consumed draft',async()=>{
+  const original=newCase(114);
+  const note='Correction: the earlier test date was incorrect.';
+  await persistCase({...original,workspaceDraft:{...pending,note}});
+  const submitted={...original,events:[{id:'correction',at:original.created,kind:'note' as const,text:note}]};
+  const result=await commitClinicalAnalysis(submitted,step('correction-response'),{...pending,note:''});
+  assert.equal(result.stored,true);
+  const saved=(await readCases()).find(value=>value.id===original.id);
+  assert.equal(saved?.workspaceDraft?.note,'');
+  assert.equal(saved?.events.find(event=>event.id==='correction')?.text,note);
+  assert.match(caseAnalysisInput(saved!).text,/earlier test date was incorrect/);
+});
+
+test('continuing with an attachment keeps the original question and saves no new physician question',async()=>{
+  const original=newCase(115);
+  original.events.push({id:'original-question',at:original.created,kind:'question',text:'What changes the next step?'});
+  original.files.push({name:'new-results.txt',sha256:'a'.repeat(64),text:'Synthetic report'});
+  await persistCase(original);
+  const result=await commitClinicalAnalysis(original,step('attachment-response'),{...pending,note:''});
+  assert.equal(result.stored,true);
+  const saved=(await readCases()).find(value=>value.id===original.id);
+  assert.deepEqual(saved?.events.map(event=>event.id),['original-question']);
+  assert.equal(saved?.analyses[0]?.id,'attachment-response');
+  assert.equal(caseAnalysisInput(saved!).files[0]?.name,'new-results.txt');
+});
+
+test('a longitudinal review keeps the date and newly attached files with its result',async()=>{
+  const original=newCase(116);
+  original.files.push({name:'results.txt',sha256:'a'.repeat(64),text:'Synthetic initial report'});
+  const previous={...step('baseline'),materialsKey:caseAnalysisInput(original).materialsKey};
+  original.analyses=[previous];
+  const followUp={name:'results.txt',sha256:'b'.repeat(64),text:'Synthetic follow-up report'};
+  original.files.push(followUp);
+  assert.deepEqual(newDynamicsFiles(original),[followUp]);
+  await persistCase(original);
+  const dynamics={startedAt:'2026-11-16T19:00:00Z',files:newDynamicsFiles(original).map(file=>file.name)};
+  const entry={...step('follow-up'),at:'2026-11-16T19:01:00Z',dynamics,materialsKey:caseAnalysisInput(original).materialsKey};
+  const result=await commitClinicalAnalysis(original,entry,{...pending,note:''});
+  assert.equal(result.stored,true);
+  const saved=(await readCases()).find(value=>value.id===original.id);
+  assert.deepEqual(saved?.analyses[0]?.dynamics,dynamics);
+  assert.deepEqual(newDynamicsFiles(saved!),[]);
 });

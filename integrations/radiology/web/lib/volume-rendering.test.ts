@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyVolumeDisplay, buildVolumeTransfer, getVolumeSampling, getVolumeScalarRange } from "./volume-rendering.ts";
+import { buildLungVolumeTransfer, applyVolumeDisplay, buildVolumeTransfer, getVolumeSampling, getVolumeScalarRange } from "./volume-rendering.ts";
 
 test("composite curve maps real scalar intensities rather than guessed MR/CT values", () => {
   const curve = buildVolumeTransfer([-850, 3200], 30, 55);
@@ -97,4 +97,22 @@ test("MIP and composite set the VTK mapper blend mode; interpolation and samplin
   assert.deepEqual(calls.samples, [sampling.sampleDistance, sampling.sampleDistance]);
   assert.deepEqual(calls.unit, [[0, 1], [0, 1]]);
   assert.equal(calls.opacity.at(-1)?.[1], 0.48);
+});
+
+test("colored 3D preserves intensity nodes and opacity for both thresholded volume and MIP", () => {
+  for (const threshold of [0, 28]) {
+    const gray = buildVolumeTransfer([0, 100], threshold, 48, "neutral");
+    const color = buildVolumeTransfer([0, 100], threshold, 48, "spectrum");
+    assert.deepEqual(color.opacity, gray.opacity);
+    assert.deepEqual(color.color.map(([x]) => x), gray.color.map(([x]) => x));
+    assert.ok(color.color.some(([, r, g, b]) => r !== g || g !== b));
+  }
+});
+
+test("lung preset renders an attenuation band and suppresses external air and brighter voxels", () => {
+  const map = buildLungVolumeTransfer(48, "spectrum");
+  assert.equal(map.opacity[0][1], 0);
+  assert.equal(map.opacity.at(-1)?.[1], 0);
+  assert.ok(map.opacity.some(([hu, alpha]) => hu > -950 && hu < -350 && alpha > 0));
+  assert.ok(map.opacity.every(([hu], index) => !index || hu > map.opacity[index - 1][0]));
 });

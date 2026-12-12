@@ -19,7 +19,7 @@ const actionLabels: Record<PrivacyAction["kind"], string> = { redacted: "Скр�
     "ocr-completed": "OCR завершён", "ocr-cancelled": "OCR отменён", "ocr-failed": "OCR не завершён",
     "text-retained": "Надписи оставлены по ручной отметке", "review-set": "Ручная проверка", "copy-restored": "Копия восстановлена · проверки сняты" };
 /** OCR reads same-origin fixed assets only. No image upload or recognized-text export. */
-export default function VisionPrivacyPreparation({ previews, modality, originalLocalFileIds, onOpenOriginalSlice, specialistFacts, specialistLocalBinding, localLaa950, originalDetectorEvidence = null, originalCxrEvidence = null, frameRelativeClnEvidence = null, autoStartAfterDetectors = false, primaryAnalysisStage = "idle", onReviewedBatch, batchSubmitting = false, initialPreparation, reviewedBatchLabel = "Кадры проверены — продолжить анализ серии" }: {
+export default function VisionPrivacyPreparation({ previews, modality, originalLocalFileIds, onOpenOriginalSlice, specialistFacts, specialistLocalBinding, localLaa950, originalDetectorEvidence = null, originalCxrEvidence = null, frameRelativeClnEvidence = null, autoStartAfterDetectors = false, primaryAnalysisStage = "idle", onReviewedBatch, batchSubmitting = false, initialPreparation, simple = false, submissionBlocked = false, reviewedBatchLabel = "Кадры проверены — продолжить анализ серии" }: {
     previews: readonly (string | undefined)[];
     modality: string;
     originalLocalFileIds: readonly string[];
@@ -34,6 +34,8 @@ export default function VisionPrivacyPreparation({ previews, modality, originalL
     primaryAnalysisStage?: "idle" | "running" | "completed" | "vision-only" | "cancelled";
     onReviewedBatch?: (packet: ReturnType<typeof buildVisionPrivacyPacket>, preparation?: import("../lib/auto-privacy-preparation").AutomaticPrivacyPreparation) => Promise<void>;
     batchSubmitting?: boolean;
+    simple?: boolean;
+    submissionBlocked?: boolean;
     reviewedBatchLabel?: string;
     initialPreparation?: import("../lib/auto-privacy-preparation").AutomaticPrivacyPreparation;
 }) {
@@ -396,11 +398,7 @@ export default function VisionPrivacyPreparation({ previews, modality, originalL
             setError(e instanceof Error ? e.message : "Не удалось сохранить пакет.");
         }
     };
-    return <section className="ora-privacy-preparation" aria-label={__ui("\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430 \u043E\u0431\u0435\u0437\u043B\u0438\u0447\u0435\u043D\u043D\u044B\u0445 \u043A\u0430\u0434\u0440\u043E\u0432")}>
-    <h3><LocalizedUi value={"\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043A\u0430\u0434\u0440\u044B \u043F\u0435\u0440\u0435\u0434 \u0430\u043D\u0430\u043B\u0438\u0437\u043E\u043C"}/></h3>
-    <p><LocalizedUi value={"\u041F\u043E\u0441\u043C\u043E\u0442\u0440\u0438\u0442\u0435 \u0432\u0441\u0435 \u043A\u0430\u0434\u0440\u044B \u043D\u0438\u0436\u0435. \u0415\u0441\u043B\u0438 \u0432\u0438\u0434\u043D\u044B \u0424\u0418\u041E, \u0434\u0430\u0442\u044B, \u043D\u043E\u043C\u0435\u0440\u0430 \u0438\u043B\u0438 \u0434\u0440\u0443\u0433\u0438\u0435 \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u043B\u044C\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u2014 \u0441\u043A\u0440\u043E\u0439\u0442\u0435 \u0438\u0445. \u0417\u0430\u0442\u0435\u043C \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u0435 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0443 \u0438 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u0435 \u0430\u043D\u0430\u043B\u0438\u0437. \u0418\u0441\u0445\u043E\u0434\u043D\u044B\u0435 \u0441\u043D\u0438\u043C\u043A\u0438 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u044F\u044E\u0442\u0441\u044F."}/></p>
-    <LocalizedUi value={busy && <p role="status"><LocalizedUi value={"\u041F\u043E\u0434\u0433\u043E\u0442\u0430\u0432\u043B\u0438\u0432\u0430\u0435\u043C \u0438\u0437\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u044F \u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u043D\u0430\u0434\u043F\u0438\u0441\u0438\u2026"}/></p>}/>
-    <details><summary><LocalizedUi value={"\u0414\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C\u043D\u043E \u00B7 \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u0438\u043B\u0438 \u043F\u0435\u0440\u0435\u0441\u043E\u0437\u0434\u0430\u0442\u044C \u043A\u043E\u043F\u0438\u0438"}/></summary>
+    const technicalRestore = (<details><summary><LocalizedUi value={"\u0414\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C\u043D\u043E \u00B7 \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u0438\u043B\u0438 \u043F\u0435\u0440\u0435\u0441\u043E\u0437\u0434\u0430\u0442\u044C \u043A\u043E\u043F\u0438\u0438"}/></summary>
     <button type="button" disabled={busy || previews.some(p => !p)} onClick={prepare}><LocalizedUi value={frames.length ? "Создать копии заново" : "Подготовить копии без метаданных"}/></button>
     <label><LocalizedUi value={"\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u043A\u043E\u043F\u0438\u0438 \u0441 \u0436\u0443\u0440\u043D\u0430\u043B\u043E\u043C JSON"}/><input type="file" accept=".json,application/json" disabled={busy || previews.some(p => !p)} onChange={e => {
             const file = e.target.files?.[0];
@@ -408,68 +406,8 @@ export default function VisionPrivacyPreparation({ previews, modality, originalL
             if (file)
                 void restore(file);
         }}/></label>
-    </details>
-    <LocalizedUi value={importBusy && <button type="button" onClick={() => scan.current?.abort()}><LocalizedUi value={"\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435"}/></button>}/>
-    <LocalizedUi value={importNotice && <p role="status"><LocalizedUi value={importNotice}/></p>}/>
-    <LocalizedUi value={error && <p role="alert"><LocalizedUi value={error}/></p>}/>
-    <LocalizedUi value={frames.length > 0 && <section aria-label={__ui("\u0412\u0441\u0435 \u0438\u0441\u0445\u043E\u0434\u044F\u0449\u0438\u0435 \u043E\u0431\u0435\u0437\u043B\u0438\u0447\u0435\u043D\u043D\u044B\u0435 \u043A\u043E\u043F\u0438\u0438")}>
-      <h4><LocalizedUi value={"\u041F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0438\u0442\u0435 \u0432\u0441\u0435 \u043A\u0430\u0434\u0440\u044B \u0434\u043B\u044F AI ("}/><LocalizedUi value={frames.length}/>)</h4>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
-      <LocalizedUi value={frames.map((f, i) => <button type="button" key={f.frameId} disabled={busy} onClick={() => setSelected(i)} style={{ maxWidth: 220 }}>
-        <img src={"data:image/png;base64," + f.pngBase64} alt={"Копия " + (i + 1)} width={190} style={{ width: "100%", height: "auto" }}/>
-        <span><LocalizedUi value={"\u041A\u0430\u0434\u0440"}/><LocalizedUi value={i + 1}/><LocalizedUi value={ocr[f.frameId]?.sha256 === f.sha256 ?
-                    (ocr[f.frameId].regions.length ? " · проверьте отмеченные области" : " · готов к просмотру") : " · проверка надписей…"}/></span>
-      </button>)}/>
-      </div>
-      <label><input type="checkbox" disabled={busy || !ocrComplete} checked={reviewed} onChange={e => reviewAllExactCopies(e.target.checked)}/><LocalizedUi value={"\u042F \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u043B \u0432\u0441\u0435 \u043A\u0430\u0434\u0440\u044B, \u0432\u043A\u043B\u044E\u0447\u0430\u044F \u043E\u0442\u043C\u0435\u0447\u0435\u043D\u043D\u044B\u0435 \u043E\u0431\u043B\u0430\u0441\u0442\u0438: \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u043B\u044C\u043D\u044B\u0445 \u0434\u0430\u043D\u043D\u044B\u0445 \u0438 \u0443\u0437\u043D\u0430\u0432\u0430\u0435\u043C\u044B\u0445 \u043F\u0440\u0438\u0437\u043D\u0430\u043A\u043E\u0432 \u043D\u0435\u0442. \u041E\u0441\u0442\u0430\u0432\u0448\u0438\u0435\u0441\u044F \u043E\u0442\u043C\u0435\u0442\u043A\u0438 \u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u044F \u0442\u0435\u043A\u0441\u0442\u0430 \u2014 \u043B\u043E\u0436\u043D\u044B\u0435 \u0441\u0440\u0430\u0431\u0430\u0442\u044B\u0432\u0430\u043D\u0438\u044F \u0438\u043B\u0438 \u043D\u0435\u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u0446\u0438\u0440\u0443\u044E\u0449\u0438\u0435 \u043D\u0430\u0434\u043F\u0438\u0441\u0438."}/></label>
-      <LocalizedUi value={!ocrComplete && <p role="status"><LocalizedUi value={"\u0414\u043E\u0436\u0434\u0438\u0442\u0435\u0441\u044C \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438 \u043D\u0430\u0434\u043F\u0438\u0441\u0435\u0439 \u043D\u0430 \u0432\u0441\u0435\u0445 \u043A\u0430\u0434\u0440\u0430\u0445."}/><button type="button" disabled={busy} onClick={() => {
-                    const index = frames.findIndex(f => ocr[f.frameId]?.sha256 === f.sha256 &&
-                        !!ocr[f.frameId].regions.length && keptText[f.frameId] !== f.sha256);
-                    if (index >= 0)
-                        setSelected(index);
-                }}><LocalizedUi value={"\u041F\u0435\u0440\u0435\u0439\u0442\u0438 \u043A \u043A\u0430\u0434\u0440\u0443 \u0441 \u043E\u0442\u043C\u0435\u0442\u043A\u0430\u043C\u0438 OCR"}/></button>
-      </p>}/>
-    </section>}/>
-    <LocalizedUi value={frame && <>
-      <label><LocalizedUi value={"\u041A\u043E\u043F\u0438\u044F \u043A\u0430\u0434\u0440\u0430"}/><select value={selected} disabled={busy} onChange={e => { setSelected(Number(e.target.value)); setError(""); setOcrNotice(""); }}>
-        <LocalizedUi value={frames.map((f, i) => <option key={f.frameId} value={i}><LocalizedUi value={"\u041A\u0430\u0434\u0440"}/><LocalizedUi value={i + 1}/> · <LocalizedUi value={f.width}/>×<LocalizedUi value={f.height}/></option>)}/>
-      </select></label>
-      <button type="button" disabled={busy} aria-pressed={redactionMode} onClick={() => setRedactionMode(v => !v)}><LocalizedUi value={redactionMode ? "Закончить скрытие данных" : "Скрыть персональные данные на этом кадре"}/></button>
-      <LocalizedUi value={redactionMode && <p><LocalizedUi value={"\u041E\u0431\u0432\u0435\u0434\u0438\u0442\u0435 \u043D\u0430\u0434\u043F\u0438\u0441\u044C \u043C\u044B\u0448\u044C\u044E \u0438\u043B\u0438 \u043F\u0430\u043B\u044C\u0446\u0435\u043C \u2014 \u0432\u044B\u0434\u0435\u043B\u0435\u043D\u043D\u0430\u044F \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u0431\u0443\u0434\u0435\u0442 \u0437\u0430\u043A\u0440\u0430\u0448\u0435\u043D\u0430. \u041D\u0435 \u0432\u044B\u0434\u0435\u043B\u044F\u0439\u0442\u0435 \u0434\u0438\u0430\u0433\u043D\u043E\u0441\u0442\u0438\u0447\u0435\u0441\u043A\u0438 \u0432\u0430\u0436\u043D\u044B\u0435 \u043E\u0431\u043B\u0430\u0441\u0442\u0438."}/></p>}/>
-      <div className="ora-privacy-preview-scroll"><div className="ora-privacy-image-region" style={{ width: frame.width, height: frame.height, touchAction: redactionMode ? "none" : undefined, cursor: redactionMode ? "crosshair" : undefined }} onPointerDown={e => {
-                if (!redactionMode || busy)
-                    return;
-                const r = e.currentTarget.getBoundingClientRect();
-                dragStart.current = { x: Math.max(0, Math.min(frame.width - 1, Math.floor(e.clientX - r.left))), y: Math.max(0, Math.min(frame.height - 1, Math.floor(e.clientY - r.top))) };
-                e.currentTarget.setPointerCapture(e.pointerId);
-                e.preventDefault();
-            }} onPointerMove={e => {
-                const start = dragStart.current;
-                if (!start || !redactionMode || busy)
-                    return;
-                const r = e.currentTarget.getBoundingClientRect();
-                const x = Math.max(0, Math.min(frame.width, Math.floor(e.clientX - r.left))), y = Math.max(0, Math.min(frame.height, Math.floor(e.clientY - r.top)));
-                setRectangle({ x: Math.min(start.x, x), y: Math.min(start.y, y), width: Math.abs(x - start.x), height: Math.abs(y - start.y) });
-            }} onPointerUp={e => {
-                const start = dragStart.current;
-                dragStart.current = null;
-                if (!start || !redactionMode || busy)
-                    return;
-                const r = e.currentTarget.getBoundingClientRect();
-                const x = Math.max(0, Math.min(frame.width, Math.floor(e.clientX - r.left))), y = Math.max(0, Math.min(frame.height, Math.floor(e.clientY - r.top)));
-                const region = { x: Math.min(start.x, x), y: Math.min(start.y, y), width: Math.abs(x - start.x), height: Math.abs(y - start.y) };
-                if (region.width > 1 && region.height > 1) {
-                    setRectangle(region);
-                    void redact([region]);
-                }
-            }} onPointerCancel={() => { dragStart.current = null; }}><img className="ora-privacy-preview" width={frame.width} height={frame.height} src={"data:image/png;base64," + frame.pngBase64} alt={__ui("\u0422\u043E\u0447\u043D\u0430\u044F \u043F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043B\u0435\u043D\u043D\u0430\u044F \u043A\u043E\u043F\u0438\u044F \u043A\u0430\u0434\u0440\u0430")}/>
-        <LocalizedUi value={!!currentOcr?.regions.length && <svg className="ora-privacy-selection" width={frame.width} height={frame.height} style={{ pointerEvents: "none" }} aria-label={__ui("\u041E\u0431\u043B\u0430\u0441\u0442\u0438, \u043E\u0442\u043C\u0435\u0447\u0435\u043D\u043D\u044B\u0435 OCR")}>
-          <LocalizedUi value={currentOcr.regions.map((r, i) => <rect key={i} x={r.rectangle.x} y={r.rectangle.y} width={r.rectangle.width} height={r.rectangle.height} fill="none" stroke="#f4aa36" strokeWidth={2}/>)}/>
-        </svg>}/>
-        <LocalizedUi value={validRectangle && <svg className="ora-privacy-selection" width={frame.width} height={frame.height} aria-label={__ui("\u0412\u044B\u0434\u0435\u043B\u0435\u043D\u043D\u0430\u044F \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u0441\u043A\u0440\u044B\u0442\u0438\u044F")} style={{ pointerEvents: "none" }}>
-          <rect x={rectangle.x} y={rectangle.y} width={rectangle.width} height={rectangle.height} fill="none" stroke="#f4aa36" strokeWidth={2}/></svg>}/>
-      </div></div>
-      <details><summary><LocalizedUi value={"\u0414\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C\u043D\u043E \u00B7 \u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 \u043D\u0430\u0434\u043F\u0438\u0441\u0435\u0439 \u0438 \u0442\u043E\u0447\u043D\u043E\u0435 \u0432\u044B\u0434\u0435\u043B\u0435\u043D\u0438\u0435"}/></summary>
+    </details>);
+    const technicalOcr = frame && (<details><summary><LocalizedUi value={"\u0414\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C\u043D\u043E \u00B7 \u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 \u043D\u0430\u0434\u043F\u0438\u0441\u0435\u0439 \u0438 \u0442\u043E\u0447\u043D\u043E\u0435 \u0432\u044B\u0434\u0435\u043B\u0435\u043D\u0438\u0435"}/></summary>
       <section className="ora-privacy-ocr" aria-label={__ui("\u041B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0439 \u043F\u043E\u0438\u0441\u043A \u043D\u0430\u0434\u043F\u0438\u0441\u0435\u0439")}>
         <button type="button" disabled={busy} onClick={() => void findText()}><LocalizedUi value={"\u041D\u0430\u0439\u0442\u0438 \u043D\u0430\u0434\u043F\u0438\u0441\u0438 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u043E"}/></button>
         <LocalizedUi value={ocrBusy && <button type="button" onClick={() => scan.current?.abort()}><LocalizedUi value={"\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C OCR"}/></button>}/>
@@ -491,10 +429,12 @@ export default function VisionPrivacyPreparation({ previews, modality, originalL
         <input type="number" min={field === "x" || field === "y" ? 0 : 1} step={1} value={Number.isFinite(rectangle[field]) ? rectangle[field] : ""} disabled={busy} onChange={e => setRectangle(previous => ({ ...previous, [field]: e.target.value === "" ? NaN : Number(e.target.value) }))}/></label>)}/></div>
       <button type="button" disabled={busy || !validRectangle || frame.redactions.length >= 32} onClick={() => void redact()}><LocalizedUi value={"\u0421\u043A\u0440\u044B\u0442\u044C \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u0432 \u043A\u043E\u043F\u0438\u0438"}/></button>
       <p role="status"><LocalizedUi value={"\u0421\u043A\u0440\u044B\u0442\u044B\u0445 \u043E\u0431\u043B\u0430\u0441\u0442\u0435\u0439:"}/><LocalizedUi value={frame.redactions.length}/><LocalizedUi value={". \u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u043A\u043E\u043F\u0438\u0438 \u0441\u0431\u0440\u0430\u0441\u044B\u0432\u0430\u0435\u0442 \u0435\u0451 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0443."}/></p>
-      <label><input type="checkbox" disabled={busy} checked={frame.pixelReviewSha256 === frame.sha256} onChange={e => review("pixel", e.target.checked)}/><LocalizedUi value={"\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u043B \u043A\u043E\u043F\u0438\u044E: \u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u0446\u0438\u0440\u0443\u044E\u0449\u0438\u0445 \u043D\u0430\u0434\u043F\u0438\u0441\u0435\u0439 \u043D\u0435\u0442"}/></label>
+      {!simple && <>
+<label><input type="checkbox" disabled={busy} checked={frame.pixelReviewSha256 === frame.sha256} onChange={e => review("pixel", e.target.checked)}/><LocalizedUi value={"\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u043B \u043A\u043E\u043F\u0438\u044E: \u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u0446\u0438\u0440\u0443\u044E\u0449\u0438\u0445 \u043D\u0430\u0434\u043F\u0438\u0441\u0435\u0439 \u043D\u0435\u0442"}/></label>
       <label><input type="checkbox" disabled={busy} checked={frame.visualReviewSha256 === frame.sha256} onChange={e => review("visual", e.target.checked)}/><LocalizedUi value={"\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u043B \u043A\u043E\u043F\u0438\u044E: \u043B\u0438\u0446\u0430 \u0438 \u0443\u0437\u043D\u0430\u0432\u0430\u0435\u043C\u044B\u0445 \u043F\u0440\u0438\u0437\u043D\u0430\u043A\u043E\u0432 \u043D\u0435\u0442"}/></label>
-      </details>
-      <details><summary><LocalizedUi value={"\u0414\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C\u043D\u043E \u00B7 \u0442\u0435\u0445\u043D\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u0441\u0442\u0430\u0442\u0443\u0441 \u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u0444\u0430\u0439\u043B\u043E\u0432"}/></summary>
+</>}
+</details>);
+    const technicalStatus = (<details><summary><LocalizedUi value={"\u0414\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C\u043D\u043E \u00B7 \u0442\u0435\u0445\u043D\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u0441\u0442\u0430\u0442\u0443\u0441 \u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u0444\u0430\u0439\u043B\u043E\u0432"}/></summary>
       <VisionPrivacyReadiness frames={frames} ocr={ocr} keptText={keptText} busy={busy}/>
       <button type="button" disabled={busy} onClick={() => download("readiness")}><LocalizedUi value={"\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0439 \u0441\u0442\u0430\u0442\u0443\u0441 \u0431\u0435\u0437 \u043F\u0438\u043A\u0441\u0435\u043B\u0435\u0439 JSON"}/></button>
       <button type="button" disabled={busy || !reviewed} onClick={() => download()}><LocalizedUi value={"\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0439 \u043F\u0430\u043A\u0435\u0442 \u043A\u043E\u043F\u0438\u0439 JSON"}/></button>
@@ -510,11 +450,87 @@ export default function VisionPrivacyPreparation({ previews, modality, originalL
         <button type="button" disabled={busy || !reviewed} onClick={() => download("bundle")}><LocalizedUi value={"\u0421\u043A\u0430\u0447\u0430\u0442\u044C \u043A\u043E\u043F\u0438\u0438 \u0441 \u0436\u0443\u0440\u043D\u0430\u043B\u043E\u043C JSON"}/></button>
         <p><LocalizedUi value={"\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E \u0432\u0430\u0448\u0435\u0439 \u043A\u043E\u043C\u0430\u043D\u0434\u0435. \u041D\u043E\u0432\u044B\u0439 \u043D\u0430\u0431\u043E\u0440 \u043A\u043E\u043F\u0438\u0439 \u0437\u0430\u043C\u0435\u043D\u0438\u0442 \u0442\u0435\u043A\u0443\u0449\u0438\u0439 \u0436\u0443\u0440\u043D\u0430\u043B \u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438; \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u0435 \u043D\u0443\u0436\u043D\u044B\u0439 \u0444\u0430\u0439\u043B \u0437\u0430\u0440\u0430\u043D\u0435\u0435. \u0416\u0443\u0440\u043D\u0430\u043B \u0441\u043E\u0434\u0435\u0440\u0436\u0438\u0442 \u043F\u0440\u0438\u0432\u044F\u0437\u043A\u0438 SHA, \u043D\u043E \u043D\u0435 \u0441\u043B\u043E\u0432\u0430 OCR \u0438 \u043D\u0435 \u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u044C\u043D\u044B\u0435 UID. \u041F\u0430\u043A\u0435\u0442 \u0441 \u043A\u043E\u043F\u0438\u044F\u043C\u0438 \u0441\u043E\u0434\u0435\u0440\u0436\u0438\u0442 \u0447\u0443\u0432\u0441\u0442\u0432\u0438\u0442\u0435\u043B\u044C\u043D\u044B\u0435 \u043F\u0438\u043A\u0441\u0435\u043B\u0438. \u042D\u0442\u043E \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0435 \u043D\u0435\u043F\u043E\u0434\u043F\u0438\u0441\u0430\u043D\u043D\u044B\u0435 \u0437\u0430\u043F\u0438\u0441\u0438, \u043D\u0435 \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u0435 \u043D\u0430 \u043E\u0431\u043B\u0430\u0447\u043D\u0443\u044E \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443."}/></p>
       </section>}/>
-    </details>
+    </details>);
+    return <section className="ora-privacy-preparation" aria-label={__ui("\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430 \u043E\u0431\u0435\u0437\u043B\u0438\u0447\u0435\u043D\u043D\u044B\u0445 \u043A\u0430\u0434\u0440\u043E\u0432")}>
+    <fieldset disabled={batchSubmitting || submissionBlocked} style={{border:0,padding:0,minWidth:0}}>
+    <h3><LocalizedUi value={"\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043A\u0430\u0434\u0440\u044B \u043F\u0435\u0440\u0435\u0434 \u0430\u043D\u0430\u043B\u0438\u0437\u043E\u043C"}/></h3>
+    <p><LocalizedUi value={"\u041F\u043E\u0441\u043C\u043E\u0442\u0440\u0438\u0442\u0435 \u0432\u0441\u0435 \u043A\u0430\u0434\u0440\u044B \u043D\u0438\u0436\u0435. \u0415\u0441\u043B\u0438 \u0432\u0438\u0434\u043D\u044B \u0424\u0418\u041E, \u0434\u0430\u0442\u044B, \u043D\u043E\u043C\u0435\u0440\u0430 \u0438\u043B\u0438 \u0434\u0440\u0443\u0433\u0438\u0435 \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u043B\u044C\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u2014 \u0441\u043A\u0440\u043E\u0439\u0442\u0435 \u0438\u0445. \u0417\u0430\u0442\u0435\u043C \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u0435 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0443 \u0438 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u0435 \u0430\u043D\u0430\u043B\u0438\u0437. \u0418\u0441\u0445\u043E\u0434\u043D\u044B\u0435 \u0441\u043D\u0438\u043C\u043A\u0438 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u044F\u044E\u0442\u0441\u044F."}/></p>
+    <LocalizedUi value={busy && <p role="status"><LocalizedUi value={"\u041F\u043E\u0434\u0433\u043E\u0442\u0430\u0432\u043B\u0438\u0432\u0430\u0435\u043C \u0438\u0437\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u044F \u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u043D\u0430\u0434\u043F\u0438\u0441\u0438\u2026"}/></p>}/>
+    {!simple && technicalRestore}
+    <LocalizedUi value={importBusy && <button type="button" onClick={() => scan.current?.abort()}><LocalizedUi value={"\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435"}/></button>}/>
+    <LocalizedUi value={importNotice && <p role="status"><LocalizedUi value={importNotice}/></p>}/>
+    <LocalizedUi value={error && <p role="alert"><LocalizedUi value={error}/></p>}/>
+    <LocalizedUi value={frames.length > 0 && !simple && <section aria-label={__ui("\u0412\u0441\u0435 \u0438\u0441\u0445\u043E\u0434\u044F\u0449\u0438\u0435 \u043E\u0431\u0435\u0437\u043B\u0438\u0447\u0435\u043D\u043D\u044B\u0435 \u043A\u043E\u043F\u0438\u0438")}>
+      <h4><LocalizedUi value={"\u041F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0438\u0442\u0435 \u0432\u0441\u0435 \u043A\u0430\u0434\u0440\u044B \u0434\u043B\u044F AI ("}/><LocalizedUi value={frames.length}/>)</h4>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+      <LocalizedUi value={frames.map((f, i) => <button type="button" key={f.frameId} disabled={busy} onClick={() => setSelected(i)} style={{ maxWidth: 220 }}>
+        <img src={"data:image/png;base64," + f.pngBase64} alt={"Копия " + (i + 1)} width={190} style={{ width: "100%", height: "auto" }}/>
+        <span><LocalizedUi value={"\u041A\u0430\u0434\u0440"}/><LocalizedUi value={i + 1}/><LocalizedUi value={ocr[f.frameId]?.sha256 === f.sha256 ?
+                    (ocr[f.frameId].regions.length ? " · проверьте отмеченные области" : " · готов к просмотру") : " · проверка надписей…"}/></span>
+      </button>)}/>
+      </div>
+      <label><input type="checkbox" disabled={busy || !ocrComplete} checked={reviewed} onChange={e => reviewAllExactCopies(e.target.checked)}/><LocalizedUi value={"\u042F \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u043B \u0432\u0441\u0435 \u043A\u0430\u0434\u0440\u044B, \u0432\u043A\u043B\u044E\u0447\u0430\u044F \u043E\u0442\u043C\u0435\u0447\u0435\u043D\u043D\u044B\u0435 \u043E\u0431\u043B\u0430\u0441\u0442\u0438: \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u043B\u044C\u043D\u044B\u0445 \u0434\u0430\u043D\u043D\u044B\u0445 \u0438 \u0443\u0437\u043D\u0430\u0432\u0430\u0435\u043C\u044B\u0445 \u043F\u0440\u0438\u0437\u043D\u0430\u043A\u043E\u0432 \u043D\u0435\u0442. \u041E\u0441\u0442\u0430\u0432\u0448\u0438\u0435\u0441\u044F \u043E\u0442\u043C\u0435\u0442\u043A\u0438 \u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u044F \u0442\u0435\u043A\u0441\u0442\u0430 \u2014 \u043B\u043E\u0436\u043D\u044B\u0435 \u0441\u0440\u0430\u0431\u0430\u0442\u044B\u0432\u0430\u043D\u0438\u044F \u0438\u043B\u0438 \u043D\u0435\u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u0446\u0438\u0440\u0443\u044E\u0449\u0438\u0435 \u043D\u0430\u0434\u043F\u0438\u0441\u0438."}/></label>
+      <LocalizedUi value={!ocrComplete && <p role="status"><LocalizedUi value={"\u0414\u043E\u0436\u0434\u0438\u0442\u0435\u0441\u044C \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438 \u043D\u0430\u0434\u043F\u0438\u0441\u0435\u0439 \u043D\u0430 \u0432\u0441\u0435\u0445 \u043A\u0430\u0434\u0440\u0430\u0445."}/><button type="button" disabled={busy} onClick={() => {
+                    const index = frames.findIndex(f => ocr[f.frameId]?.sha256 === f.sha256 &&
+                        !!ocr[f.frameId].regions.length && keptText[f.frameId] !== f.sha256);
+                    if (index >= 0)
+                        setSelected(index);
+                }}><LocalizedUi value={"\u041F\u0435\u0440\u0435\u0439\u0442\u0438 \u043A \u043A\u0430\u0434\u0440\u0443 \u0441 \u043E\u0442\u043C\u0435\u0442\u043A\u0430\u043C\u0438 OCR"}/></button>
+      </p>}/>
+    </section>}/>
+    <LocalizedUi value={frame && <>
+      {(!simple || frames.length > 1) && <label><LocalizedUi value={"\u041A\u043E\u043F\u0438\u044F \u043A\u0430\u0434\u0440\u0430"}/><select value={selected} disabled={busy} onChange={e => { setSelected(Number(e.target.value)); setError(""); setOcrNotice(""); }}>
+        <LocalizedUi value={frames.map((f, i) => <option key={f.frameId} value={i}><LocalizedUi value={"\u041A\u0430\u0434\u0440"}/><LocalizedUi value={i + 1}/> · <LocalizedUi value={f.width}/>×<LocalizedUi value={f.height}/></option>)}/>
+      </select></label>}
+      <button type="button" disabled={busy} aria-pressed={redactionMode} onClick={() => setRedactionMode(v => !v)}><LocalizedUi value={redactionMode ? "Закончить скрытие данных" : "Скрыть персональные данные на этом кадре"}/></button>
+      <LocalizedUi value={redactionMode && <p><LocalizedUi value={"\u041E\u0431\u0432\u0435\u0434\u0438\u0442\u0435 \u043D\u0430\u0434\u043F\u0438\u0441\u044C \u043C\u044B\u0448\u044C\u044E \u0438\u043B\u0438 \u043F\u0430\u043B\u044C\u0446\u0435\u043C \u2014 \u0432\u044B\u0434\u0435\u043B\u0435\u043D\u043D\u0430\u044F \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u0431\u0443\u0434\u0435\u0442 \u0437\u0430\u043A\u0440\u0430\u0448\u0435\u043D\u0430. \u041D\u0435 \u0432\u044B\u0434\u0435\u043B\u044F\u0439\u0442\u0435 \u0434\u0438\u0430\u0433\u043D\u043E\u0441\u0442\u0438\u0447\u0435\u0441\u043A\u0438 \u0432\u0430\u0436\u043D\u044B\u0435 \u043E\u0431\u043B\u0430\u0441\u0442\u0438."}/></p>}/>
+      <div className="ora-privacy-preview-scroll"><div className="ora-privacy-image-region" style={{ width: frame.width, height: frame.height, touchAction: redactionMode ? "none" : undefined, cursor: redactionMode ? "crosshair" : undefined }} onPointerDown={e => {
+                if (!redactionMode || busy || batchSubmitting || submissionBlocked)
+                    return;
+                const r = e.currentTarget.getBoundingClientRect();
+                dragStart.current = { x: Math.max(0, Math.min(frame.width - 1, Math.floor(e.clientX - r.left))), y: Math.max(0, Math.min(frame.height - 1, Math.floor(e.clientY - r.top))) };
+                e.currentTarget.setPointerCapture(e.pointerId);
+                e.preventDefault();
+            }} onPointerMove={e => {
+                const start = dragStart.current;
+                if (!start || !redactionMode || busy || batchSubmitting || submissionBlocked)
+                    return;
+                const r = e.currentTarget.getBoundingClientRect();
+                const x = Math.max(0, Math.min(frame.width, Math.floor(e.clientX - r.left))), y = Math.max(0, Math.min(frame.height, Math.floor(e.clientY - r.top)));
+                setRectangle({ x: Math.min(start.x, x), y: Math.min(start.y, y), width: Math.abs(x - start.x), height: Math.abs(y - start.y) });
+            }} onPointerUp={e => {
+                const start = dragStart.current;
+                dragStart.current = null;
+                if (!start || !redactionMode || busy || batchSubmitting || submissionBlocked)
+                    return;
+                const r = e.currentTarget.getBoundingClientRect();
+                const x = Math.max(0, Math.min(frame.width, Math.floor(e.clientX - r.left))), y = Math.max(0, Math.min(frame.height, Math.floor(e.clientY - r.top)));
+                const region = { x: Math.min(start.x, x), y: Math.min(start.y, y), width: Math.abs(x - start.x), height: Math.abs(y - start.y) };
+                if (region.width > 1 && region.height > 1) {
+                    setRectangle(region);
+                    void redact([region]);
+                }
+            }} onPointerCancel={() => { dragStart.current = null; }}><img className="ora-privacy-preview" width={frame.width} height={frame.height} src={"data:image/png;base64," + frame.pngBase64} alt={__ui("\u0422\u043E\u0447\u043D\u0430\u044F \u043F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043B\u0435\u043D\u043D\u0430\u044F \u043A\u043E\u043F\u0438\u044F \u043A\u0430\u0434\u0440\u0430")}/>
+        <LocalizedUi value={!!currentOcr?.regions.length && <svg className="ora-privacy-selection" width={frame.width} height={frame.height} style={{ pointerEvents: "none" }} aria-label={__ui("\u041E\u0431\u043B\u0430\u0441\u0442\u0438, \u043E\u0442\u043C\u0435\u0447\u0435\u043D\u043D\u044B\u0435 OCR")}>
+          <LocalizedUi value={currentOcr.regions.map((r, i) => <rect key={i} x={r.rectangle.x} y={r.rectangle.y} width={r.rectangle.width} height={r.rectangle.height} fill="none" stroke="#f4aa36" strokeWidth={2}/>)}/>
+        </svg>}/>
+        <LocalizedUi value={validRectangle && <svg className="ora-privacy-selection" width={frame.width} height={frame.height} aria-label={__ui("\u0412\u044B\u0434\u0435\u043B\u0435\u043D\u043D\u0430\u044F \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u0441\u043A\u0440\u044B\u0442\u0438\u044F")} style={{ pointerEvents: "none" }}>
+          <rect x={rectangle.x} y={rectangle.y} width={rectangle.width} height={rectangle.height} fill="none" stroke="#f4aa36" strokeWidth={2}/></svg>}/>
+      </div></div>
+      {!simple && technicalOcr}
+      {simple && <>
+        {unresolvedText && <p><LocalizedUi value="OCR отметил возможные надписи. Скройте персональные данные или подтвердите, что отмеченные надписи не идентифицируют пациента."/></p>}
+        {unresolvedText && <button type="button" disabled={busy} onClick={retainText}><LocalizedUi value="Оставить надписи: не идентифицируют пациента"/></button>}
+        <label><input type="checkbox" disabled={busy} checked={frame.pixelReviewSha256 === frame.sha256} onChange={e => review("pixel", e.target.checked)}/><LocalizedUi value={"\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u043B \u043A\u043E\u043F\u0438\u044E: \u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u0446\u0438\u0440\u0443\u044E\u0449\u0438\u0445 \u043D\u0430\u0434\u043F\u0438\u0441\u0435\u0439 \u043D\u0435\u0442"}/></label>
+      <label><input type="checkbox" disabled={busy} checked={frame.visualReviewSha256 === frame.sha256} onChange={e => review("visual", e.target.checked)}/><LocalizedUi value={"\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u043B \u043A\u043E\u043F\u0438\u044E: \u043B\u0438\u0446\u0430 \u0438 \u0443\u0437\u043D\u0430\u0432\u0430\u0435\u043C\u044B\u0445 \u043F\u0440\u0438\u0437\u043D\u0430\u043A\u043E\u0432 \u043D\u0435\u0442"}/></label>
+      </>}
+      {!simple && technicalStatus}
     </>}/>
-    <LocalizedUi value={frames.length > 0 && onReviewedBatch && <button type="button" disabled={!pilotReady || batchSubmitting} onClick={() => void onReviewedBatch(makePilotPacket(), { frames, ocr, journal: journalRef.current!, unresolved: 0, redacted: frames.reduce((sum, f) => sum + f.redactions.length, 0) }).catch(e => setError(e instanceof Error ? e.message : "Пакет не обработан."))}>
-      <LocalizedUi value={batchSubmitting ? "Gemini анализирует проверенные кадры…" : reviewedBatchLabel}/>
+    {simple && <details className="ora-privacy-technical"><summary><LocalizedUi value="Техническая панель"/></summary>{technicalRestore}{technicalOcr}{technicalStatus}</details>}
+    <LocalizedUi value={frames.length > 0 && onReviewedBatch && <button type="button" disabled={!pilotReady || batchSubmitting || submissionBlocked} onClick={() => void onReviewedBatch(makePilotPacket(), { frames, ocr, journal: journalRef.current!, unresolved: 0, redacted: frames.reduce((sum, f) => sum + f.redactions.length, 0) }).catch(e => setError(e instanceof Error ? e.message : "Пакет не обработан."))}>
+      <LocalizedUi value={batchSubmitting ? "Gemini анализирует проверенные кадры…" : submissionBlocked ? "Запрос уже отправлен; автоматического повтора нет" : reviewedBatchLabel}/>
     </button>}/>
     <LocalizedUi value={frames.length > 0 && !onReviewedBatch && <DeidentifiedOpenRouterPanel key={frames.map(f => f.sha256).join(":")} enabledByLocalChecks={pilotReady} autoConnect={autoStartAfterDetectors} primaryAnalysisStage={primaryAnalysisStage} exactReviewedHashes={frames.map(f => ({ imageId: f.frameId, sha256: f.sha256 }))} prepareReviewedPacket={makePilotPacket} originalLocalFileIds={originalLocalFileIds} specialistFacts={specialistFacts} originalDetectorEvidence={originalDetectorEvidence} frameRelativeClnEvidence={frameRelativeClnEvidence} originalCxrEvidence={originalCxrEvidence} localLaa950={localLaa950} specialistLocalBinding={specialistLocalBinding} onOpenOriginalSlice={onOpenOriginalSlice}/>}/>
+    </fieldset>
   </section>;
 }

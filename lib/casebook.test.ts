@@ -190,3 +190,26 @@ test('C2: partial multi-series Radiology report cannot silently cover the remain
  assert.match(changed.text,/Исторический отчёт/);
  assert.doesNotMatch(changed.text,/JOINT STUDY REPORT/);
 });
+
+test('case orchestration automatically submits DICOM for shared local preparation and reuses only a source-bound completed reading',()=>{
+ const value=newCase();value.context='SYNTHETIC';const sha='a'.repeat(64);
+ value.files=[{name:'slice.dcm',sha256:sha,binary:'SYNTHETIC',processingModule:'radiology'},{name:'bad.dcm',sha256:'b'.repeat(64),binary:'INVALID'}];
+ const input=caseAnalysisInput(value,false,true);assert.equal(input.files.length,2);assert.equal(input.pendingModules.length,0);assert.doesNotMatch(input.text,/IMAGING NOT ASSESSED BY RADIOLOGY/);
+ const reading={source:'ct-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.dcm',status:'read' as const,seen:['Synthetic'],reading:'Single-frame synthetic observation'};
+ value.analyses=[{id:'step',at:value.created,context:input.text,result:conduct({text:'Synthetic'}),visualEvidence:input.visualEvidence([reading])}];
+ const next=caseAnalysisInput(value,false,true);assert.deepEqual(next.files.map(file=>file.name),['bad.dcm']);assert.match(next.text,/Single-frame synthetic observation/);
+ assert.equal(caseAnalysisInput(value,true,true).files.length,2);
+ value.files[0]={...value.files[0],sha256:'c'.repeat(64)};assert.equal(caseAnalysisInput(value,false,true).files.length,2);
+});
+
+test('automatic study cache never binds same-name DICOM to another SHA or an excluded frame',()=>{
+ const value=newCase();const files=['a','b'].map(letter=>({name:'same.dcm',sha256:letter.repeat(64),binary:'synthetic'}));value.files=files;
+ const input=caseAnalysisInput(value,false,true);
+ const reading={source:'ct-bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb.dcm',status:'read' as const,seen:['Frame B only'],reading:'B is the only read frame'};
+ assert.equal(input.visualEvidence([reading])?.items?.length,1);
+ value.analyses=[{id:'first',at:value.created,context:input.text,result:conduct({text:'SYNTHETIC'}),visualEvidence:input.visualEvidence([reading])}];
+ assert.deepEqual(caseAnalysisInput(value,false,true).files.map(file=>file.sha256),['a'.repeat(64)]);
+ assert.equal(input.visualEvidence([{...reading,source:'same.dcm'}]),undefined);
+ assert.equal(input.visualEvidence([reading,{...reading}]),undefined);
+ value.files=[{...files[0],includeInAnalysis:false},files[1]];const excluded=caseAnalysisInput({...value,analyses:[]},false,true);assert.equal(excluded.files.length,1);assert.equal(excluded.visualEvidence([reading])?.items?.length,1);
+});

@@ -1,4 +1,4 @@
-import {expandLibraryKeywords} from './library-query.ts';
+import {expandLibraryKeywords,libraryQueryPlan} from './library-query.ts';
 export const VISUAL_MODEL='Xenova/clip-vit-base-patch32';
 export const VISUAL_INDEX_VERSION='clip-page-regions-v2';
 let loaded:Promise<{image:(input:string)=>Promise<Float32Array>;text:(input:string)=>Promise<Float32Array>}>|undefined;
@@ -15,7 +15,8 @@ async function models(){
 export async function embedBookImage(image:string){return (await models()).image(image);}
 export function visualQueryText(query:string){
  const words=query.toLowerCase().match(/[\p{L}\p{N}]+/gu)??[];
- const english=expandLibraryKeywords(words,query).filter(word=>/^[a-z][a-z\s-]+$/i.test(word));
+ const plan=libraryQueryPlan(query);
+ const english=[...new Set([...plan.groups.flat(),...expandLibraryKeywords(words,query)])].filter(word=>/^[a-z][a-z\s-]+$/i.test(word));
  return /[а-яё\u0600-\u06ff\u4e00-\u9fff]/iu.test(query)?english.join(' ').slice(0,600):query.slice(0,600);
 }
 export async function embedBookVisualQuery(query:string){const text=visualQueryText(query);return text.trim()?(await models()).text(text):null;}

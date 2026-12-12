@@ -20,14 +20,15 @@ test('A general medical question uses universal internal medicine if specialty u
 });
 test('Specialist explicitly offers continue dialogue or form a case with a selected button',()=>{
  const page=readFileSync('app/consult/page.tsx','utf8');
- assert.match(page,/suggestClinicalCase\(question,dialogue\.turns\.length,Boolean\(attachmentPreview\)\|\|Boolean\(preparedDocuments\[specialty\]\)\)/);
- assert.match(page,/setPreparedDocuments\(current=>\(\{\.\.\.current,\[specialty\]:true\}\)\)/);
+ assert.match(page,/suggestClinicalCase\(question,dialogue\.turns\.length,chosenAttachments\.length>0\)/);
+ assert.match(page,/selected:false/);
+ assert.match(page,/chosenAttachments\.flatMap/);
  assert.match(page,/Продолжить диалог/);
- assert.match(page,/Сформировать клинический случай/);
+ assert.match(page,/Передать в клинический случай/);
  assert.match(page,/setCasePromptDismissed\(current=>/);
- assert.match(page,/onClick=\{continueInClinicalCase\}/);
- assert.match(page,/Последние реплики — не вся консультация/);
- assert.match(page,/storeSpecialistCaseDraft\(doc,sourceCaseId\)/);
+ assert.match(page,/onClick=\{\(\)=>void chooseCaseDestination\(\)\}/);
+ assert.match(page,/chooseCaseDestination/);
+ assert.match(page,/await persistConsultationHandoff\(target\.id,question/);
 });
 test('Manual specialist choice is available even when Copilot suggests a narrow specialty',()=>{
  const page=readFileSync('app/components/physician-task-assistant.tsx','utf8');

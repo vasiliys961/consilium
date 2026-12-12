@@ -12,20 +12,21 @@ test('C13 multilingual: English is the canonical international baseline and Russ
  assert.match(en.english,/Suggested next step: Ask a specialist/);
  assert.equal(en.localized,null);
  const ru=copilotWorkflowMessage('ru',fallback);
- assert.match(ru.english,/Suggested next step/);
- assert.match(ru.localized??'',/Предлагаемый следующий шаг/);
+ assert.match(ru.english,/Предлагаемый следующий шаг/);
+ assert.equal(ru.localized,null);
  assert.match(copilotText('ru','Клинический разбор'),/Клинический разбор/);
 });
 
-test('C13 multilingual: localized clinical fallback is a second line, never mixed with Russian module names',()=>{
+test('C13 multilingual: clinical fallback uses only the selected interface language',()=>{
  const plan=planPhysicianTask('dolor en el pecho');
  assert.equal(plan.steps[0]?.tool,'specialist');
  const es=copilotWorkflowMessage('es',plan,{specialty:'Кардиология',urgent:true});
- assert.match(es.english,/Suggested next step: Cardiology/);
- assert.match(es.localized??'',/Siguiente paso sugerido: Cardiología/);
+ assert.match(es.english,/Siguiente paso sugerido: Cardiología/);
+ assert.equal(es.localized,null);
  assert.doesNotMatch((es.english+' '+es.localized),/Клинический разбор|Кардиология/);
  const fr=copilotWorkflowMessage('fr',plan,{specialty:'Кардиология'});
- assert.match(fr.localized??'',/Prochaine étape suggérée: Cardiologie/);
+ assert.match(fr.english,/Prochaine étape suggérée: Cardiologie/);
+ assert.equal(fr.localized,null);
  assert.equal(copilotToolTitle('fr','clinical'),'Analyse clinique');
  assert.equal(copilotToolTitle('en','clinical'),'Clinical review');
 });
@@ -68,10 +69,10 @@ test('C13 multilingual: unfamiliar clinical words use General Internal Medicine 
  assert.deepEqual(planPhysicianTask('bana yardım et').steps.map(x=>x.tool),['clinical']);
 });
 
-test('C13 multilingual: doctor sees bilingual routing and can choose a different specialist without model action',()=>{
+test('C13 multilingual: doctor sees routing in the selected language and can choose a different specialist without model action',()=>{
  const ui=readFileSync('app/components/physician-task-assistant.tsx','utf8');
  assert.match(ui,/copilotWorkflowMessage\(language,displayedPlan/);
- assert.match(ui,/<p lang="en">\{workflow\.english\}<\/p>/);
+ assert.match(ui,/<p lang=\{language\}>\{workflow\.english\}<\/p>/);
  assert.match(ui,/<p lang=\{language\} dir="auto"/);
  assert.match(ui,/copilotToolTitle\(language,step\.tool\)/);
  assert.match(ui,/Выбрать специальность самостоятельно/);

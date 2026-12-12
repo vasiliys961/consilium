@@ -3373,5 +3373,17 @@
   "Добавить одну проекцию": "Add one projection",
   "Анализировать исследование": "Analyze study",
   "Идёт анализ исследования…": "Analyzing study…",
-  "Описание слишком длинное для передачи.": "Description is too long for transmission."
+  "Описание слишком длинное для передачи.": "Description is too long for transmission.",
+  "Описание изображения": "Image description",
+  "Подтверждаю · получить описание (платно)": "Confirm · get description (paid)",
+  "Формируется описание изображения…": "Preparing the image description…",
+  "Получить описание": "Get report",
+  "Подготовка изображения…": "Preparing image…",
+  "Скрыть данные на снимке": "Hide personal data in image",
+  "Проверка точной копии перед анализом": "Review the exact copy before analysis",
+  "Подготавливаем копию снимка…": "Preparing the image copy…",
+  "OCR отметил возможные надписи. Скройте персональные данные или подтвердите, что отмеченные надписи не идентифицируют пациента.": "OCR marked possible text. Hide personal data or confirm that the marked text does not identify the patient.",
+  "Запрос уже отправлен; автоматического повтора нет": "Request already sent; no automatic retry",
+  "Ответ модели ссылается на другой снимок или не подтверждает проверенный кадр. HTTP 502. Автоматического повторного запроса нет.": "The model refers to another image or does not confirm the reviewed frame. HTTP 502. No automatic retry.",
+  "Формат наблюдений в ответе модели не прошёл проверку. Описание не сохранено. HTTP 502. Автоматического повторного запроса нет.": "The model observation format failed validation. The description was not saved. HTTP 502. No automatic retry."
 }

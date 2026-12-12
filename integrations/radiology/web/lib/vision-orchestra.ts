@@ -96,23 +96,34 @@ export function readCompletionText(response: Completion): string {
   if (!text(result, 18_000)) throw new Error("Expected JSON text");
   return result;
 }
+export const VISION_TEXT_LIMITS = Object.freeze({id:90,imageId:100,anatomy:180,sign:500,uncertainty:500,limitation:500});
+export class VisionReviewContractError extends Error {
+  readonly code: 'frame_binding' | 'observation_format';
+  constructor(message:string,code:'frame_binding'|'observation_format') { super(message); this.code=code; }
+}
 export function parseRoleResponse(value: unknown, role: VisionRole, frameIds: readonly string[]): RoleResponse {
-  if (!value || typeof value !== "object") throw new Error("Invalid vision JSON");
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new VisionReviewContractError("Invalid vision JSON", "observation_format");
   const v = value as Record<string, unknown>;
-  if (v.role !== role || !listStrings(v.reviewedImageIds, 4, 100) ||
+  if (v.role !== role || !Array.isArray(v.observations) || v.observations.length > 18 ||
+      !listStrings(v.limitations, 12, VISION_TEXT_LIMITS.limitation))
+    throw new VisionReviewContractError("Vision result contract mismatch", "observation_format");
+  if (!listStrings(v.reviewedImageIds, 4, VISION_TEXT_LIMITS.imageId) ||
       v.reviewedImageIds.length === 0 || new Set(v.reviewedImageIds).size !== v.reviewedImageIds.length ||
-      !v.reviewedImageIds.every(id => frameIds.includes(id)) ||
-      !Array.isArray(v.observations) || v.observations.length > 18 ||
-      !listStrings(v.limitations, 12, 500)) throw new Error("Vision result contract mismatch");
+      !v.reviewedImageIds.every(id => frameIds.includes(id)))
+    throw new VisionReviewContractError("Vision result contract mismatch", "frame_binding");
   const observations: VisionObservation[] = [];
   const seen = new Set<string>();
   for (const o of v.observations) {
-    if (!o || typeof o !== "object") throw new Error("Invalid observation");
+    if (!o || typeof o !== "object" || Array.isArray(o))
+      throw new VisionReviewContractError("Invalid observation", "observation_format");
     const p = o as Record<string, unknown>;
-    if (!text(p.id, 90) || seen.has(p.id) || !text(p.imageId, 100) ||
-        !v.reviewedImageIds.includes(p.imageId) || !text(p.anatomy, 180) ||
-        !text(p.sign, 500) || !text(p.uncertainty, 500))
-      throw new Error("Unanchored observation");
+    if (!text(p.id, VISION_TEXT_LIMITS.id) || seen.has(p.id) ||
+        !text(p.imageId, VISION_TEXT_LIMITS.imageId) || !text(p.anatomy, VISION_TEXT_LIMITS.anatomy) ||
+        !text(p.sign, VISION_TEXT_LIMITS.sign) || !text(p.uncertainty, VISION_TEXT_LIMITS.uncertainty))
+      throw new VisionReviewContractError("Unanchored observation", "observation_format");
+    if (!v.reviewedImageIds.includes(p.imageId))
+      throw new VisionReviewContractError("Unanchored observation", "frame_binding");
     seen.add(p.id);
     observations.push({ id: p.id, imageId: p.imageId, anatomy: p.anatomy, sign: p.sign, uncertainty: p.uncertainty });
   }

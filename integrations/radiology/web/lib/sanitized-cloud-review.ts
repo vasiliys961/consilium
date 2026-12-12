@@ -7,7 +7,7 @@ import {radiologyOutputInstruction,type RadiologyReportLanguage} from './report-
  * This is NOT a certified anonymizer or the production patient-cloud release.
  */
 import {buildVisionPrivacyPacket,type VisionPrivacyPacket} from "./vision-privacy.ts";
-import {parseRoleResponse,parseStrictObject,readCompletionText,
+import {VISION_TEXT_LIMITS,VisionReviewContractError,parseRoleResponse,parseStrictObject,readCompletionText,
   type RoleResponse} from "./vision-orchestra.ts";
 import type {AiGatewayRequest,AiJsonSchemaFormat} from "./ai-gateway.ts";
 import {parseLocalLungFacts,type LocalLungFacts} from "./local-lung-review.ts";
@@ -63,6 +63,7 @@ export function validateOpusIntegratedSynthesis(
  });
 }
 export type SanitizedModelReview={
+  outputLanguage?:RadiologyReportLanguage;
   schema:"opus-sanitized-cloud-pilot/v1";
   modality:"CT"|"MR"|"CR"|"DX"|"IMG";
   coverage:"sampled-frames-only";
@@ -138,14 +139,14 @@ export function sourceFrameReviewFormat(frameIds:readonly string[],opusTasks?:re
             description:"Every supplied frame ID, exactly once, even when no findings are visible"},
           observations:{type:"array",maxItems:8,items:{
             type:"object",properties:{
-              id:{type:"string",description:"Unique short observation ID"},
-              imageId:{type:"string",enum:[...frameIds]},
-              anatomy:{type:"string",description:"Only the visible sampled anatomy; concise"},
-              sign:{type:"string",description:"Only visible observations; never assume absence of disease"},
-              uncertainty:{type:"string",description:"Short explicit limitations or uncertainty"},
+              id:{type:"string",minLength:1,maxLength:VISION_TEXT_LIMITS.id,description:"Unique short observation ID"},
+              imageId:{type:"string",minLength:1,maxLength:VISION_TEXT_LIMITS.imageId,enum:[...frameIds]},
+              anatomy:{type:"string",minLength:1,maxLength:VISION_TEXT_LIMITS.anatomy,description:"Only the visible sampled anatomy; concise"},
+              sign:{type:"string",minLength:1,maxLength:VISION_TEXT_LIMITS.sign,description:"Only visible observations; never assume absence of disease"},
+              uncertainty:{type:"string",minLength:1,maxLength:VISION_TEXT_LIMITS.uncertainty,description:"Short explicit limitations or uncertainty"},
             },required:["id","imageId","anatomy","sign","uncertainty"],additionalProperties:false,
           }},
-          limitations:{type:"array",maxItems:8,items:{type:"string"},
+          limitations:{type:"array",maxItems:8,items:{type:"string",maxLength:VISION_TEXT_LIMITS.limitation},
             description:"Concise sampling, quality and image-privacy limitations"},
           ...(opusTasks===undefined?{}:{opusSynthesis:{
             type:"object",additionalProperties:false,
@@ -178,7 +179,7 @@ export function sourceFrameReviewFormat(frameIds:readonly string[],opusTasks?:re
 function requireCompleteFrameCoverage(review:RoleResponse,frameIds:readonly string[]):void{
   if(review.reviewedImageIds.length!==frameIds.length||
      frameIds.some(id=>!review.reviewedImageIds.includes(id)))
-    throw Error("incomplete_sampled_frame_review");
+    throw new VisionReviewContractError("incomplete_sampled_frame_review","frame_binding");
 }
 function reviewMessages(data:NormalizedCloudPilot):AiGatewayRequest["messages"] {
   const frameIds=data.frames.map(f=>f.imageId);
@@ -197,7 +198,7 @@ function reviewMessages(data:NormalizedCloudPilot):AiGatewayRequest["messages"] 
       'Return only JSON {"role":"observations","reviewedImageIds":["frame-1"],"observations":'+
       '[{"id":"finding1","imageId":"frame-1","anatomy":"visible area","sign":"seen pattern",'+
       '"uncertainty":"limits"}],"limitations":["sampled 2D PNGs only"]}. '+
-      "Use exclusively provided image IDs. "+
+      "Use exclusively provided image IDs. Observation IDs must be unique. Keep each anatomy at most 180 characters, each sign and uncertainty at most 500 characters, and each limitation at most 500 characters. Do not put the full report inside observations. "+
       ((data.modality==="CR"||data.modality==="DX")?
        "This is a radiograph. Independently describe the cardiac silhouette, lung fields, pleura, and image-quality limits. "+
        "Evaluate projection (AP/PA), patient positioning, inspiration and magnification only if visible or ascertainable; "+
@@ -228,7 +229,7 @@ export async function reviewSanitizedSamples(
   clnTumorEvidence:unknown=null,
   frameRelativeClnEvidence:unknown=null,
   outputLanguage:RadiologyReportLanguage="ru",
-  selective?:{forceOpus?:boolean;primary?:SanitizedModelReview;onPrimary?:(value:SanitizedModelReview)=>void},
+  selective?:{forceOpus?:boolean;allowSecondOpinion?:boolean;primary?:SanitizedModelReview;onPrimary?:(value:SanitizedModelReview)=>void},
 ):Promise<SanitizedModelReview>{
   const checked=normalizeReviewedCloudPilot(packet);
   const ids=checked.frames.map(f=>f.imageId);
@@ -288,7 +289,7 @@ export async function reviewSanitizedSamples(
       const synthesis=raw.opusSynthesis as OpusIntegratedSynthesis;
       if(synthesis&&typeof synthesis.summary==='string')synthesis.summary=canonicalizeRadiologistHeadings(synthesis.summary);
       if(!validateOpusIntegratedSynthesis(synthesis,completedTasks))throw Error('Invalid Argon primary synthesis');
-      primary={schema:"opus-sanitized-cloud-pilot/v1",modality:checked.modality,coverage:"sampled-frames-only",
+      primary={outputLanguage,schema:"opus-sanitized-cloud-pilot/v1",modality:checked.modality,coverage:"sampled-frames-only",
         results:[{reviewer:"gemini",model:primaryModel,review:reading}],sourceFrames:checked.localFrameHashes,
         primaryModel,opusSynthesis:synthesis,callsAttempted:1,secondOpinion:{status:'not_requested',reason:null},
         originalDicomSent:false,sourceDicomIdentifiersSent:false,clinicalReviewRequired:true,deidentificationIndependentlyCertified:false,
@@ -297,7 +298,7 @@ export async function reviewSanitizedSamples(
         ...(specialist?{specialistEvidence:{model:"lungmask-R231",frameCount:specialist.frameCount,rightLungMaskMl:specialist.rightLungMaskMl,leftLungMaskMl:specialist.leftLungMaskMl,clinicalProvenanceServerVerified:false,findingOfPathologyEstablished:false}}:{})};
       selective.onPrimary?.(primary);
     }
-    if(primary.secondOpinion?.status==='completed')return primary;
+    if(selective.allowSecondOpinion===false||primary.secondOpinion?.status==='completed')return primary;
     const reason=selective.forceOpus?'physician':primary.opusSynthesis!.conflicts.length||primary.opusSynthesis!.comparisons.some(c=>c.assessment==='discordant')?'material_conflict':null;
     if(!reason)return primary;
     try{
@@ -409,7 +410,7 @@ export async function reviewSanitizedSamples(
     coverage:"sampled-frames-only",
     results:[{reviewer:"gemini",model:PILOT_GEMINI,review:a},
       {reviewer:"opus",model:PILOT_OPUS,review:b}],
-    sourceFrames:checked.localFrameHashes,
+    sourceFrames:checked.localFrameHashes,outputLanguage,
     opusSynthesis:synthesis,
     callsAttempted:2,originalDicomSent:false,sourceDicomIdentifiersSent:false,
     clinicalReviewRequired:true,deidentificationIndependentlyCertified:false,

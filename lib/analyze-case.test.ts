@@ -31,10 +31,10 @@ test('an ECG is read by Argon and its clinical synthesis does not automatically 
  assert.deepEqual(result.unassessed,[]);assert.equal(result.citations.length,0);assert.match(result.draft.summary,/Provisional visual ECG/);
  assert.ok(!result.draft.statements.some(s=>/25|10/.test(s.text)));assert.equal(result.clinicalDraft,'generated');
 });
-test('truncated perception is retried and never sent to a summarizer as an observation',async()=>{
+test('truncated perception is reported without retry and never sent to a summarizer as an observation',async()=>{
  let calls=0;
  const result=await analyzeCase({text:'что здесь',files:[{name:'ecg2.png',image}],locale:'ru'}, {env,readWords:async()=>[],fetch:async()=>{calls++;return response({reading:'cut off'},'length');}});
- assert.equal(calls,2);assert.equal(result.clinicalDraft,'unavailable');assert.deepEqual(result.unassessed,['ecg2.png']);assert.equal(result.draft.statements.length,0);assert.match(result.draft.summary,/обрезанный/);assert.equal(result.citations.length,0);
+ assert.equal(calls,1);assert.equal(result.clinicalDraft,'unavailable');assert.deepEqual(result.unassessed,['ecg2.png']);assert.equal(result.draft.statements.length,0);assert.match(result.draft.summary,/обрезанный/);assert.equal(result.citations.length,0);
 });
 test('privacy failure withholds image and avoids fictional clinical output or paid draft',async()=>{
  let calls=0;
@@ -82,46 +82,33 @@ test('a failed final synthesis preserves the completed visual interpretation and
  }});
  assert.equal(result.clinicalDraft,'unavailable');assert.match(result.draft.summary,/Provisional visual ECG/);assert.match(result.draft.summary,/Итоговый ответ не получен/);assert.equal(result.visualReadings?.length,1);
 });
-test('a truncated clinical draft goes straight to Sonnet even when a second provider is configured', async () => {
+test('a truncated standard Sonnet draft remains unavailable without an unrequested model switch', async () => {
  const models: string[] = [];
- const result = await analyzeCase({ task: 'management', text: 'Synthetic case question', locale: 'en', externalSearch: false }, {
-  env: { ...env, OPENROUTER_API_KEY: 'test-only' },
-  fetch: async (_input, init) => {
-   const body = JSON.parse(String(init?.body));
-   models.push(body.model);
-   if (models.length === 1) return response({ summary: 'Incomplete primary answer.' }, 'length');
-   assert.match(body.messages[0].content, /compact complete draft/);
-   assert.match(body.messages[1].content, /Synthetic case question/);
-   return response({ summary: 'Complete alternate answer.', statements: [], report: { problem: 'Test case' } });
-  },
- });
- assert.deepEqual(models, ['anthropic/claude-opus-5.5', 'anthropic/claude-sonnet-5.5']);
- assert.equal(result.clinicalDraft, 'generated');
- assert.equal(result.draft.summary, 'Complete alternate answer.');
- assert.equal(result.cost.calls?.[0]?.status, 'truncated');
+ const result = await analyzeCase({task:'management',text:'Synthetic case question',locale:'en',externalSearch:false},{env,fetch:async(_input,init)=>{
+  models.push(JSON.parse(String(init?.body)).model);
+  return response({summary:'Incomplete primary answer.'},'length');
+ }});
+ assert.deepEqual(models,['anthropic/claude-sonnet-5.5']);
+ assert.equal(result.clinicalDraft,'unavailable');
+ assert.equal(result.cost.calls?.[0]?.status,'truncated');
 });
 
-test('both synthesis models use a JSON schema and rejected completed replies are diagnosed without logging content', async () => {
- const events: Array<{ event: string; [key: string]: unknown }> = [];
- const result = await analyzeCase({ task: 'management', text: 'Synthetic case question', locale: 'en', externalSearch: false }, {
-  env, onEvent: event => events.push(event), fetch: async (_input, init) => {
-   const body = JSON.parse(String(init?.body));
-   assert.equal(body.response_format.type, 'json_schema');
-   assert.equal(body.response_format.json_schema.strict, true);
-   assert.deepEqual(body.response_format.json_schema.schema.required, ['studyReports', 'summary', 'statements', 'report']);
-   assert.ok(body.response_format.json_schema.schema.properties.report.required.includes('medicationSafety'));
-   if (body.model.includes('opus')) {
-    return Response.json({ choices: [{ finish_reason: 'stop', message: { content: 'Private text outside the schema.' } }] });
-   }
-   assert.equal(body.reasoning.effort, 'low');
-   return response({ summary: 'Accepted alternate draft.', statements: [], report: { problem: 'Synthetic case' } });
-  },
+for (const clinicalModel of ['auto','opus'] as const) {
+ test(`${clinicalModel} synthesis validates its schema and diagnoses invalid replies without logging content`, async () => {
+  const events: Array<{event:string;[key:string]:unknown}> = [];
+  const result = await analyzeCase({task:'management',text:'Synthetic case question',clinicalModel,locale:'en',externalSearch:false},{env,onEvent:event=>events.push(event),fetch:async(_input,init)=>{
+   const body=JSON.parse(String(init?.body));
+   assert.equal(body.response_format.type,'json_object');
+   assert.match(body.messages[0].content,/OUTPUT|output contract/);
+   assert.match(body.messages[0].content,/medicationSafety/);
+   assert.match(body.messages[0].content,/studyReports/);
+   return Response.json({choices:[{finish_reason:'stop',message:{content:'Private text outside the schema.'}}]});
+  }});
+  assert.equal(result.clinicalDraft,'unavailable');
+  assert.ok(events.some(event=>event.event==='model.rejected'&&event.reason==='invalid_response'));
+  assert.ok(!JSON.stringify(events).includes('Private text outside the schema.'));
  });
- assert.equal(result.clinicalDraft, 'generated');
- assert.equal(result.draft.summary, 'Accepted alternate draft.');
- assert.ok(events.some(event => event.event === 'model.rejected' && event.reason === 'invalid_response'));
- assert.ok(!JSON.stringify(events).includes('Private text outside the schema.'));
-});
+}
 
 test('the synthesis deadline reserves time for Sonnet when Opus stalls', async () => {
  const models: string[] = [];
@@ -193,7 +180,7 @@ test('live model SSE reaches the validated ECG result, keeps real usage and emit
  assert.equal(result.ledger[0].status,'read');assert.match(result.draft.summary,/Provisional visual ECG/);assert.equal(result.cost.calls?.[0].outputTokens,120);assert.equal(result.cost.usageComplete,true);assert.ok(previews.some(Boolean));assert.ok(!JSON.stringify(events).includes('Regular QRS'));assert.ok(!JSON.stringify(events).includes('Provisional visual ECG'));
 });
 
-test('management survives payment and streamed schema errors and accounts for failed calls',async()=>{
+test('management preserves streamed schema failure without a hidden paid compatibility request',async()=>{
  const events:any[]=[];let calls=0;
  const result=await analyzeCase({task:'management',text:'Synthetic engineering question',locale:'en',externalSearch:false},{
   env:{POLZA_API_KEY:'test',OPENROUTER_API_KEY:'test'},streaming:true,onEvent:event=>events.push(event),
@@ -202,14 +189,15 @@ test('management survives payment and streamed schema errors and accounts for fa
    
    assert.match(String(input),/openrouter/);
    const value=calls===1?{error:{metadata:{raw:'The compiled grammar is too large'}},choices:[{finish_reason:'error'}]}:{choices:[{delta:{content:JSON.stringify({summary:'Completed synthetic answer',statements:[],report:{problem:'Synthetic case'}})},finish_reason:'stop'}],usage:{prompt_tokens:30,completion_tokens:40}};
-   assert.equal(body.response_format.type,calls===1?'json_schema':'json_object');
+   assert.equal(body.response_format.type,'json_object');
    return new Response('data: '+JSON.stringify(value)+'\n\ndata: [DONE]\n\n',{headers:{'content-type':'text/event-stream'}});
   },
  });
- assert.equal(calls,2);assert.equal(result.draft.summary,'Completed synthetic answer');assert.equal(result.draft.report?.problem,'Synthetic case');
- assert.deepEqual(result.cost.calls?.map(call=>call.status),['failed','received']);
+ assert.equal(calls,1);assert.equal(result.clinicalDraft,'unavailable');assert.equal(result.draft.report,undefined);
+ assert.deepEqual(result.synthesisFailure,{stage:'synthesis',reason:'schema_rejected'});
+ assert.deepEqual(result.cost.calls?.map(call=>call.status),['failed']);
  assert.deepEqual(events.filter(event=>event.event==='model.rejected').map(event=>event.reason),['schema_rejected']);
- assert.ok(events.some(event=>event.event==='stage.completed'&&event.stage==='synthesis'));
+ assert.equal(events.some(event=>event.event==='stage.completed'&&event.stage==='synthesis'),false);
 });
 
 test('synthetic clinical analysis uses actual OpenRouter usage.cost and guards invented rest dyspnea',async()=>{

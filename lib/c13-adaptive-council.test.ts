@@ -109,16 +109,16 @@ test('C13 isolated images: dermatology and histopathology are perspectives on co
  assert.equal(councilPerspectiveLabel('clinical synthesis','en'),'Clinical synthesis');
 });
 
-test('C13 visible UI records provenance and truly submits physician council choice',()=>{
+test('C13 visible UI records provenance and submits explicit council action and shows the actual automatic plan',()=>{
  const ui=readFileSync('app/components/clinical-workspace.tsx','utf8');
  const feed=readFileSync('app/components/case-feed.tsx','utf8');
  const analyze=readFileSync('lib/analyze-case.ts','utf8');
  assert.match(ui,/councilSpecialty:withCouncil\?councilSpecialty:'auto',councilFallback:withCouncil&&councilFallback,secondOpinion/);
- assert.match(ui,/autoCouncilPlan\.suggested/);
+ assert.match(ui,/planAdaptiveCouncil\(councilContext,councilModalities,councilSpecialty\)/);
  assert.match(ui,/priorCouncilBilled/);
- assert.match(ui,/Стоимость следующего обсуждения заранее не гарантирована/);
+ assert.match(ui,/До 5 платных вызовов, стоимость зависит от объёма запроса/);
  assert.match(analyze,/requestedSpecialty: body\.councilSpecialty/);
  assert.match(feed,/voice\.clinicalPerspective/);
- assert.match(feed,/AI clinical perspective/);
- assert.match(feed,/not independent human physician consultations/);
+ assert.match(feed,/councilPerspectiveLabel\(voice\.clinicalPerspective,language\)/);
+ assert.match(feed,/Это ракурсы анализа ИИ; не отдельные консультации врачей/);
 });

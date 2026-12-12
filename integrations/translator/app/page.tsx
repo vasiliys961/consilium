@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { audioConsent } from '@/lib/audio-consent'
 import { appUi } from '@/lib/i18n/app-ui'
 import LiveAutoDialogue from '@/components/LiveAutoDialogue'
@@ -11,6 +11,26 @@ import { translatorUi } from '@/lib/i18n/translator-ui'
 
 export default function HomePage() {
   const [locale, setLocale] = useState<Locale>('ru')
+  useEffect(() => {
+    const requested = new URLSearchParams(location.search).get('uiLocale')
+    let saved: string | null = null
+    try { saved = localStorage.getItem('opus-translator-ui-language') } catch {}
+    const candidates = [requested, saved, ...navigator.languages]
+    const selected = candidates.map(value => {
+      const code = value?.toLowerCase()
+      return SUPPORTED_LOCALES.find(locale => locale.toLowerCase() === code)
+        ?? (code?.startsWith('pt') ? 'pt-BR' : code?.startsWith('zh') ? 'zh-CN' : SUPPORTED_LOCALES.find(locale => locale === code?.split('-')[0]))
+    }).find(Boolean) as Locale | undefined
+    setLocale(selected ?? 'en')
+  }, [])
+  useEffect(() => {
+    document.documentElement.lang = locale
+    document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr'
+  }, [locale])
+  function chooseLocale(next: Locale) {
+    setLocale(next)
+    try { localStorage.setItem('opus-translator-ui-language', next) } catch {}
+  }
   const [mode, setMode] = useState<'auto' | 'manual'>('auto')
   const [active, setActive] = useState(false)
   const [consented, setConsented] = useState(false)
@@ -34,7 +54,7 @@ export default function HomePage() {
             {INTERFACE_LANGUAGE_LABEL[locale]}
             <select
               value={locale}
-              onChange={(event) => setLocale(event.target.value as Locale)}
+              onChange={(event) => chooseLocale(event.target.value as Locale)}
               className="mt-1 block rounded-lg border border-white/20 bg-white px-3 py-2 text-sm font-medium text-primary-900"
             >
               {SUPPORTED_LOCALES.map((code) => (

@@ -39,6 +39,9 @@ export type Modality =
 export type GatewayProvider = "polza" | "openrouter" | "unconfigured";
 
 export interface CaseFile {
+  liveCapture?:{transport?:'webrtc'|'https-frames';sourceEncoding?:'video'|'image/jpeg';id:string;caseId:string;capturedAt:string;width:number;height:number;source:'phone-camera'|'synthetic-target';quality:'video-frame-not-original-study'};
+  referenceSource?:{title:string;url:string;year?:string;doi?:string;pmid?:string;kind:'abstract'|'excerpt';locator?:string};
+  includeInAnalysis?:boolean;
   processingModule?:'radiology';
   librarySource?: {documentId:string;chunkId:string;title:string;page:number};
   clientId?: string;
@@ -79,6 +82,7 @@ export interface CaseReading {
 }
 
 export interface ConductInput {
+  execution?:'discussion'|'materials';
   drugLabels?: DrugLabelSelection[];
   imageProfile?:import("../packages/medical-images/profiles.ts").ImageProfile;
   text?: string;
@@ -86,6 +90,8 @@ export interface ConductInput {
   files?: CaseFile[];
   locale?: Locale;
   sourceLocale?: Locale;
+  analysisMode?: "clinical" | "training";
+  clinicalModel?: import("./clinical-routing.ts").ClinicalModelChoice;
   consilium?: boolean;
   councilSpecialty?: import('./adaptive-council.ts').CouncilSpecialty;
   councilFallback?: boolean;
@@ -123,6 +129,7 @@ export interface LedgerEntry {
 }
 
 export interface CaseResult {
+  clinicalRoute?:import("./clinical-routing.ts").ClinicalRoute;
   /** Actual ECGFounder inference artifact, separate from LLM interpretation. */
   ecgEvidence?: EcgModuleEvidence;
   medicationReview?: DrugLabelReview;
@@ -131,6 +138,7 @@ export interface CaseResult {
   task?: import("./case-plan.ts").CaseTask;
   visualReadings?: import("../packages/vision/comprehend.ts").FrameAccount[];
   clinicalDraft?: "generated" | "unavailable";
+  synthesisFailure?:{stage:'synthesis';reason:import('./gateway.ts').ModelFailure|'unknown'};
   path: "light" | "complex";
   locale: Locale;
   draft: { status: "unsigned"; summary: string; statements: DraftStatement[]; report?: import("./clinical-report.ts").ClinicalReport; studyReports?: import('./study-report.ts').StudyReport[] };

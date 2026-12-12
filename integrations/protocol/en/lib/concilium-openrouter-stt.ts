@@ -72,7 +72,8 @@ export async function transcribeAmbientOpenRouter(audio:ArrayBuffer,mime:string,
   }
   const transcript=speakerText(data);if(!transcript.text)throw Error('OpenRouter returned an empty transcript; review the recording before retrying.');
   const duration=Number(data?.usage?.seconds??data?.duration??0);
-  const price=Number(data?.usage?.cost);
+  const rawCost=data?.usage?.cost;
+  const price=typeof rawCost==='number'?rawCost:typeof rawCost==='string'&&rawCost.trim()?Number(rawCost):NaN;
   return {text:transcript.text,duration:Number.isFinite(duration)&&duration>0?duration:0,...(Number.isFinite(price)&&price>=0?{costUsd:price}:{}),model,speakerLabels:transcript.speakerLabels};
  }
  throw Error('No compatible OpenRouter STT model available.');

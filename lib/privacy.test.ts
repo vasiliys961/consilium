@@ -43,3 +43,12 @@ test('a verified physician correction reaches analysis without a second destruct
  const calls:string[]=[];await analyzeCase({text:'Ann Arbor stage II. No pain. What evidence is missing?',externalSearch:false,locale:'en'},{reviewed:true,env:{OPENROUTER_API_KEY:'synthetic-test-key',POLZA_API_KEY:undefined},fetch:async(_url,init)=>{calls.push(String(init?.body??''));return new Response('{}',{status:503});}});
  assert.ok(calls.some(body=>body.includes('Ann Arbor stage II')));assert.ok(!calls.some(body=>body.includes('[name] stage II')));
 });
+
+
+test('a 5000-sample digital CSV prepares identically in clinical and training modes without OCR or network', {timeout:5000},async()=>{
+ const rows=['sampling_rate,500','I,II,V1,V2,V3,V4,V5,V6'];for(let i=0;i<5000;i++)rows.push([i/10000,i/5000,0,0,0,0,0,0].join(','));
+ const file={name:'SYNTHETIC ECG.csv',text:rows.join('\n')};let ocrCalls=0;
+ const clinical=await preparePrivacy({analysisMode:'clinical',files:[file]},{readWords:async()=>{ocrCalls++;throw Error('CSV must not use OCR');}});
+ const training=await preparePrivacy({analysisMode:'training',files:[file]},{readWords:async()=>{ocrCalls++;throw Error('CSV must not use OCR');}});
+ assert.deepEqual(clinical.body.files,training.body.files);assert.equal(ocrCalls,0);assert.equal(clinical.body.files?.length,1);assert.equal(clinical.body.files?.[0].text?.split('\n').length,5002);assert.ok(clinical.body.files?.[0].text?.startsWith('sampling_rate,500\n'));assert.equal(clinical.token,undefined);
+});

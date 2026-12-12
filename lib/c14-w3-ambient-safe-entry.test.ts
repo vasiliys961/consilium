@@ -36,11 +36,10 @@ test('W3: Copilot explains existing Ambient and does not trigger STT or other pa
 
 test('W3: case-button opens the same Ambient after preserving the selected case',()=>{
  const caseUI=source('app/components/clinical-workspace.tsx');
- assert.match(caseUI,/async function openExistingAmbientFromCase\(\)/);
+ assert.match(caseUI,/function openExistingAmbientFromCase\(\)/);
  assert.match(caseUI,/current\.status!=='active'/);
- assert.match(caseUI,/if\(unsaved && !\(await save\(\)\)\)return/);
- assert.match(caseUI,/await flushDraft\(\)/);
- assert.match(caseUI,/router\.push\(physicianTaskHref\('ambient',current\.id,language\)\)/);
+ assert.match(caseUI,/async function openMaterial[\s\S]*await flushDraft\(\)[\s\S]*child\.location\.replace/);
+ assert.match(caseUI,/openMaterial\(physicianTaskHref\('ambient',current\.id,language\)\)/);
  assert.match(caseUI,/onClick=\{\(\)=>void openExistingAmbientFromCase\(\)\}/);
  assert.doesNotMatch(caseUI,/new MediaRecorder|navigator\.mediaDevices\.getUserMedia/);
 });

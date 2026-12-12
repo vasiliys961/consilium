@@ -1,3 +1,21 @@
+import {caseDialogueRows} from './case-dialogue-i18n.ts';
+import completedEnglish from './ui-completion/en.json' with {type:'json'};
+import completedSpanish from './ui-completion/es.json' with {type:'json'};
+import completedFrench from './ui-completion/fr.json' with {type:'json'};
+import completedArabic from './ui-completion/ar.json' with {type:'json'};
+import completedHindi from './ui-completion/hi.json' with {type:'json'};
+import completedPortuguese from './ui-completion/pt-BR.json' with {type:'json'};
+import completedIndonesian from './ui-completion/id.json' with {type:'json'};
+import completedTurkish from './ui-completion/tr.json' with {type:'json'};
+import completedChinese from './ui-completion/zh-CN.json' with {type:'json'};
+import {billingNavigationLabels} from './billing/i18n.ts';
+import {clinicalToolsRows,clinicalToolsEnglish} from './clinical-tools-i18n.ts';
+import {stationUpdateRows,stationUpdateEnglish} from './station-update-i18n.ts';
+import {moduleReturnRows} from './module-return-i18n.ts';
+import {bookTransferRows} from './book-transfer-i18n.ts';
+import {medicationUiRows} from './medication-ui-i18n.ts';
+import {consultWorkflowRows} from './consult-workflow-i18n.ts';
+import {coordinatorLocales,coordinatorRows} from './copilot-workstation-i18n.ts';
 import addedModuleEnglish from './added-module-english.json' with {type:'json'};
 import libraryEnglish from './library-english.json' with {type:'json'};
 import privacyEnglish from './privacy-english.json' with {type:'json'};
@@ -13,6 +31,38 @@ import zhCN from "./workspace-locales/zh-CN.json" with {type:"json"};
 export const WORKSPACE_LANGUAGES=[{code:'ru',name:'Русский'},{code:'en',name:'English'},{code:'es',name:'Español'},{code:'fr',name:'Français'},{code:'ar',name:'العربية'},{code:'hi',name:'हिन्दी'},{code:'pt-BR',name:'Português'},{code:'id',name:'Bahasa Indonesia'},{code:'tr',name:'Türkçe'},{code:'zh-CN',name:'简体中文'}] as const;
 export type WorkspaceLanguage=(typeof WORKSPACE_LANGUAGES)[number]['code'];
 export const english:Record<string,string>={
+ "Добавьте наблюдение, файлы обследований или и то и другое.":"Add an observation, study files, or both.",
+ "Файлы для разбора в динамике":"Files for longitudinal review",
+ "Добавить в разбор и продолжить":"Add to the case and continue review",
+ "Разбор в динамике":"Longitudinal review",
+
+ "Результат добавлен в клинический случай.":"The result was added to the clinical case.",
+ "Закрыть окно и вернуться к случаю":"Close window and return to case",
+ "Остаться в модуле":"Stay in the module",
+
+ "Дополнить случай или задать вопрос":"Update the case or ask a question",
+ "Что изменилось или что нужно уточнить?":"What changed, or what would you like to clarify?",
+ "Добавить файлы":"Add files",
+ "Продолжить разбор":"Continue review",
+
+  'Подтверждённое активное патологическое кровотечение':'Confirmed active pathological bleeding',
+  'Включить учебный режим':'Switch to training mode',
+  'Учебный режим → Клинический режим':'Training mode → Clinical mode',
+  'Глубина клинического разбора':'Clinical review depth',
+  'Стандартный · углублённый при сложном случае':'Standard · advanced for complex cases',
+  'Углублённый · по моему выбору':'Advanced · my choice',
+  'Учебный режим · Haiku 5.5. Те же сценарии станции; мнения консилиума — перспективы одной модели. Результат требует проверки врачом.':'Training mode · Haiku 5.5. The same workstation workflows; council opinions are perspectives from one model. Results require physician review.',
+
+  'Действия со случаем': 'Case actions',
+  'Экспорт и хранение': 'Export and storage',
+  'Переместить случай в корзину': 'Move case to trash',
+  'Препараты и взаимодействия': 'Medications and interactions',
+  'Выбрать источник из библиотеки': 'Choose a library source',
+  'Варианты разбора': 'Analysis options',
+  'Ответ на вопрос': 'Answer to your question',
+  'Предварительный текст': 'Provisional text',
+  'Подготовка заключения': 'Preparing the conclusion',
+  'Обработка материалов': 'Processing materials',
   'Фрагмент полного текста': 'Excerpt from full text',
   'Фрагмент источника': 'Source excerpt',
   'Аннотация': 'Abstract',
@@ -23,7 +73,17 @@ export const english:Record<string,string>={
 'Обзор случая':'Case overview','Материалы':'Materials','Разбор':'Analysis','Динамика':'Follow-up','Решение врача':'Physician decision','Язык интерфейса':'Interface language','Язык ответа':'Answer language',
 'Случаи':'Cases','Модули':'Modules','Руководство':'Guide','Проверяем подключение':'Checking connection','● Шлюз настроен':'● Gateway configured','○ ИИ не подключён':'○ AI not connected','Без названия':'Untitled','Новый клинический случай':'New clinical case','· НЕ СОХРАНЁН':'· UNSAVED','Читаем материалы…':'Reading materials…','＋ Выбрать файлы':'＋ Select files','Изображение':'Image','ЧЕРНОВИК · ПРОВЕРИТЬ ВРАЧУ':'DRAFT · PHYSICIAN REVIEW REQUIRED','КЛИНИЧЕСКИЙ РАЗБОР НЕ ПОЛУЧЕН':'CLINICAL ANALYSIS NOT RECEIVED','Наблюдение в динамике':'Longitudinal follow-up','Решение лечащего врача':'Treating physician’s decision','Выполняется разбор…':'Analysis in progress…','✳ Разобрать случай':'✳ Analyze case','Не оценено':'Not assessed','прочитано':'read','отклонено':'rejected','не оценено':'not assessed','выполнялся':'performed','не запрашивался':'not requested',
 };
-export function workspaceText(language:WorkspaceLanguage,value:string){if(language==='ru')return value;return language==='en'?(english[value]??value):((workspaceCatalogs[language] as Record<string,string>)[value]??english[value]??value);}
+export function workspaceText(language:WorkspaceLanguage,value:string){
+ if(language==='ru')return value;
+ const catalog=language==='en'?english:workspaceCatalogs[language] as Record<string,string>;
+ const exact=catalog[value]??english[value];if(exact)return exact;
+ for(const {pattern,ids,key} of dynamicUiPatterns){
+  const match=pattern.exec(value);if(!match)continue;
+  const translated=catalog[key]??english[key];
+  return translated.replace(/\{(\d+)\}/g,(_token,id)=>match[ids.indexOf(Number(id))+1]??'');
+ }
+ return value;
+}
 Object.assign(english,{
 'Начнём с клинической задачи':'Start with the clinical question','Опишите вопрос или добавьте исследование. Вопрос «что здесь» допустим, если к нему прикреплён читаемый материал.':'Describe the question or attach a study. “What is here?” works when readable material is attached.','Описать задачу':'Describe the task','Добавить материалы':'Add materials','Материалы готовы к разбору':'Materials are ready','Выберите задачу: прочитать материалы, провести диагностический разбор, обсудить лечебную тактику или найти доказательства. Консилиум подключается отдельно.':'Choose interpretation, diagnostic reasoning, management options or evidence search. A consilium is optional.','Перейти к разбору':'Go to analysis','Веду разбор материалов':'Analyzing materials','Проверяю входные данные, читаю доступные материалы и формирую ответ по выбранной задаче. Не запускайте повторный запрос.':'Checking the input, interpreting available materials and answering the selected task. Please do not start a duplicate request.','Есть непрочитанные материалы':'Some materials were not interpreted','Проверить материалы':'Check materials','Посмотреть доступный ответ':'See the available answer','Данные изменились после разбора':'Data changed after analysis','Новый вопрос, материалы или записи динамики ещё не учтены в предыдущем заключении. Повторите разбор, чтобы сопоставить их.':'The latest question, materials or follow-up entries are not included in the previous analysis. Run analysis again to incorporate them.','К новому разбору':'New analysis','Итоговый ответ не получен':'Final answer unavailable','Проверить входные данные':'Check the input','Повторить разбор':'Retry analysis','Проверьте выводы и уточнения':'Review findings and clarifications','Сопоставьте заключение с исходными материалами и источниками. Затем зафиксируйте собственное решение; это не автоматическое назначение.':'Compare the draft with the original materials and sources, then record your decision. This is not an automatic prescription.','Проверить разбор':'Review analysis','Записать решение':'Record your decision','Следующий шаг — наблюдение':'Next: follow-up','Запишите новые результаты и ответ на выбранную тактику. Они войдут в следующий разбор. Сохраните случай перед выходом.':'Record new results and response to management. They enter the next analysis. Save the case before leaving.','Добавить динамику':'Add follow-up','Посмотреть решение':'View decision','Случай сохранён в этом браузере.':'Case saved in this browser.','Черновик готов. Проверьте источники и ограничения перед решением.':'Draft ready. Verify sources and limitations before deciding.','Наблюдение в динамике':'Longitudinal follow-up','Решение лечащего врача':'Treating physician decision','Новые симптомы, результаты обследований и ответ на лечение войдут в следующий разбор.':'New symptoms, test results and treatment response enter the next analysis.','Зафиксируйте принятый план, изменения к черновику и сроки контроля. Запись не является электронной подписью.':'Record your plan, changes to the draft and follow-up timing. This entry is not a digital signature.','Что изменилось с предыдущего визита?':'What changed since the previous visit?','Ваше решение и обоснование…':'Your decision and rationale…','НА РАССМОТРЕНИЕ':'FOR REVIEW','ТРЕБУЕТ ПРОВЕРКИ':'REQUIRES VERIFICATION','ОГРАНИЧЕНИЕ':'LIMITATION','ПРИ УСЛОВИИ':'CONDITIONAL','Источник не подтверждён · вывод модели':'Source not verified · model inference','Модель не ответила':'Model did not respond',
 });
@@ -87,3 +147,51 @@ Object.assign(english,{
  'Сохранён':'Saved',
  'Не создан':'Not created'
 });
+
+Object.assign(english,{'Не удалось сохранить черновик. Останьтесь на странице и сохраните материалы.':'The draft could not be saved. Stay on this page and save your material.'});
+
+// Physician-facing workstation copy; other languages use the existing English fallback.
+Object.assign(english,{
+ 'Служебные настройки':'Service settings',
+ 'Книги и руководства':'Books and guidelines',
+ 'Разбор цифровой ЭКГ и фотографий с сохранением заключения в случае.':'Review digital ECG recordings and photos, and save the report to the case.',
+ 'Руководства и клинические источники':'Guidelines and clinical sources',
+ 'Взаимодействия и ограничения терапии':'Interactions and treatment precautions',
+ '● Разбор доступен':'● Analysis available',
+ 'Анализ сейчас недоступен. Можно продолжить работу с данными и сохранить случай.':'Analysis is currently unavailable. You can continue editing and save the case.',
+ 'Не удалось сохранить изменения. Останьтесь в случае и повторите сохранение.':'Changes could not be saved. Stay in this case and try saving again.',
+ 'Сведения о модели и расходах':'Model and cost details',
+});
+
+Object.assign(english,{
+ 'Помощник Doctor Opus':'Doctor Opus assistant',
+ 'Перенести случай · зашифрованный файл':'Transfer case · encrypted file',
+ 'Модели Doctor Opus и их задачи':'Doctor Opus models and their roles',
+ 'После этого разбора данные случая изменились. Учтите новые сведения перед решением; прежний ответ не пересчитывался.':'Case data changed after this analysis. Review the new information before deciding; the earlier answer has not been updated.',
+});
+
+Object.assign(english,stationUpdateEnglish,clinicalToolsEnglish);
+// Long reference help has an explicit English fallback until its local copy is reviewed.
+for(const catalog of Object.values(workspaceCatalogs)){const entries=catalog as Record<string,string>;for(const [key,value] of Object.entries({...stationUpdateEnglish,...clinicalToolsEnglish}))if(!(key in entries))entries[key]=value;}
+for(const row of [...clinicalToolsRows,...stationUpdateRows,...coordinatorRows,...consultWorkflowRows,...medicationUiRows,...bookTransferRows,...moduleReturnRows]){english[row[0]]=row[1];for(const [locale,catalog] of Object.entries(workspaceCatalogs)){const index=coordinatorLocales.indexOf(locale as typeof coordinatorLocales[number]);if(index>=0)(catalog as Record<string,string>)[row[0]]=row[index+1];}}
+
+// Billing follows the same persisted interface language as the workstation.
+english['Тариф и оплата']=billingNavigationLabels.en;
+for(const [locale,catalog] of Object.entries(workspaceCatalogs))(catalog as Record<string,string>)['Тариф и оплата']=billingNavigationLabels[locale as WorkspaceLanguage];
+
+// Reviewed static UI completion runs after older catalogs so an English fallback cannot override it.
+Object.assign(english,completedEnglish);
+for(const [locale,completion] of Object.entries({es:completedSpanish,fr:completedFrench,ar:completedArabic,hi:completedHindi,'pt-BR':completedPortuguese,id:completedIndonesian,tr:completedTurkish,'zh-CN':completedChinese}))Object.assign(workspaceCatalogs[locale as keyof typeof workspaceCatalogs],completion);
+const dynamicUiPatterns=Object.keys(english).flatMap(key=>{
+ if(!/\{\d+\}/.test(key))return [];
+ const ids:number[]=[];
+ const pattern=key.split(/(\{\d+\})/).map(part=>{
+  if(/^\{\d+\}$/.test(part)){ids.push(Number(part.slice(1,-1)));return '(.*?)';}
+  return part.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ }).join('');
+ return [{key,ids,pattern:new RegExp('^'+pattern+'$','s')}];
+});
+
+Object.assign(english,{'По кнопке разбора исследования обрабатываются внутри случая. Проверьте подготовленные материалы один раз перед отправкой. Для DICOM оцениваются только доступные кадры; ограничения будут в ответе.':'Analysis processes studies within this case. Review the prepared material once before sending. Only available DICOM frames are assessed; the answer will state the limitations.'});
+
+for(const row of caseDialogueRows){english[row[0]]=row[1];for(const [locale,catalog] of Object.entries(workspaceCatalogs)){const index=coordinatorLocales.indexOf(locale as typeof coordinatorLocales[number]);if(index>=0)(catalog as Record<string,string>)[row[0]]=row[index+1];}}

@@ -209,10 +209,10 @@ export async function runConsilium(
   input: ConsiliumInput,
   fetchImpl: typeof fetch = fetch,
 ): Promise<ConsiliumVoice[]> {
-  const hypothesisModel = Date.now() >= Date.parse(GEMINI_PRICE_REVIEW_AT)
+  const hypothesisModel = env.CONCILIUM_TRAINING_MODE==='1'?MODELS.haiku:Date.now() >= Date.parse(GEMINI_PRICE_REVIEW_AT)
     ? consiliumHypothesisModel(await geminiPolicy(env, null, {fetch: fetchImpl}))
     : MODELS.pro;
-  const roles = CONSILIUM_ROLES.map(item => item.id === 'hypothesis' ? {...item, model: hypothesisModel} : item);
+  const roles = CONSILIUM_ROLES.map(item => env.CONCILIUM_TRAINING_MODE==='1'?{...item,model:MODELS.haiku}:item.id === 'hypothesis' ? {...item, model: hypothesisModel} : item);
   const allowed = sourceKeys(input.citations);
   const role = (id: ConsiliumRole["id"]) => roles.find((item) => item.id === id)!;
   const lenses=planAdaptiveCouncil(input.note,input.modalities??[],input.requestedSpecialty??'auto');

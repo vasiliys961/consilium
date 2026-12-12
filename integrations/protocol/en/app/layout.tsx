@@ -1,4 +1,5 @@
 import ConciliumPrivacy from '@/components/ConciliumPrivacy';
+import ProtocolBillingNotice from '@/components/ProtocolBillingNotice';
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 
@@ -20,7 +21,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body><ConciliumPrivacy russian={false}/>{children}</body>
+      <body><ConciliumPrivacy russian={false}/><ProtocolBillingNotice/>{children}</body>
     </html>
   )
 }

@@ -1,0 +1,4 @@
+const TTL=20*60_000;
+/** Two short-lived, address-free local status records. No tokens, case names, SDP or media belong here. */
+export function rememberLiveStatus(role:'owner'|'phone',status:Record<string,unknown>){try{const raw=JSON.stringify({version:1,at:Date.now(),status});if(raw.length<=20_000)sessionStorage.setItem('lc1a:last-status:'+role,raw);}catch{/* Diagnostics must not block Stop. */}}
+export function readLiveStatus(role:'owner'|'phone'):Record<string,unknown>|null{try{const key='lc1a:last-status:'+role,raw=sessionStorage.getItem(key);if(!raw)return null;const value=JSON.parse(raw);if(value.version!==1||!Number.isFinite(value.at)||Date.now()-value.at>TTL){sessionStorage.removeItem(key);return null;}return value.status&&typeof value.status==='object'?value.status:null;}catch{return null;}}

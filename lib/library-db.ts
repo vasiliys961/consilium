@@ -1,4 +1,6 @@
-import {expandLibraryKeywords,librarySemanticScore} from './library-query.ts';
+import {assertWorkspaceCurrent} from './workspace-clean.ts';
+import {plannedLibraryQuery,type LibrarySearchPlan} from './library-search-intent.ts';
+import {expandLibraryKeywords,librarySemanticScore,libraryTopicMatches,libraryQueryWords,normalizeLibraryText,isLibraryNavigationText,confidentLibrarySemanticScores} from './library-query.ts';
 /**
  * Локальная база данных для персональной библиотеки (IndexedDB)
  */
@@ -75,6 +77,7 @@ export interface LibrarySearchHit {
   pageId?: number;
   tags?: string[];
   score?: number;
+  topicMatch?:'lexical'|'semantic';
 }
 
 const DB_NAME = 'MedicalLibraryDB';
@@ -138,7 +141,7 @@ function ensureDbSchema(request: IDBOpenDBRequest): void {
   }
 }
 
-function openDb(version?: number): Promise<IDBDatabase> {
+function openDb(version?: number): Promise<IDBDatabase> {assertWorkspaceCurrent();
   return new Promise((resolve, reject) => {
     const request = typeof version === 'number'
       ? indexedDB.open(DB_NAME, version)
@@ -187,6 +190,7 @@ export async function saveDocument(
   sourceHandle?: LibraryFileHandle
 ): Promise<void> {
   const db = await openLibraryDB();
+  assertWorkspaceCurrent();
   return new Promise((resolve, reject) => {
     const transaction = db.transaction([DOCS_STORE, CHUNKS_STORE, FILES_STORE], 'readwrite');
     
@@ -226,6 +230,7 @@ export async function saveDocument(
 
 export async function getAllDocuments(): Promise<LibraryDocument[]> {
   const db = await openLibraryDB();
+  assertWorkspaceCurrent();
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(DOCS_STORE, 'readonly');
     const store = transaction.objectStore(DOCS_STORE);
@@ -237,6 +242,7 @@ export async function getAllDocuments(): Promise<LibraryDocument[]> {
 
 export async function deleteDocument(id: string): Promise<void> {
   const db = await openLibraryDB();
+  assertWorkspaceCurrent();
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(
       [DOCS_STORE, CHUNKS_STORE, IMAGES_STORE, IMAGE_THUMBS_STORE, FILES_STORE],
@@ -283,6 +289,7 @@ export async function checkLibraryFolderSource(doc:LibraryDocument):Promise<Libr
  */
 export async function getDocumentSourceFile(documentId: string): Promise<Blob | null> {
   const db = await openLibraryDB();
+  assertWorkspaceCurrent();
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(FILES_STORE, 'readonly');
     const store = transaction.objectStore(FILES_STORE);
@@ -300,6 +307,7 @@ export async function getDocumentSourceFile(documentId: string): Promise<Blob | 
  */
 export async function getDocumentChunks(documentId: string, limit: number = 5): Promise<string[]> {
   const db = await openLibraryDB();
+  assertWorkspaceCurrent();
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(CHUNKS_STORE, 'readonly');
     const store = transaction.objectStore(CHUNKS_STORE);
@@ -328,6 +336,7 @@ export async function getDocumentChunksByPage(
   limit: number = 2
 ): Promise<string[]> {
   const db = await openLibraryDB();
+  assertWorkspaceCurrent();
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(CHUNKS_STORE, 'readonly');
     const store = transaction.objectStore(CHUNKS_STORE);
@@ -353,6 +362,7 @@ export async function getDocumentChunksByPage(
  */
 export async function getDocumentChunkRecords(documentId: string): Promise<LibraryChunk[]> {
   const db = await openLibraryDB();
+  assertWorkspaceCurrent();
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(CHUNKS_STORE, 'readonly');
     const store = transaction.objectStore(CHUNKS_STORE);
@@ -373,6 +383,7 @@ export async function saveChunkEmbeddings(
   complete = true
 ): Promise<void> {
   const db = await openLibraryDB();
+  assertWorkspaceCurrent();
   return new Promise((resolve, reject) => {
     const transaction = db.transaction([CHUNKS_STORE, DOCS_STORE], 'readwrite');
     const chunksStore = transaction.objectStore(CHUNKS_STORE);
@@ -415,6 +426,7 @@ export async function saveImageChunks(
   items: Array<{ pageId: number; thumbnail: string; embedding: StoredVector }>
 ): Promise<void> {
   const db = await openLibraryDB();
+  assertWorkspaceCurrent();
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(
       [IMAGES_STORE, IMAGE_THUMBS_STORE, DOCS_STORE],
@@ -502,6 +514,7 @@ export async function searchImagesByVector(
   limit: number = 6
 ): Promise<ImageSearchHit[]> {
   const db = await openLibraryDB();
+  assertWorkspaceCurrent();
 
   // Шаг 1: грузим только лёгкие записи (векторы + метаданные) и ранжируем.
   const ranked = await new Promise<
@@ -589,7 +602,6 @@ function loadAllChunksAndDocs(): Promise<{ chunks: LibraryChunk[]; docs: Library
   );
 }
 
-const SEARCH_STOP_WORDS = new Set('что как какие какой какая для при это или что нужно можно чтобы если чем когда врач пациента есть the a an and or what how which to of in on for with is are this that from around investigate evaluation'.split(' '));
 const KEYWORD_WEIGHT = 0.7;
 const SEMANTIC_WEIGHT = 0.3;
 const MIN_RELEVANCE_SCORE = 0.22;
@@ -603,7 +615,7 @@ function computeKeywordScore(
   expandedKeywords: string[],
   avgChunkLength: number
 ): number {
-  const contentLower = chunk.content.toLowerCase();
+  const contentLower = normalizeLibraryText(chunk.content);
   let score = 0;
   expandedKeywords.forEach((word) => {
     if (!word || word.length < 2) return;
@@ -636,7 +648,7 @@ function computeKeywordScore(
     score *= 0.9;
   }
   if (Array.isArray(chunk.tags) && chunk.tags.length > 0) {
-    const tagsLower = chunk.tags.map((tag) => tag.toLowerCase());
+    const tagsLower = chunk.tags.map(normalizeLibraryText);
     if (expandedKeywords.some((word) => tagsLower.some((tag) => tag.includes(word)))) {
       score += 0.6;
     }
@@ -649,38 +661,38 @@ function computeKeywordScore(
  * Если в библиотеке нет векторизованных документов или модель недоступна,
  * прозрачно работает только по ключевым словам (как раньше).
  */
-export async function searchLibraryLocalWithMeta(query: string, limit: number = 3, documentId?: string): Promise<LibrarySearchHit[]> {
+export async function searchLibraryLocalWithMeta(query: string, limit: number = 3, documentId?: string, allowSubstringFallback = true, topicQuery=query, searchPlan?:LibrarySearchPlan,semanticQuery?:(query:string)=>Promise<Float32Array>): Promise<LibrarySearchHit[]> {
   const loaded = await loadAllChunksAndDocs();
   const allChunks = loaded.chunks.filter(chunk=>!documentId||chunk.documentId===documentId);
   const allDocs = loaded.docs.filter(doc=>!documentId||doc.id===documentId);
-  const queryLower = query.toLowerCase();
+  const queryLower = normalizeLibraryText(query);
   const docsById = new Map(allDocs.map((doc) => [doc.id, doc] as const));
 
-  const keywords = queryLower
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .split(/\s+/)
-    .filter((word) => word.length >= 2 && !SEARCH_STOP_WORDS.has(word));
-
-  if (keywords.length === 0 || allChunks.length === 0) {
+  const keywords = libraryQueryWords(query);
+  const plan=plannedLibraryQuery(topicQuery,searchPlan);
+  if (keywords.length === 0 || allChunks.length === 0 || !plan.groups.length) {
     return [];
   }
 
-  const expandedKeywords = expandLibraryKeywords(keywords,queryLower);
+  const expandedKeywords = [...new Set([...expandLibraryKeywords(keywords,queryLower),...plan.keywords].map(normalizeLibraryText))];
   const wantsFitzpatrick = /(fitz|fitzpatrick|фитц|фитцпатрик)/i.test(queryLower);
 
   const avgChunkLength =
     allChunks.reduce((sum, chunk) => sum + chunk.content.length, 0) / allChunks.length;
 
-  const keywordScores = allChunks.map((chunk) =>
-    computeKeywordScore(chunk, queryLower, expandedKeywords, avgChunkLength)
+  const navigationPages=new Set(allChunks.filter(chunk=>isLibraryNavigationText(chunk.content)).map(chunk=>chunk.documentId+':'+chunk.pageId));
+  const eligible=allChunks.map(chunk=>!navigationPages.has(chunk.documentId+':'+chunk.pageId)&&libraryTopicMatches(chunk.content,plan));
+  const keywordScores = allChunks.map((chunk,index) =>
+    eligible[index]?computeKeywordScore(chunk, queryLower, expandedKeywords, avgChunkLength):0
   );
 
   // Семантический сигнал — только если есть векторизованные чанки и модель доступна.
   const hasEmbeddings = allChunks.some((chunk) => chunk.embedding && chunk.embedding.length > 0);
   let semanticScores: number[] | null = null;
-  if (hasEmbeddings && isEmbeddingSupported()) {
+  if (hasEmbeddings && (semanticQuery||isEmbeddingSupported())) {
     try {
-      const queryVector = await embedQuery(query);
+      const subject=searchPlan?searchPlan.subjects.flat().join(' '):libraryQueryWords(topicQuery).join(' ');
+      const queryVector = await (semanticQuery??embedQuery)(subject||topicQuery);
       semanticScores = allChunks.map((chunk) =>
         chunk.embedding && chunk.embedding.length > 0
           ? dequantizedDot(queryVector, chunk.embedding)
@@ -692,14 +704,16 @@ export async function searchLibraryLocalWithMeta(query: string, limit: number = 
     }
   }
 
+  const semanticEligible=confidentLibrarySemanticScores((semanticScores??allChunks.map(()=>Number.NEGATIVE_INFINITY)).map((score,index)=>navigationPages.has(allChunks[index].documentId+':'+allChunks[index].pageId)?Number.NEGATIVE_INFINITY:score)).map((accepted,index)=>accepted&&(!searchPlan||eligible[index]));
   const maxKeyword = keywordScores.reduce((max,value)=>Math.max(max,value),0);
   const validSemantic = semanticScores
-    ? semanticScores.filter((s) => Number.isFinite(s))
+    ? semanticScores.filter((s,index) => (eligible[index]||semanticEligible[index])&&Number.isFinite(s))
     : [];
   const minSemantic = validSemantic.length ? validSemantic.reduce((min,value)=>Math.min(min,value),Infinity) : 0;
   const maxSemantic = validSemantic.length ? validSemantic.reduce((max,value)=>Math.max(max,value),-Infinity) : 0;
 
   const scoredChunks = allChunks.map((chunk, i) => {
+    if(!eligible[i]&&!semanticEligible[i])return {content:chunk.content,score:0,chunk};
     const keywordNorm = maxKeyword > 0 ? keywordScores[i] / maxKeyword : 0;
     let combined = keywordNorm;
 
@@ -734,17 +748,17 @@ export async function searchLibraryLocalWithMeta(query: string, limit: number = 
   });
 
   let results = scoredChunks
-    .filter((item,index) => item.score >= MIN_RELEVANCE_SCORE && (maxKeyword === 0 || keywordScores[index] > 0))
+    .filter((item,index) => item.score >= MIN_RELEVANCE_SCORE && (eligible[index]||semanticEligible[index]))
     .sort((a, b) => b.score - a.score)
     .slice(0, Math.max(limit*3,limit));
 
   // Fallback: грубое совпадение по подстроке, но только в "настоящих" чанках
   // с привязкой к странице документа.
-  if (results.length === 0) {
+  if (results.length === 0 && allowSubstringFallback) {
     results = allChunks
       .filter((chunk) => {
-        const contentLower = chunk.content.toLowerCase();
-        return Number.isFinite(Number(chunk.pageId)) && keywords.some((word) => contentLower.includes(word));
+        const contentLower = normalizeLibraryText(chunk.content);
+        return !navigationPages.has(chunk.documentId+':'+chunk.pageId)&&libraryTopicMatches(chunk.content,plan)&&Number.isFinite(Number(chunk.pageId)) && keywords.some((word) => contentLower.includes(word));
       })
       .sort((a, b) => b.content.length - a.content.length)
       .slice(0, Math.max(limit*3,limit))
@@ -784,6 +798,7 @@ export async function searchLibraryLocalWithMeta(query: string, limit: number = 
         pageId: item.chunk.pageId,
         tags: item.chunk.tags,
         score: item.score,
+        topicMatch:libraryTopicMatches(item.content,plan)?'lexical':'semantic',
       } satisfies LibrarySearchHit;
     });
 }
@@ -798,6 +813,7 @@ export async function searchLibraryLocal(query: string, limit: number = 3): Prom
 /** OCR pages replace only earlier OCR of that page, preserving original text chunks. */
 export async function saveLibraryPageOcr(documentId:string,page:number,text:string){
  const db=await openLibraryDB();
+  assertWorkspaceCurrent();
  await new Promise<void>((resolve,reject)=>{
   const transaction=db.transaction([CHUNKS_STORE,DOCS_STORE],'readwrite');
   const chunks=transaction.objectStore(CHUNKS_STORE),docs=transaction.objectStore(DOCS_STORE);

@@ -1,3 +1,4 @@
+import {withProtocolBilling} from '@/lib/concilium-billing';
 import {nativePrivacyGuard} from '@/lib/concilium-privacy';
 import { NextRequest, NextResponse } from 'next/server'
 import { MODELS, sendTextRequest } from '@/lib/openrouter'
@@ -51,7 +52,7 @@ function buildDialogueDraftPrompt(params: { transcript: string; specialistName?:
 ${numberedTranscript}`
 }
 
-export async function POST(request: NextRequest) {
+async function executeProtocolPost(request: NextRequest) {
   const privacyError=await nativePrivacyGuard(request);if(privacyError)return privacyError;
   const body = await request.json()
   return runWithLlmProvider(body?.provider, async () => {
@@ -94,3 +95,7 @@ export async function POST(request: NextRequest) {
   })
 }
 
+
+export async function POST(request: NextRequest) {
+  return withProtocolBilling(request,'protocol.draft',()=>executeProtocolPost(request));
+}
