@@ -63,10 +63,10 @@ test('C3: arbitrary multilingual medication list bypasses four-label gate, uses 
   calls++;
   const sent=JSON.parse(String(init?.body));
   assert.equal(sent.model,MEDICATION_REVIEW_MODEL);
-  assert.equal(sent.max_tokens,1450);
+  assert.equal(sent.max_tokens,2500);
   assert.equal(sent.messages.length,2);
   assert.equal(sent.messages[1].content,note);
-  assert.match(sent.messages[0].content,/Review ANY medicine names/);
+  assert.match(sent.messages[0].content,/Evaluate identifiable named drugs only/);
   assert.match(sent.messages[0].content,/Spanish/);
   return Response.json({choices:[{message:{content:JSON.stringify(output)}}],usage:{prompt_tokens:1200,completion_tokens:250}});
  });
@@ -90,8 +90,10 @@ test('C3: invalid or source-fabricated output does not cause a paid automatic re
  let calls=0;
  await assert.rejects(()=>quickMedicationReview({text:'Synthetic: 2 unknown drugs'},{OPENROUTER_API_KEY:'test'},async()=>{
   calls++;return Response.json({choices:[{message:{content:JSON.stringify(output)}}]});
- }),/review_failed/);
+ }),/medication_invalid_response/);
  assert.equal(calls,1);
  assert.equal(readQuickMedicationReport(JSON.stringify(output)),null);
  assert.equal(readQuickMedicationReport(JSON.stringify({summary:'Preliminary',interactions:[{drugs:['A','B'],severity:'safe',mechanism:'Safe',action:'No monitoring',monitoring:'None'}],questions:[],limits:[]})),null);
 });
+
+test('quick medication screening does not retry a truncated model response',async()=>{let calls=0;await assert.rejects(()=>quickMedicationReview({text:'SYNTHETIC medicines'},{OPENROUTER_API_KEY:'synthetic'},async()=>{calls++;return Response.json({choices:[{finish_reason:'length',message:{content:'partial'}}]});}),/medication_invalid_response/);assert.equal(calls,1);});

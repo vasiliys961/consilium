@@ -14,7 +14,7 @@ const POLICY = /\b\d{16}\b/g;
 const DOCUMENT =
   /(?:паспорт|снилс|полис|медкарта|mrn)\s*[:№#]?\s*[0-9A-ZА-Я][0-9A-ZА-Я\-/ ]{3,24}/gi;
 const PHONE = /\+[1-9]\d{0,2}(?:[ \t().-]*\d){7,13}(?![\d.])|(?<![\d.])8(?:[ \t()-]*\d){10}(?![\d.])|(?<![\d.])\(?\d{3}\)?[ \t.-]\d{3}[ \t.-]\d{4}(?![\d.])/g;
-const ADDRESS = /(?:ул\.|улица|проспект|пр-т|street|st\.)\s+[^\n,]{2,60}/gi;
+const ADDRESS = /(?<![\p{L}\p{N}])(?:ул\.|улица|проспект|пр-т|street|st\.)[^\S\r\n]+[^\r\n,;.!?]{2,60}/giu;
 const URL = /https?:\/\/[^\s]+/gi;
 const AGE = /(?:возраст|age)\s*[:.]?\s*(\d{2,3})\b/gi;
 const MEDICAL_TITLES=new Set('Clinical Medical Diagnostic Reasoning Draft Final Note History Present Illness Physical Examination Assessment Plan Chief Complaint Family Social Review Systems Blood Pressure Heart Rate Treatment Follow Up General Internal Medicine Physician Normal Sinus Rhythm Left Right Bundle Branch Block Anterior Posterior Fascicular Aortic Valve Stenosis Disease Syndrome Acute Chronic Myocardial Infarction Coronary Artery Pulmonary Embolism Deep Venous Thrombosis Renal Failure Heart Failure Blood Cell Count Hemoglobin White Red Platelet Test Result Laboratory Report Drug Dose Allergy Allergies Examination Findings Consent Patient Data Diagnosis Differential Preliminary Evidence Probability Verification Uncertainties Case Study Description Summary Investigation Investigations Relevant Findings Monitoring Medication Medications Advice Discharge Lifestyle Risk Factors Interpretation Functional Conclusion Indication Technique Comparison Impression Recommendations No Not Negative Positive Vitamin Protein Cancer Tumor Breast Lung Liver Kidney Brain Skin Wound Follow-up'.split(' '));
@@ -46,7 +46,7 @@ export function redactText(value: string): { text: string; removed: number } {
   apply(/(?:паспорт|passport|снилс|инн|полис|insurance|social\s*security|ssn|medical\s*record|mrn|patient\s*id|идентификатор|номер\s*(?:карты|истории\s*болезни))\s*[:№#=]?\s*[A-ZА-Я0-9][A-ZА-Я0-9\-/ ]{2,35}/giu,"[id]");
   apply(/\b\d{3}-\d{2}-\d{4}\b/g,"[id]");
   apply(/(?:адрес|address)\s*[:=：]\s*[^\n;]{3,120}/giu,"[address]");
-  apply(/\b\d{1,6}\s+(?:[A-Z][\p{L}'-]+\s+){0,5}(?:Street|Road|Avenue|Lane|Drive|Boulevard|St\.|Rd\.|Ave\.)(?:\s*[^\n;]{0,35})/gu,"[address]");
+  apply(/\b\d{1,6}\s+(?:[A-Z][\p{L}'-]+\s+){0,5}(?:Street|Road|Avenue|Lane|Drive|Boulevard|St\.|Rd\.|Ave\.)(?:[^\S\r\n]*[^\r\n;.!?]{0,35})/gu,"[address]");
   apply(MONTH_DATE, dateToken);
   apply(NUMERIC_DATE, dateToken);
   apply(SNILS, "[id]");

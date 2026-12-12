@@ -205,7 +205,7 @@ Write seen and reading in ${language}. ${input.caution ?? ""}`,
       },
     ];
     let failure = "provider_error";
-    const turn = await complete(env, { model: route.primary, pinModel:true, maxTokens: 3500, messages,
+    const turn = await complete(env, { model: route.primary, pinModel:true, maxTokens: 3500, messages,retryInvalidResponse:false,maxRequests:1,
       validate: raw => accountFrame(raw, frame.name, input.locale, frame.modality) !== null,
       onFailure: reason => { failure = reason; },
     }, fetchImpl).catch(() => null);

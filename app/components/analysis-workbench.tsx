@@ -1,4 +1,15 @@
 "use client";
+import {MaterialThumbnail} from './material-thumbnail';
+import {cameraFileMetadata} from '@/lib/live-camera/file-metadata';
+import {CameraImport} from './camera-import';
+import instrumentStyles from './instrument.module.css';
+import {PhoneImport} from './phone-import';
+import {readVaultDraftVersioned,writeVaultDraftVersioned,registerVaultFlush} from '@/lib/local-vault';
+import {instrumentDraftKey,instrumentDraftSignature} from '@/lib/instrument-draft';
+import {persistInstrumentResult} from '@/lib/casebook';
+import EcgFormatHelp from './ecg-format-help';
+import {LocalizedFileInput} from '@/app/components/localized-file-input';
+import {confirmCaseModuleSaved} from '@/lib/case-module-window';
 import {imageModelLabel} from "@/packages/medical-images/routing";
 import RadiologyModule from './radiology-module';
 import{CaseConnections}from'./case-connections';
@@ -33,7 +44,7 @@ import { GenomicReviewView } from "@/app/components/genomic-review";
 import {MedicationReviewView} from './drug-label-picker';
 import { ClinicalReportView } from "@/app/components/clinical-report";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { readCases, persistCase, caseAnalysisInput, caseSignature, caseContext, caseTitle, openNewCase, type ClinicalCase } from "@/lib/casebook";
+import { readCases, persistCase, caseTitle, openNewCase, type ClinicalCase } from "@/lib/casebook";
 import type { CaseTask } from "@/lib/case-plan";
 import type { CaseResult } from "@/lib/conductor";
 import type { ActionTag } from "@/lib/draft";
@@ -60,6 +71,8 @@ import { traceDicom } from "@/packages/ecg/wave";
 import { downsample, hearReason, hearWindow, wavBase64, wavDurationSeconds } from "@/packages/translator/wav";
 
 type LocalFile = {
+  liveCapture?:import('@/lib/conductor').CaseFile['liveCapture'];intakeNote?:string;
+  originalBinary?:string;originalMime?:string;
   processingModule?:'radiology';
   original?:File;
   frames?: Array<{time:number;image:string}>;
@@ -465,10 +478,6 @@ function money(usd: number) {
   return usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2);
 }
 
-function wantsOpinions(text: string) {
-  return /consilium|several opinions|несколько мнений|консилиум|несколько врачей/i.test(text);
-}
-
 function base64Of(bytes: Uint8Array) {
   let binary = "";
   for (let index = 0; index < bytes.length; index += 0x8000) {
@@ -498,8 +507,18 @@ async function sha256Of(file: File) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImageProfile}) {
+import {useCaseSessionGuard} from './case-session-guard';
+import {SonopusEstimate} from './sonopus-estimate';
+import {readVaultCaseById} from '@/lib/local-vault';
+import {workbenchRequestText,workbenchResultDescription} from '@/lib/workbench-context';
+export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUltrasound=false}:{fixedProfile?:ImageProfile;imageModule?:boolean;liveUltrasound?:boolean}) {
   const router=useRouter();
+  const compact=Boolean(fixedProfile==='ecg'||imageModule||fixedProfile==='ultrasound'||liveUltrasound);
+  const instrument=liveUltrasound?'sonopus':fixedProfile==='ultrasound'?'ultrasound':fixedProfile==='ecg'?'ecg':'images';
+  const [draftLoaded,setDraftLoaded]=useState(!compact),[editedDescription,setEditedDescription]=useState(''),[runId,setRunId]=useState('');
+  const draftRevision=useRef<string>(),lastSavedSignature=useRef('');
+  const draftKey=useRef(''),originSources=useRef<string[]>([]);
+  const sourceBytes=useRef(new Map<string,{binary:string;mime:string}>());
   const [helpOpen,setHelpOpen]=useState(false);
   const [imageProfile,setImageProfile]=useState<ImageProfile>(fixedProfile??"auto");
   const [progress,setProgress]=useState<AnalysisProgressEvent[]>([]);const [preview,setPreview]=useState("");
@@ -507,34 +526,70 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
 
   const [casebook, setCasebook] = useState<ClinicalCase[]>([]);
   const [linkedCase, setLinkedCase] = useState("");
+  useCaseSessionGuard(linkedCase);
+  const [continueDiscussion,setContinueDiscussion]=useState(false);
   const [radiologyOpen,setRadiologyOpen]=useState(false);
   const importedCase=useRef('');
   const [bridgeNotice, setBridgeNotice] = useState("");
-  useEffect(()=>{void readCases().then(async values=>{setCasebook(values);const id=new URLSearchParams(location.search).get('case');const value=values.find(c=>c.id===id);if(!value||importedCase.current===id)return;importedCase.current=id!;setLinkedCase(value.id);setNote(value.stationDraft?.note??caseContext(value));setReferenceFiles(value.library??[]);const loaded=(await Promise.all(value.files.map(restoreMaterial))).filter((f):f is File=>f!==null);if(loaded.length){const transfer=new DataTransfer();loaded.forEach(f=>transfer.items.add(f));await addFiles(transfer.files);setFiles(previous=>previous.map(file=>{const source=value.files.find(f=>f.name===file.name);return source?{...file,sha256:source.sha256??file.sha256,processingModule:source.processingModule,imageData:source.image??file.imageData}:file;}));}}).catch(()=>setBridgeNotice('Локальные случаи недоступны.'));},[]);
-  async function exportMaterials(){return Promise.all(files.map(async file=>{const original=file.original&&(/\.(dcm|dicom|zip)$/i.test(file.name))?await storeOriginal(file.original):null;return {...(original??{}),name:file.name,bytes:file.bytes,sha256:file.sha256,...(file.processingModule?{processingModule:file.processingModule}:{}),...(file.text?{text:file.text}:{}),...(file.imageData?{image:file.imageData}:{}),...(file.binary?{binary:file.binary}:{}),...(file.frames?.length?{frames:file.frames}:{}),imageProfile,...(imageMeasurements[file.id]?.length?{intakeNote:imageMeasurements[file.id].map(item=>`${item.metric}: ${item.value} ${item.unit}; ${item.basis}`).join('\n')}:{})};}));}
-  async function saveStationSnapshot(){if(!linkedCase)return;const materials=await exportMaterials();const fresh=(await readCases()).find(c=>c.id===linkedCase);if(!fresh)return;if(fresh.status==='closed')throw Error('Верните случай в работу перед добавлением материалов.');await persistCase({...fresh,updated:new Date().toISOString(),stationDraft:{note,imageProfile},files:[...fresh.files,...materials.filter(f=>!fresh.files.some(old=>materialKey(old)===materialKey(f)))]});window.dispatchEvent(new CustomEvent('concilium-case-updated'));}
-  async function createFromMaterials(){try{const value=await openNewCase(await readCases());await persistCase({...value,context:note,files:await exportMaterials()});setLinkedCase(value.id);setCasebook(await readCases());window.history.replaceState(window.history.state,'',location.pathname+'?case='+value.id);if(result)await saveToCasebook(value.id);setBridgeNotice('Случай создан. Материалы сохранены; можно добавить жалобы, анамнез и вопросы.');}catch(e){setBridgeNotice(e instanceof Error?e.message:'Не удалось создать случай.');}}
+  useEffect(()=>{if(compact&&!draftLoaded)return;void readCases().then(async values=>{setCasebook(values);const id=new URLSearchParams(location.search).get('case');const value=values.find(c=>c.id===id&&c.status==='active');if(!value||importedCase.current===id)return;importedCase.current=id!;setLinkedCase(value.id);const selectedKey=new URLSearchParams(location.search).get('material');
+    const materials=selectedKey?value.files.filter(file=>materialKey(file)===selectedKey&&(fixedProfile!=='ecg'||materialRoute(file)!=='radiology')):fixedProfile==='ecg'?value.files.filter(file=>materialRoute(file)==='ecg'):[];
+    if(selectedKey && !materials.length){setBridgeNotice('Выбранный материал больше не доступен в случае.');return;}
+    if(imageModule&&materials.length===1&&materials[0].imageProfile)setImageProfile(materials[0].imageProfile);
+    originSources.current=materials.map(materialKey);const loaded=(await Promise.all(materials.map(restoreMaterial))).filter((f):f is File=>f!==null);if(loaded.length){const transfer=new DataTransfer();loaded.forEach(f=>transfer.items.add(f));await addFiles(transfer.files);setFiles(previous=>previous.map(file=>{const source=materials.find(f=>f.name===file.name);return source?{...file,sha256:source.sha256??file.sha256,processingModule:source.processingModule,text:source.text??file.text,imageData:source.image??file.imageData}:file;}));}}).catch(()=>setBridgeNotice('Локальные случаи недоступны.'));},[compact,draftLoaded]);
+  async function exportMaterials(){return Promise.all(files.map(async file=>{const original=file.original&&(/\.(dcm|dicom|zip)$/i.test(file.name))?await storeOriginal(file.original):null;return {...(original??{}),name:file.name,bytes:file.bytes,sha256:file.sha256,liveCapture:file.liveCapture,intakeNote:file.intakeNote,...(file.processingModule?{processingModule:file.processingModule}:{}),...(file.text?{text:file.text}:{}),...(file.imageData?{image:file.imageData}:{}),...(file.binary?{binary:file.binary}:{}),...(file.frames?.length?{frames:file.frames}:{}),imageProfile,...(imageMeasurements[file.id]?.length?{intakeNote:[file.intakeNote,...imageMeasurements[file.id].map(item=>`${item.metric}: ${item.value} ${item.unit}; ${item.basis}`)].filter(Boolean).join('\n')}:{})};}));}
+  const [transferring,setTransferring]=useState(false);
+  const transferInFlight=useRef(false);
 
-  async function saveToCasebook(targetId=linkedCase) {
-    if (!result || !targetId) return;
-    try {
-      const fresh = (await readCases()).find(item => item.id === targetId);
-      if (!fresh) throw new Error("Случай не найден");
-      const now = new Date().toISOString();
-      const known = new Set(fresh.files.map(file => file.sha256));
-      const updated = { ...fresh, updated: now,
-        files:[...fresh.files,...(await exportMaterials()).filter(file=>!known.has(file.sha256))],
-      };
-      updated.files = updated.files.map(file => {
-        const local = files.find(item => item.sha256 === file.sha256);
-        const measured = local ? imageMeasurements[local.id] : undefined;
-        return measured?.length ? { ...file, intakeNote: measured.map(item=>`${item.metric}: ${item.value} ${item.unit}; ${item.basis}`).join('\n') } : file;
-      });
-      const prepared = caseAnalysisInput(updated);
-      await persistCase({ ...updated, analyses: [{ id: crypto.randomUUID(), at: now, context: note, inputSignature:caseSignature(updated),materialsKey:prepared.materialsKey,visualEvidence:prepared.visualEvidence(result.visualReadings),result }, ...fresh.analyses] });
-      setBridgeNotice('Разбор и материалы сохранены в случае. Можно продолжить обсуждение в клиническом случае.');
-    } catch { setBridgeNotice("Не удалось сохранить разбор в случае. Проверьте локальное хранилище."); }
+  async function openInEcg(){
+    if(!selected)return;
+    try{await persistInstrumentDraft();const saved=await readVaultDraftVersioned<typeof instrumentSnapshot.current>(draftKey.current);if(!saved.value)throw Error('Draft missing');
+      const page=new URL('/ecg',location.origin),query=new URLSearchParams(location.search),owner=query.get('case')||linkedCase;
+      if(owner){page.searchParams.set('case',owner);page.searchParams.set('returnCase',query.get('returnCase')||owner);}
+      page.searchParams.set('material',selected.sha256||selected.name);page.searchParams.set('handoff',crypto.randomUUID());
+      const target=instrumentDraftKey('ecg',page.searchParams);await writeVaultDraftVersioned(target,{...saved.value,files:saved.value.files.filter(f=>f.id===selected.id),imageProfile:'ecg',result:null,editedDescription:'',runId:crypto.randomUUID()},undefined);
+      window.location.assign(page.pathname+page.search);
+    }catch{setBridgeNotice('Черновик не сохранён. Сохраните оригинал на диске.');}
   }
+
+  async function transferToCase(create=false) {
+    if (transferInFlight.current || (!files.length && !result && !note.trim())) return;
+    transferInFlight.current=true;
+    setTransferring(true);
+    try {
+      const cases=await readCases();
+      const target=create?await openNewCase(cases):cases.find(item=>item.id===linkedCase);
+      if (!target || target.status==='closed') throw Error('Выберите открытый случай.');
+      const materials=await exportMaterials();
+      if(compact){await persistInstrumentDraft();await persistInstrumentResult(target.id,{module:instrument,runId,description:editedDescription,files:materials,result,sourceKeys:target.id===new URLSearchParams(location.search).get('case')?originSources.current:undefined});await persistInstrumentDraft();if(!confirmCaseModuleSaved(target.id))window.location.assign('/workspace?case='+encodeURIComponent(target.id)+'#saved-results');return;}
+      const known=new Set(target.files.map(materialKey));
+      const now=new Date().toISOString();
+      await persistCase({
+        ...target,
+        updated:now,
+        context:create?note:target.context,
+        files:[...target.files,...materials.filter(file=>{
+          const key=materialKey(file);
+          if(known.has(key))return false;
+          known.add(key);
+          return true;
+        })],
+        analyses:result?[{
+          id:crypto.randomUUID(),at:now,kind:'analysis',
+          question:fixedProfile==='ecg'?'Заключение ЭКГ':imageModule?'Описание изображения':'Результат рабочей станции',
+          context:note,result,
+        },...target.analyses]:target.analyses,
+      });
+      window.dispatchEvent(new CustomEvent('concilium-case-updated'));
+      if(!confirmCaseModuleSaved(target.id))window.location.assign('/workspace?case='+encodeURIComponent(target.id));
+    } catch(error) {
+      const message=error instanceof Error?error.message:'';
+      setBridgeNotice(compact?(message.includes('Source material changed')?'Выбранный материал больше не доступен в случае.':message==='case_not_active'?'Случай завершён или удалён. Начните чистую работу.':message==='Выберите открытый случай.'?message:'Не удалось передать материалы в случай.'):(message||'Не удалось передать материалы в случай.'));
+    } finally {
+      transferInFlight.current=false;
+      setTransferring(false);
+    }
+  }
+
   const [referenceFiles,setReferenceFiles]=useState<import("@/lib/conductor").CaseFile[]>([]);
   const [libraryNotice,setLibraryNotice]=useState("");
   const [task, setTask] = useState<CaseTask | "auto">("auto");
@@ -579,6 +634,31 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
   const copy = text(locale);
   const costAudit = result ? summarizeModelCosts(result.cost) : null;
 
+  const instrumentSnapshot=useRef({files,note,result,editedDescription,runId,linkedCase,selectedId,masks,imageMeasurements,imageProfile,originSources:originSources.current});
+  instrumentSnapshot.current={files,note,result,editedDescription,runId,linkedCase,selectedId,masks,imageMeasurements,imageProfile,originSources:originSources.current};
+  const draftWrites=useRef(Promise.resolve());
+  async function persistInstrumentDraft(){
+    if(!compact||!draftLoaded)return;const snapshot=instrumentSnapshot.current;const signature=instrumentDraftSignature(snapshot);
+    const pending=draftWrites.current.catch(()=>{}).then(async()=>{
+    if(signature===lastSavedSignature.current)return;
+    const packed=await Promise.all(snapshot.files.map(async file=>{let bytes=sourceBytes.current.get(file.sha256);if(!bytes&&file.original){if(file.original.size>64*1024*1024)throw Error('File too large for local draft');bytes={binary:base64Of(new Uint8Array(await file.original.arrayBuffer())),mime:file.original.type};sourceBytes.current.set(file.sha256,bytes);}const {original,url,...rest}=file;return {...rest,originalBinary:bytes?.binary??file.originalBinary,originalMime:bytes?.mime??file.originalMime,url:''};}));
+    draftRevision.current=await writeVaultDraftVersioned(draftKey.current,{...snapshot,files:packed},draftRevision.current);lastSavedSignature.current=signature;
+    });draftWrites.current=pending;return pending;
+  }
+  useEffect(()=>{if(!compact)return;let active=true;draftKey.current=instrumentDraftKey(instrument,new URLSearchParams(location.search));
+    void readVaultDraftVersioned<typeof instrumentSnapshot.current>(draftKey.current).then(async({value:draft,revision})=>{
+      draftRevision.current=revision;if(draft)lastSavedSignature.current=instrumentDraftSignature(draft);
+      if(!active)return;
+      if(draft){const owner=new URLSearchParams(location.search).get('case');const cases=await readCases();if(owner&&!cases.some(c=>c.id===owner&&!c.deletedAt&&(!draft.originSources?.length||draft.originSources.every(k=>c.files.some(f=>materialKey(f)===k)))))throw Error('Source changed');
+        const restored=draft.files.map(file=>{const original=file.originalBinary?new File([Uint8Array.from(atob(file.originalBinary),c=>c.charCodeAt(0))],file.name,{type:file.originalMime}):undefined;return {...file,original,url:file.imageData??(original?URL.createObjectURL(original):'')};});
+        setFiles(restored);setNote(draft.note);setResult(draft.result);setEditedDescription(draft.editedDescription);setRunId(draft.runId||crypto.randomUUID());setLinkedCase(owner||draft.linkedCase);setSelectedId(draft.selectedId);setMasks(draft.masks??{});setImageMeasurements(draft.imageMeasurements??{});setImageProfile(draft.imageProfile??fixedProfile??'auto');originSources.current=draft.originSources??[];if(owner&&restored.length)importedCase.current=owner;
+      }else{setRunId(crypto.randomUUID());const query=new URLSearchParams(location.search),owner=query.get('case'),id=query.get('result');if(owner&&id){const value=await readVaultCaseById(owner),event=value?.events.find(e=>e.id===id&&e.moduleResult?.module===instrument&&e.moduleResult.sources.some(s=>s.key===query.get('material')));if(event){setEditedDescription(event.text);setRunId(event.id);setResult(value?.analyses.find(a=>a.id===id)?.result??null);}}}
+      if(active)setDraftLoaded(true);
+    }).catch(()=>setBridgeNotice('Не удалось открыть локальный черновик. Вернитесь в случай.'));
+    return()=>{active=false;};
+  },[compact,instrument]);
+  useEffect(()=>{if(compact&&draftLoaded)void persistInstrumentDraft().catch(()=>setBridgeNotice('Черновик не сохранён. Сохраните оригинал на диске.'));},[compact,draftLoaded,files,note,result,editedDescription,runId,linkedCase,selectedId,masks,imageMeasurements,imageProfile]);
+  useEffect(()=>registerVaultFlush(persistInstrumentDraft),[compact,draftLoaded]);
   useEffect(() => () => listenRef.current?.(), []);
 
 
@@ -645,7 +725,6 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
       window.clearInterval(timer);
     };
   }, [phoneToken]);
-  useEffect(()=>{if(!linkedCase||analyzing)return;const timer=setTimeout(()=>{void saveStationSnapshot().catch(()=>setBridgeNotice('Автосохранение материалов не удалось. Сохраните файлы перед переходом.'));},350);return()=>clearTimeout(timer);},[linkedCase,files,note,imageProfile]);
   const selected = files.find((file) => file.id === selectedId) ?? null;
   const ecgTrace = useMemo(() => {
     const name = selected?.name.toLowerCase() ?? "";
@@ -720,6 +799,7 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
     const voice = audio ? await hearFile(file) : null;
     return {
       id: crypto.randomUUID(),
+      ...cameraFileMetadata(file),
       original:file,
       name: file.name,
       bytes: file.size,
@@ -737,7 +817,7 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
       frames,
       voice,
       spacing: loop ? null : preview?.spacing ?? null,
-      text: spreadsheet
+      text: cameraFileMetadata(file).intakeNote ?? spreadsheet
         ?? documentText
         ?? pdfText
         ?? vcfText
@@ -757,6 +837,7 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
   }
 
   async function addFiles(list: FileList | null) {
+    if(liveUltrasound&&list&&Array.from(list).some(file=>!/^image\/(png|jpeg|webp)$/i.test(file.type)||!/\.(png|jpe?g|webp)$/i.test(file.name))){setBridgeNotice('Для SonOpus добавляйте выбранные кадры PNG, JPEG или WEBP. Клипы откройте в УЗИ.');return;}
     if (!list?.length) return;
     const incoming: LocalFile[] = [];
     for (const file of Array.from(list)) {
@@ -825,7 +906,7 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
       }
       incoming.push(await describe(file));
     }
-    setFiles((current) => [...current, ...incoming]);
+    setFiles((current) => {const captured=new Set(current.flatMap(file=>file.liveCapture?[file.liveCapture.id]:[]));return [...current,...incoming.filter(file=>{if(!file.liveCapture)return true;if(captured.has(file.liveCapture.id))return false;captured.add(file.liveCapture.id);return true;})];});
     setSelectedId((current) => current ?? incoming[0]?.id ?? null);
   }
   addFilesRef.current = addFiles;
@@ -908,15 +989,14 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
     finally { setTranscribing(false); }
   }
 
-  const isRadiologyFile=(file:LocalFile)=>Boolean(casebook.find(c=>c.id===linkedCase)?.moduleReports?.some(r=>r.fileKeys.includes(file.sha256)))||file.processingModule==='radiology'||Boolean(file.series)||(['xray','ct','mri'].includes(imageProfile)&&file.image)||(!file.loop&&materialRoute({name:file.name,binary:file.binary??undefined,text:file.text??undefined})==='radiology');
+  const isRadiologyFile=(file:LocalFile)=>file.processingModule==='radiology'||Boolean(file.series)||(['xray','ct','mri'].includes(imageProfile)&&file.image)||(!file.loop&&materialRoute({name:file.name,binary:file.binary??undefined,text:file.text??undefined})==='radiology');
   async function openCase() {
     if (analyzing || transcribing) return;
     const dicom=files.filter(isRadiologyFile);
-    const savedCase=casebook.find(c=>c.id===linkedCase);
-    if(dicom.length&&(!savedCase||caseAnalysisInput(savedCase).pendingModules.length)){setRadiologyOpen(true);setBridgeNotice('DICOM передан в Opus Radiology. Запустите анализ исследования и верните результат в случай.');return;}
+    if(dicom.length){setRadiologyOpen(true);setBridgeNotice('DICOM передан в Opus Radiology. Запустите анализ исследования и верните результат в случай.');return;}
     setAnalyzing(true);setProgress([]);setPreview("");
     setCaseError(false);setCaseErrorMessage("");
-    const askOpinions = consilium || wantsOpinions(note);
+    const askOpinions = consilium;
     if (askOpinions) setConsilium(true);
     const audience: "patient"|"screen" = forPatient ? "patient" : "screen";
     const fileAudio = selected?.voice?.audio ?? files.find((item) => item.voice?.audio)?.voice?.audio ?? null;
@@ -928,18 +1008,17 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
           ? { audio: fileAudio, audience }
           : null;
     let body:CaseResult;
-    const previous = history[0];
-    const priorContext = previous?.clinicalDraft === 'generated' ? `\n\nPrevious unsigned discussion. Reconcile with the current question and files, including new or removed material. Do not treat prior hypotheses as verified evidence.\n${previous.draft.summary.slice(0, 2500)}\n${JSON.stringify(previous.draft.studyReports ?? []).slice(0, 7000)}` : '';
-    try{body=await requestAnalysis({
-          text: note + priorContext+(savedCase?'\n\n'+caseContext(savedCase):''),imageProfile,
+    try{if(linkedCase){const owner=await readVaultCaseById(linkedCase);if(!owner||owner.deletedAt||owner.status!=='active')throw Error(t('Случай завершён или удалён. Начните чистую работу.'));}body=await requestAnalysis({
+          text: workbenchRequestText(note,history[0],continueDiscussion),imageProfile,
           referenceFiles,
-          drugLabels:casebook.find(item=>item.id===linkedCase)?.drugLabels,
           ...(task !== "auto" ? {task} : {}),
-          files: files.filter(file=>!isRadiologyFile(file)).map(({ id, name, sha256, bytes, imageData, text, binary, plane, series, loop, frames, clip: sampled }) => ({
+          files: files.filter(file=>!isRadiologyFile(file)).map(({ id, name, sha256, bytes, imageData, text, binary, plane, series, loop, frames, intakeNote, liveCapture, clip: sampled }) => ({
             clientId: id,
             name,
             sha256,
             bytes,
+            ...(liveCapture?{liveCapture}:{}),
+            ...(intakeNote?{intakeNote}:{}),
             ...(frames?.length?{frames}:{}),
             ...(imageData ? { image: imageData } : {}),
             ...(text ? { text } : {}),
@@ -949,7 +1028,7 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
             ...(loop ? { loop } : {}),
             ...(sampled ? { clip: { taken: sampled.taken } } : {}),
             ...(masks[id]?.length ? { masks: masks[id] } : {}),
-            ...(imageMeasurements[id]?.length ? { intakeNote: imageMeasurements[id].map(item=>`${item.metric}: ${item.value} ${item.unit}; ${item.basis}`).join('\n') } : {}),
+            ...(imageMeasurements[id]?.length ? { intakeNote: [intakeNote,...imageMeasurements[id].map(item=>`${item.metric}: ${item.value} ${item.unit}; ${item.basis}`)].filter(Boolean).join('\n') } : {}),
           })),
           locale,
           sourceLocale: language,
@@ -972,7 +1051,7 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
         },{onProgress:event=>setProgress(old=>[...old.slice(-20),event]),onPreview:setPreview});if(!body.draft||!body.gateway)throw new Error('Сервис не вернул завершённый результат.');}
     catch(error){setPreview('');setCaseError(true);setCaseErrorMessage(error instanceof Error?error.message:'Разбор не выполнен.');setAnalyzing(false);return;}
     setCaseError(false);
-    setResult(body);
+    setResult(body);if(compact){setEditedDescription(workbenchResultDescription(body,t('Заключение'),t('Учебный режим · Haiku 5.5. Те же сценарии станции; мнения консилиума — перспективы одной модели. Результат требует проверки врачом.')));setRunId(crypto.randomUUID());}
     setHistory(current => [body, ...current].slice(0, 8));setRevision(0);
     setAnalyzing(false);
     setClip(null);
@@ -1043,29 +1122,64 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
     return () => { image.removeEventListener("load", draw);observer.disconnect(); };
   }, [inkBoxes, selected?.url]);
 
+  const addOne=async(file:File)=>{const transfer=new DataTransfer();transfer.items.add(file);await addFiles(transfer.files);};
+  if(compact){
+    if(!draftLoaded)return <main className={instrumentStyles.module}><p role="status">{bridgeNotice?t(bridgeNotice):t('Проверяем локальное хранилище…')}</p></main>;
+    if(radiologyOpen)return <section className={instrumentStyles.module}><button onClick={()=>setRadiologyOpen(false)}>{t('Вернуться к изображениям')}</button><RadiologyModule embedded initialCaseId={linkedCase} incomingFiles={selected?.original&&isRadiologyFile(selected)?[selected.original]:[]} onSaved={id=>window.location.assign('/workspace?case='+encodeURIComponent(id)+'#saved-results')}/></section>;
+    const owner=casebook.find(c=>c.id===linkedCase);
+    return <main className={instrumentStyles.module} dir={direction(locale)}><header><h1>{t(liveUltrasound?'УЗИ с аппарата · SonOpus':instrument==='ultrasound'?'УЗИ':instrument==='ecg'?'ЭКГ':'Медицинские изображения')}</h1><LanguageSwitcher disabled={analyzing}/></header>
+      <details><summary>{t(instrument==='ecg'?'Открыть ЭКГ':'Открыть изображение')}</summary><LocalizedFileInput type="file" accept={liveUltrasound?'.png,.jpg,.jpeg,.webp':imageModule||fixedProfile==='ultrasound'?'.png,.jpg,.jpeg,.webp,.tif,.tiff,.pdf,.dcm,.dicom,.zip,.mp4,.mov,.avi':undefined} multiple disabled={analyzing} aria-label={t(instrument==='ecg'?'Открыть ЭКГ':'Открыть изображение')} onChange={e=>{void addFiles(e.target.files);e.target.value='';}}/><CameraImport locale={locale} disabled={analyzing} caseId={linkedCase} onFile={addOne}/><PhoneImport purpose="inbox" sessionId={draftKey.current} locale={locale} disabled={analyzing} buttonLabel="С телефона" onFile={addOne}/></details>
+      {liveUltrasound&&<><p>{t('Просмотр и ручной выбор кадров бесплатны. Видео целиком не отправляется. Удалите ненужные кадры перед анализом.')}</p><UltrasoundCapture expanded disabled={analyzing} onFrame={addOne}/></>}
+      <details><summary>{t('Форматы и справка')}</summary>{instrument==='ecg'?<EcgFormatHelp language={language}/>:<><p>{liveUltrasound?'PNG · JPEG · WEBP':'PNG · JPEG · WEBP · TIFF · PDF · DICOM · MP4 · MOV'}</p><p>{t('Выберите известный профиль. Автоматическое определение может ошибаться.')}</p></>}</details>
+      {owner&&<details><summary>{t('Контекст случая')} · {caseTitle(owner,t('Клинический случай'))}</summary><p style={{whiteSpace:'pre-wrap'}}>{owner.context}</p></details>}
+      {bridgeNotice&&<p role="status">{t(bridgeNotice)}</p>}
+      <ul>{files.map(file=><li key={file.id}><button disabled={analyzing} aria-pressed={selectedId===file.id} onClick={()=>setSelectedId(file.id)}><MaterialThumbnail file={file} decorative/>{file.name}</button> <button disabled={analyzing} onClick={()=>{setFiles(values=>values.filter(f=>f.id!==file.id));if(selectedId===file.id)setSelectedId(null);}}>{t('Удалить')}</button></li>)}</ul>
+      <section className={instrumentStyles.viewer}><h2>{t('Просмотр выбранного исследования')}</h2>
+       {ecgTrace?<><canvas ref={ecgRef} role="img" aria-label={t('ЭКГ')}/><p>{ecgTrace.samplingRate?ecgTrace.samplingRate+' Hz':t('Частота дискретизации не указана')} · {ecgTrace.leads.I.length} {t('Отсчётов')}</p>{!ecgTrace.samplingRate&&selected?.text&&/\.csv$/i.test(selected.name)&&<label>{t('Частота дискретизации, Гц')}<input type="number" min={1} max={10000} onBlur={e=>{const hz=Number(e.target.value);if(Number.isFinite(hz)&&hz>0&&hz<=10000)setFiles(values=>values.map(f=>f.id===selected.id?{...f,text:'sampling_rate,'+hz+'\n'+f.text}:f));}}/></label>}</>:selected?.image?<img src={selected.imageData??selected.url} alt={selected.name}/>:selected?.pdf?<iframe title={selected.name} src={selected.url}/>:selected?.video?<video controls src={selected.url}/>:<p>{selected?sheetReason:t('Добавьте файл')}</p>}
+      </section>
+      {instrument==='ecg'&&(ecgTrace?<div className={instrumentStyles.evidence}><section><h2>{t('Цифровые измерения')}</h2>{result?.ecgEvidence?.measurements?<><dl>{Object.entries(result.ecgEvidence.measurements.values??{}).map(([key,value])=><div key={key}><dt>{key==='heart_rate_bpm'?t('ЧСС'):key==='axis_degrees'?'QRS °':key==='st_displacement'?'ST':key.replace(/_ms$/,'').replace(/_bazett/,' Bazett').replace(/_/g,' ').toUpperCase()}</dt><dd>{value===null?t('Не измерено'):value.toLocaleString(locale)} {key.endsWith('_ms')?'ms':key==='heart_rate_bpm'?t('уд/мин'):''}</dd></div>)}</dl><p>{t('Проверьте измерения. Амплитуда указана в единицах исходного сигнала, не в миллиметрах.')}</p><details><summary>{t('Технический статус')}</summary><p>{result.ecgEvidence.measurements.method}</p><p>{result.ecgEvidence.measurements.note}</p></details></>:<p>{t('Измерения ещё не получены.')}</p>}</section><section><h2>{t('Подсказки ECGFounder')}</h2><p>{t('Оценки классификатора не являются диагнозом или вероятностью болезни.')}</p>{result?.ecgEvidence?.cleared.map(item=><p key={item.label}>{item.label} · {item.score.toFixed(3)}</p>)}{result?.ecgEvidence?.reason&&<><p>{t('ECGFounder не оценил запись. Проверьте технический статус.')}</p><details><summary>{t('Технический статус')}</summary><p>{result.ecgEvidence.reason}</p></details></>}</section></div>:<p>{t('Визуальное описание не является цифровыми измерениями.')}</p>)}
+      {(imageModule||fixedProfile==='ultrasound')&&<>{imageModule&&<ImageProfileSelect compact value={imageProfile} onChange={setImageProfile} disabled={analyzing}/>}{imageModule&&<p>{t('Выберите известный профиль. Автоматическое определение может ошибаться.')}</p>}{selected&&(imageProfile==='ecg'||ecgTrace||isEcgSheet(selected.name))&&<button disabled={analyzing} onClick={()=>void openInEcg()}>{t('Открыть в модуле ЭКГ')}</button>}{selected&&isRadiologyFile(selected)&&<button disabled={analyzing} onClick={()=>setRadiologyOpen(true)}>{t('Открыть в Opus Radiology')}</button>}</>}
+      <label>{t('Ваш вопрос к материалам')}<textarea rows={3} disabled={analyzing} value={note} onChange={e=>setNote(e.target.value)}/></label>
+      {liveUltrasound&&<SonopusEstimate frames={files.length} chars={note.length} secondOpinion={imageSecondOpinion}/>}
+      <button disabled={analyzing||!files.length||((imageModule||fixedProfile==='ultrasound')&&files.some(isRadiologyFile))} onClick={()=>void openCase()}>{analyzing?t('Разбираем материалы…'):t(imageModule||fixedProfile==='ultrasound'?'Описать изображение':'Получить описание')}</button>
+      {analyzing&&<AnalysisProgress events={progress} preview={preview}/>} {caseError&&<p role="alert">{t(caseErrorMessage)}</p>}
+      <h2>{t('Результат')}</h2>
+      {result?.draft.studyReports?.length?<section><h3>{t('Ответ на вопрос врача')}</h3><p style={{whiteSpace:'pre-wrap'}}>{result.draft.summary}</p></section>:null}
+      {result&&<p role="note">{t(result.clinicalRoute?.mode==='training'?'Учебный режим · Haiku 5.5. Те же сценарии станции; мнения консилиума — перспективы одной модели. Результат требует проверки врачом.':'Результат — черновик. Проверяйте диагнозы, дозы, противопоказания и ссылки.')}</p>}
+      {!!result?.citations.length&&<details open><summary>{t('Источники для проверки')} · {result.citations.length}</summary><ol>{result.citations.map((source,index)=><li key={source.passageId||source.pmid||source.url||String(index)}>{source.url?.startsWith('https://')?<a href={source.url} target="_blank" rel="noreferrer">{source.title}</a>:source.title}{source.year?' · '+source.year:''}<CitationContent citation={source}/></li>)}</ol></details>}
+      <label>{t('Предварительное описание')}<textarea rows={10} maxLength={100000} disabled={analyzing} value={editedDescription} onChange={e=>setEditedDescription(e.target.value)}/></label>
+      {result?.draft.studyReports?.flatMap(r=>r.limitations).map((limit,i)=><p key={i}>{limit}</p>)}
+      <details><summary>{t('Сохранить результат в случай')}</summary><select aria-label={t('Сохранить результат в случай')} value={linkedCase} disabled={analyzing||transferring} onChange={e=>setLinkedCase(e.target.value)}><option value="">{t('Работать отдельно')}</option>{casebook.filter(c=>c.status==='active'&&!c.deletedAt).map(c=><option key={c.id} value={c.id}>{caseTitle(c,t('Клинический случай'))}</option>)}</select><button disabled={!linkedCase||!editedDescription.trim()||transferring||analyzing} onClick={()=>void transferToCase()}>{t('Сохранить и вернуться')}</button></details>
+      <button disabled={!editedDescription.trim()} onClick={()=>void downloadDocx(t(instrument==='ecg'?'Заключение ЭКГ':'Описание исследования'),editedDescription,locale)}>{t('Скачать описание DOCX')}</button>
+    </main>;
+  }
   return (
     <main className="case">
       <header className="bar">
-        <p className="logo">{fixedProfile==='ecg'?t("ЭКГ"):copy.product}</p><button type="button" onClick={()=>setHelpOpen(true)}>ⓘ {t("Инструкция для врача")}</button>
+        <p className="logo">{fixedProfile==='ecg'?t("ЭКГ"):imageModule?t("Изображения"):copy.product}</p><button type="button" onClick={()=>setHelpOpen(true)}>ⓘ {t("Инструкция для врача")}</button>
         <span role="status">{analyzing && <span className="analysis-running">{t('Выполняется разбор…')}</span>}</span>
-        <Link href={linkedCase?`/workspace?case=${encodeURIComponent(linkedCase)}`:'/workspace'} onClick={event=>{if(linkedCase){event.preventDefault();void saveStationSnapshot().then(()=>router.push('/workspace?case='+encodeURIComponent(linkedCase))).catch(()=>setBridgeNotice('Сохранение не удалось. Останьтесь в станции.'));}}}>← {t("Клинические случаи")}</Link>
-        <label>{t("Сохранение результата")} <select disabled={analyzing} value={linkedCase} onChange={event => {
-          const id = event.target.value; setLinkedCase(id);
-          const saved = casebook.find(item => item.id === id);
-          if (saved) {setNote(caseContext(saved));setReferenceFiles(saved.library??[]);}
-          window.history.replaceState(window.history.state,'',location.pathname+(id?'?case='+encodeURIComponent(id):''));
-          setBridgeNotice(t(saved?"Контекст перенесён. Материалы исследования загрузите в станции. Готовый разбор можно сохранить в выбранном случае.":"Работайте отдельно или выберите случай: его данные станут контекстом исследования, а результат можно будет сохранить в его истории."));
-        }}><option value="">{t("Работать отдельно")}</option>{casebook.map(item => <option key={item.id} value={item.id}>{caseTitle(item,item.id.slice(0,8))}</option>)}</select></label>
-        <button disabled={!result || !linkedCase} onClick={() => void saveToCasebook()}>{t("Сохранить разбор в случае")}</button>
-        <button disabled={analyzing} onClick={()=>void createFromMaterials()}>{t('Создать случай из материалов')}</button><CaseConnections/>{bridgeNotice && <p role="status">{bridgeNotice}</p>}
-        <LanguageSwitcher disabled={analyzing}/>
+        <Link href="/workspace">← {t("Клинические случаи")}</Link>
+        <label>{t("Куда передать результат")} <select disabled={analyzing||transferring} value={linkedCase} onChange={event=>setLinkedCase(event.target.value)}>
+          <option value="">{t("Выберите случай")}</option>
+          {casebook.filter(item=>item.status==='active'&&!item.deletedAt).map(item=><option key={item.id} value={item.id}>{caseTitle(item,item.id.slice(0,8))}</option>)}
+        </select></label>
+        <button disabled={analyzing||transferring||!linkedCase||(!result&&!files.length)} onClick={()=>void transferToCase()}>{t("Добавить в случай")}</button>
+        <button disabled={analyzing||transferring||(!result&&!files.length&&!note.trim())} onClick={()=>void transferToCase(true)}>{t('Создать случай из материалов')}</button><CaseConnections/>{bridgeNotice && <p role="status">{t(bridgeNotice)}</p>}
+        {history.length>0&&<label><input type="checkbox" checked={continueDiscussion} onChange={event=>setContinueDiscussion(event.target.checked)}/>{t('Продолжить прежнее обсуждение')}</label>}<LanguageSwitcher disabled={analyzing}/>
       </header>
-      {radiologyOpen&&<section style={{gridColumn:'1 / -1'}}><button onClick={()=>setRadiologyOpen(false)}>{t('Вернуться к станции')}</button><RadiologyModule embedded initialCaseId={linkedCase} incomingFiles={files.filter(isRadiologyFile).flatMap(f=>f.original?[f.original]:[])} onSaved={id=>{setLinkedCase(id);window.history.replaceState(window.history.state,'',location.pathname+'?case='+encodeURIComponent(id));void readCases().then(values=>{setCasebook(values);const c=values.find(c=>c.id===id);if(c)setNote(caseContext(c));});}}/></section>}<section className="studies" aria-labelledby="studies-title">
-        <h1 id="studies-title">{fixedProfile==='ecg'?t('1. Добавьте ЭКГ'):t("1. Добавьте исследования")}</h1>
-        <p className="quiet">{fixedProfile==='ecg'?t('Фото ЭКГ или цифровая запись. Выписку и анализы можно добавить как контекст.'):copy.bringHint}</p>
+      {radiologyOpen&&<section style={{gridColumn:'1 / -1'}}><button onClick={()=>setRadiologyOpen(false)}>{t('Вернуться к станции')}</button><RadiologyModule embedded initialCaseId={linkedCase} incomingFiles={files.filter(isRadiologyFile).flatMap(f=>f.original?[f.original]:[])} onSaved={id=>window.location.assign('/workspace?case='+encodeURIComponent(id))}/></section>}<section className="studies" aria-labelledby="studies-title">
+        <h1 id="studies-title">{fixedProfile==='ecg'?t('1. Добавьте ЭКГ'):imageModule?t('1. Добавьте изображения'):t("1. Добавьте исследования")}</h1>
+        <p className="quiet">{fixedProfile==='ecg'?t('Фото ЭКГ или цифровая запись. При необходимости укажите краткий вопрос по ЭКГ.'):copy.bringHint}</p>
+        {fixedProfile==='ecg'&&<EcgFormatHelp language={language}/>}
+        {imageModule&&<details open>
+          <summary>{t('Что умеет модуль «Изображения»')}</summary>
+          <p>{t('Описывает видимые признаки на снимках гистологии, дерматоскопии, ран, маммографии, глазного дна, мазков крови, УЗИ и эндоскопии. Также доступны профили ЭКГ, рентгенографии, КТ и МРТ для отдельных изображений.')}</p>
+          <p>{t('Выберите профиль и при необходимости задайте вопрос. Модуль подготовит предварительное описание видимых признаков и укажет, чего нельзя оценить по этим кадрам. Врач может проверить результат и добавить его в случай.')}</p>
+          <p>{t('Для серий DICOM используйте Opus Radiology. Для гистологии загрузите выбранные поля зрения как изображения.')}</p>
+        </details>}
         <label className="file">
           {copy.addFiles}
-          <input
+          <LocalizedFileInput
             type="file"
             disabled={analyzing}
             multiple
@@ -1077,7 +1191,7 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
         </label>
         <label className="file">
           {copy.addFolder}
-          <input
+          <LocalizedFileInput
             type="file"
             disabled={analyzing}
             multiple
@@ -1090,9 +1204,9 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
           />
         </label>
         {fixedProfile==='ultrasound'&&<UltrasoundCapture disabled={analyzing} onFrame={file=>{const transfer=new DataTransfer();transfer.items.add(file);return addFiles(transfer.files);}}/>}
-        <button type="button" className="file" onClick={() => void openPhone()}>{copy.phone}</button>
+        <CameraImport locale={locale} disabled={analyzing} caseId={linkedCase} onFile={addOne}/><button type="button" className="file" onClick={() => void openPhone()}>{copy.phone}</button>
         <details className="station-extra"><summary>{t('Передать с телефона')}</summary><p className="quiet">{copy.phonePlain}</p></details>
-        {phoneError ? <p className="quiet">{copy.phoneFailed}</p> : null}{phoneHint && <p className="quiet">{phoneHint}</p>}
+        {phoneError ? <p className="quiet">{copy.phoneFailed}</p> : null}{phoneHint && <p className="quiet">{t(phoneHint)}</p>}
         {phoneLink ? (
           <div className="phone">
             <img src={phoneLink.qr} alt={copy.phoneHint} width={220} height={220} />
@@ -1105,7 +1219,7 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
           {files.map((file) => (
             <li key={file.id}>
               <button type="button" aria-pressed={selectedId === file.id} onClick={() => setSelectedId(file.id)}>
-                {file.name}
+                <MaterialThumbnail file={file} decorative/>{file.name}
                 {frameLabel(result, file.name)}
               </button>
               <button type="button" disabled={analyzing} aria-label={`${t('Удалить')} ${file.name}`} onClick={()=>{setFiles(current=>current.filter(item=>item.id!==file.id));if(selectedId===file.id)setSelectedId(null);}}>{t('Удалить')}</button>
@@ -1134,7 +1248,7 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
           <label className="check"><input type="checkbox" checked={imageSecondOpinion} disabled={analyzing} onChange={e=>setImageSecondOpinion(e.target.checked)}/>{t("Второе мнение по исходным изображениям")}</label>
           <button className="open" type="button" disabled={analyzing || transcribing || (!note.trim() && !files.length && !speech.trim() && !clip)} onClick={()=>void openCase()}>{analyzing ? (t("Разбираем материалы…")) : t("✳ Разобрать случай")}</button>
           <p className="quiet">{t("Результат появится в правой колонке. Перед запуском удалите из вопроса и файлов данные, позволяющие узнать пациента.")}</p>
-          {caseError ? <p role="alert">{copy.caseFailed} {caseErrorMessage}</p> : null}
+          {caseError ? <p role="alert">{copy.caseFailed} {t(caseErrorMessage)}</p> : null}
         </fieldset>
         {result && !analyzing && <section className="case-summary" aria-label={t('Краткий итог')}>
           <h3>{t('Краткий итог')}</h3><p>{result.draft.summary}</p>
@@ -1144,10 +1258,10 @@ export default function AnalysisWorkbench({fixedProfile}:{fixedProfile?:ImagePro
           const selector=target==='materials'?'.studies':target==='context'?'.action textarea':'.draft';
           document.querySelector(selector)?.scrollIntoView({behavior:'smooth'});
         }}/></details>
-        <details className="station-extra" open={referenceFiles.length>0}><summary>{t("Рекомендации и статьи · необязательно")}</summary><ReferenceInstructions expanded station/>
-          <p>{t('Поиск по загруженной книге использует текстовые фрагменты. Автоматическое сравнение с её иллюстрациями пока недоступно.')}</p>
-          <label className="file">{t("Добавить руководство или статью")}<input disabled={analyzing} type="file" multiple accept=".pdf,.docx,.txt,.md" onChange={async event=>{const selected=Array.from(event.target.files??[]);event.target.value="";try{const prepared=await Promise.all(selected.map(prepareFile));setReferenceFiles(old=>[...old,...prepared]);setLibraryNotice("");}catch(error){setLibraryNotice(error instanceof Error?error.message:"Library upload failed");}}}/></label>
-          {referenceFiles.map((file,index)=><p key={`${file.name}-${index}`}>{file.name} <button disabled={analyzing} onClick={()=>setReferenceFiles(old=>old.filter((_,i)=>i!==index))}>{t("Удалить")}</button></p>)}{libraryNotice&&<p role="status">{libraryNotice}</p>}
+        <details className="station-extra" ><summary>{t("Рекомендации и статьи · необязательно")}</summary><ReferenceInstructions expanded station/>
+          <p>{t('Для большой книги используйте «Личную библиотеку». Подобранные страницы, таблицы и изображения можно проверить перед разбором.')}</p>
+          <label className="file">{t("Добавить руководство или статью")}<LocalizedFileInput disabled={analyzing} type="file" multiple accept=".pdf,.docx,.txt,.md" onChange={async event=>{const selected=Array.from(event.target.files??[]);event.target.value="";try{const prepared=await Promise.all(selected.map(prepareFile));setReferenceFiles(old=>[...old,...prepared]);setLibraryNotice("");}catch(error){setLibraryNotice(error instanceof Error?error.message:"Library upload failed");}}}/></label>
+          {referenceFiles.map((file,index)=><p key={`${file.name}-${index}`}>{file.name} <button disabled={analyzing} onClick={()=>setReferenceFiles(old=>old.filter((_,i)=>i!==index))}>{t("Удалить")}</button></p>)}{libraryNotice&&<p role="status">{t(libraryNotice)}</p>}
         </details>
         <SourceSuggestions profile={imageProfile === 'auto' ? labFinding?.rows.length ? 'labs' : selectedEntry?.modality ?? 'auto' : imageProfile} onChoose={source=>setShelf(current=>({...current,...source}))}/>
         <h2 id="viewer-title">{t("Просмотр выбранного исследования")}</h2>{selected?.text&&<GeneticExtraction file={{name:selected.name,text:selected.text}}/>}

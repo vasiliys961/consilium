@@ -25,6 +25,7 @@ function formatClock(seconds: number): string {
 }
 
 interface AudioUploadProps {
+  audioConsentGranted?: boolean
   onTranscribe: (transcript: string, data?: { duration: number; cost: number; costKnown: boolean; model?: string }) => void
   openrouterOnly?: boolean
   accept?: string
@@ -308,7 +309,13 @@ const AUDIO_UPLOAD_TEXT: Record<Locale, {
   },
 }
 
-export default function AudioUpload({ onTranscribe, openrouterOnly = false, accept = 'audio/*', maxSize = 2000 }: AudioUploadProps) {
+export default function AudioUpload({ audioConsentGranted=false, onTranscribe, openrouterOnly = false, accept = 'audio/*', maxSize = 2000 }: AudioUploadProps) {
+  const consentTicketRef=useRef('');
+  useEffect(()=>{
+    const ticket=crypto.randomUUID();consentTicketRef.current=ticket;
+    if(audioConsentGranted)window.dispatchEvent(new CustomEvent('concilium.audio-consent-granted',{detail:{ticket}}));
+    return()=>{consentTicketRef.current='';window.dispatchEvent(new CustomEvent('concilium.audio-consent-revoked',{detail:{ticket}}));};
+  },[audioConsentGranted]);
   const [dragActive, setDragActive] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [transcribing, setTranscribing] = useState(false)
@@ -433,6 +440,7 @@ export default function AudioUpload({ onTranscribe, openrouterOnly = false, acce
 
     const formData = new FormData()
     formData.append('file', file)
+    if(consentTicketRef.current)formData.append('conciliumAudioConsent',consentTicketRef.current)
     formData.append('language', mapLocaleToAssemblyAiLanguage(audioSession?recordingLocaleRef.current:getClientLocale()))
     if(audioSession)formData.append('conciliumAudioSession',audioSession)
 

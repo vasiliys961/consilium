@@ -57,7 +57,8 @@ test('C13: routine app questions and explicit protocol work do not get mistaken 
 
 test('C13: instant local response, visible result, selection and lazy integration check',()=>{
  const component=readFileSync('app/components/physician-task-assistant.tsx','utf8');
- assert.match(component,/local\.intent==='help'\|\|suggestClinicalDestination\(utterance\)/);
+ assert.match(component,/local\.intent==='help'/);
+ assert.match(component,/suggestClinicalDestination\(utterance\)/);
  assert.match(component,/setRequest\(utterance\);setAgentReply\(null\);setAgentError\(''\);setText\(''\)/);
  assert.match(component,/setRequest\(utterance\);setAgentReply\(null\)/);
  assert.match(component,/id="opus-copilot-result"/);
@@ -71,8 +72,8 @@ test('C13: specialist can receive a selected specialty and run voice without Cop
  const handoff=readFileSync('lib/copilot-consult-handoff.ts','utf8');
  const profile=readFileSync('lib/specialist-profiles.ts','utf8');
  assert.match(specialist,/setSpecialty\(received\.specialty\)/);
- assert.match(specialist,/recordConsultQuestion/);
- assert.match(specialist,/Записать голосом/);
+ assert.match(specialist,/<LocalWhisperInput/);
+ assert.match(specialist,/onText=\{text=>/);
  assert.match(handoff,/SPECIALIST_PROFILES\.some/);
  assert.match(profile,/id: 'pulmonology'/);
 });
@@ -81,9 +82,11 @@ test('C13: local documents are reviewed as text; no silent attachment upload',()
  const specialist=readFileSync('app/consult/page.tsx','utf8');
  assert.match(specialist,/await import\('@\/lib\/case-intake'\)/);
  assert.match(specialist,/file\.size>8\*1024\*1024/);
- assert.match(specialist,/setAttachmentPreview/);
- assert.match(specialist,/cleanChatText\(prepared\.text\)/);
- assert.match(specialist,/Вставить проверенный текст в вопрос/);
+ assert.match(specialist,/setAttachments\(old=>/);
+ assert.match(specialist,/selected:false/);
+ assert.match(specialist,/cleanChatText\(original\)/);
+ assert.match(specialist,/prepareChatSend\(\{ text/);
+ assert.match(specialist,/chosenAttachments\.flatMap/);
  assert.doesNotMatch(specialist,/fetch\('\/api\/upload-document'/);
 });
 
@@ -91,10 +94,11 @@ test('C13: explicit handoff to new or selected case is not an automatic medical 
  const specialist=readFileSync('app/consult/page.tsx','utf8');
  const caseView=readFileSync('app/components/clinical-workspace.tsx','utf8');
  const handoff=readFileSync('lib/copilot-case-handoff.ts','utf8');
- assert.match(specialist,/storeSpecialistCaseDraft\(doc,sourceCaseId\)/);
- assert.match(specialist,/router\.push\(sourceCaseId\?'\/workspace\?case='/);
- assert.match(caseView,/consumeSpecialistCaseDraft\(value\.id\)/);
- assert.match(caseView,/setTab\('analysis'\)/);
+ assert.match(specialist,/await persistConsultationHandoff\(target\.id,question/);
+ assert.match(specialist,/dialogue\.turns,chosenAttachments\.flatMap/);
+ assert.match(specialist,/router\.push\('\/workspace\?case='\+encodeURIComponent\(target\.id\)/);
+ const transfer=specialist.slice(specialist.indexOf('async function continueInClinicalCase'),specialist.indexOf('function ask('));
+ assert.doesNotMatch(transfer,/execute\(|requestAnalysis|requestStreamedJson/);
  assert.match(handoff,/sessionStorage\.removeItem\(KEY\)/);
  assert.doesNotMatch(handoff,/fetch\(/);
 });

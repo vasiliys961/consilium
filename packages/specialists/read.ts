@@ -134,7 +134,7 @@ Reply with JSON only: {"text":"one paragraph","items":[{"id":"string","text":"st
         ],
       },
     ];
-    const turn = await complete(env, { model: route.primary,pinModel:true, maxTokens: 3500, messages, validate: raw => readSpecialistText(raw, job.specialty, job.name) !== null }, fetchImpl).catch(() => null);
+    const turn = await complete(env, { model: route.primary,pinModel:true, maxTokens: 3500, messages,retryInvalidResponse:false,maxRequests:1, validate: raw => readSpecialistText(raw, job.specialty, job.name) !== null }, fetchImpl).catch(() => null);
     if (!turn) {
       readings.push({ source: job.name, specialty: job.specialty, model: null, status: "not_assessed", text: "", items: [] });
       continue;

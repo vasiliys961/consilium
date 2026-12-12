@@ -42,7 +42,7 @@ test('Reviewed DICOM series: one explicit send click is the study attestation, n
  assert.match(review,/onClick=\{\(\) => void release\(\)\}/);
  assert.match(review,/Проверил снимки · отправить в анализ \(платно\)/);
  assert.doesNotMatch(review,/checked=\{approved\}|setApproved\(|!approved/);
- assert.match(review,/disabled=\{sending \|\| preparing \|\| released/);
+ assert.match(review,/disabled=\{sending \|\| preparing \|\| editing \|\| released \|\| !!error \|\| groups.length !== count/);
 });
 
 test('Clinical Radiology: prepare local images even when cloud is offline; refresh auth before paid POST',()=>{

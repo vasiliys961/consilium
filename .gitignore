@@ -29,3 +29,16 @@ venv/
 /docs/qa/
 /docs/concilium-preview.png
 /integrations/radiology/web/browser-results/
+
+# Prepared Hub runtime and native application builds
+/.runtime/
+/public/downloads/opus-hub-bridge-*
+
+# Universal connector build products
+/native/hub-universal/**/bin/
+/native/hub-universal/**/obj/
+
+# Isolated protocol build, separate from a running preview cache
+.next-protocol-build/
+
+.next-protocol-review/

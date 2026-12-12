@@ -30,3 +30,9 @@ test('local instances have separate ports and strict origin checks', () => {
     else process.env.NEXT_PUBLIC_CONCILIUM_PREVIEW = previous;
   }
 });
+
+test('isolated protocol preview uses its own app and child ports and rejects accepted origins',()=>{
+ const before=process.env.NEXT_PUBLIC_CONCILIUM_PROTOCOL_PREVIEW;
+ try{process.env.NEXT_PUBLIC_CONCILIUM_PROTOCOL_PREVIEW='1';assert.deepEqual(Object.values(localPorts()),[3257,3258,3260,3261,3262,3263]);assert.equal(allowedAppOrigin('http://127.0.0.1:3257'),true);assert.equal(allowedAppOrigin('http://127.0.0.1:3207'),false);assert.equal(allowedAppOrigin('https://localhost:3247'),false);}
+ finally{if(before===undefined)delete process.env.NEXT_PUBLIC_CONCILIUM_PROTOCOL_PREVIEW;else process.env.NEXT_PUBLIC_CONCILIUM_PROTOCOL_PREVIEW=before;}
+});

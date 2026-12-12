@@ -9,3 +9,20 @@
 .page input,.page select,.page textarea,.page button{font-size:17px;line-height:1.55}
 .page article{overflow-wrap:anywhere}
 @media(max-width:700px){.page{padding:14px}.page section{padding:16px}}
+
+.page h1 { font-size: clamp(2rem, 1.55rem + 1.8vw, 3rem); }
+.page article > h3 { font-size: clamp(1.25rem, 1.1rem + .55vw, 1.6rem); font-weight: 750; }
+.page .instruction { color: var(--instruction-ink); }
+.page .status {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #e7f3fa;
+  color: #17465d;
+  border-inline-start: 4px solid #3181a0;
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-weight: 650;
+}
+.page .actions button { font-weight: 650; color: var(--action-ink); }
+.page .actions .primaryAction { background: #115d53; border-color: #115d53; color: white; }
+.page .actions .removeAction { color: #87392f; }

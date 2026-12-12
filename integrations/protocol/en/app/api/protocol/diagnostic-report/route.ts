@@ -1,3 +1,4 @@
+import {withProtocolBilling} from '@/lib/concilium-billing';
 import {nativePrivacyGuard} from '@/lib/concilium-privacy';
 import { NextRequest, NextResponse } from 'next/server'
 import { MODELS, sendTextRequestWithUsage } from '@/lib/openrouter'
@@ -19,7 +20,7 @@ function resolveModel(model: string): string {
   return MODELS.HAIKU
 }
 
-export async function POST(request: NextRequest) {
+async function executeProtocolPost(request: NextRequest) {
   const privacyError=await nativePrivacyGuard(request);if(privacyError)return privacyError;
   try {
     const languageInstruction = await getForcedLanguageInstructionForRequest()
@@ -91,4 +92,8 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     )
   }
+}
+
+export async function POST(request: NextRequest) {
+  return withProtocolBilling(request,'protocol.report',()=>executeProtocolPost(request));
 }

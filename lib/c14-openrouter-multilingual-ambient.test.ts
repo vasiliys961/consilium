@@ -210,3 +210,10 @@ test('C14: RU server does not mislabel missing OpenRouter STT charges as free',(
  assert.match(route,/costKnown: actualCostKnown/);
  assert.match(route,/CONCILIUM_OPENROUTER_ONLY === '1'\s*\? null/);
 });
+
+
+test('C14: missing or null provider cost stays unknown in both protocol editions',async()=>{
+ for(const cost of [undefined,null,'',false])await withMock(async()=>Response.json({text:'Synthetic transcript',usage:{seconds:4,...(cost===undefined?{}:{cost})}}),async()=>{
+  for(const transcribe of [transcribeAmbientOpenRouter,ruTranscribe])assert.equal((await transcribe(new Uint8Array([1]).buffer,'audio/webm','en')).costUsd,undefined);
+ });
+});

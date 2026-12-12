@@ -1,3 +1,4 @@
+import {withModelMode} from "@/lib/model-mode";
 import {verifyPrivacy} from '@/lib/privacy-ticket';
 import {validCaseInput} from '@/lib/input-validation';
 import {WORKSPACE_LANGUAGES} from '@/lib/workspace-i18n';
@@ -11,7 +12,7 @@ export const maxDuration=180;
  * clinical RAG path. All user text passed to OpenRouter must have undergone
  * the existing local privacy review. No new authentication/billing stack.
  */
-export async function POST(request:Request){
+async function handlePost(request:Request){
  const url=new URL(request.url),port=url.port;
  const host=request.headers.get('host'),origin=request.headers.get('origin');
  if(!['127.0.0.1','localhost','[::1]'].includes(url.hostname)
@@ -46,3 +47,5 @@ export async function POST(request:Request){
   return Response.json({error:allowed.includes(reason)?reason:'guideline_service_unavailable'}, {status:reason==='guideline_payment_required'?402:502});
  }
 }
+
+export const POST=withModelMode(handlePost);

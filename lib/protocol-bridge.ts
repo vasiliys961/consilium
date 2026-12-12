@@ -31,6 +31,7 @@ export function nativeProtocolText(document:ProtocolDocument|undefined):string{
 
 export function protocolForEdition(documents:readonly ProtocolDocument[]|undefined,edition:ProtocolEdition,locale?:string):ProtocolDocument|undefined{
  return documents?.find(doc=>{
+  if(doc.extensionKind)return false;
   if(edition==='ru')return doc.locale==='ru'&&(doc.edition==='ru'||!doc.edition);
   if(doc.edition==='ru'||doc.locale==='ru')return false;
   return (doc.edition==='global'||!doc.edition)&&(!locale||doc.locale===locale);
@@ -38,3 +39,21 @@ export function protocolForEdition(documents:readonly ProtocolDocument[]|undefin
 }
 
 export function shouldSwitchProtocolLanguage(next:string,currentLanguage:string,edition:ProtocolEdition,documentLanguage:string):boolean{return next!==currentLanguage||(next==='ru'?'ru':'en')!==edition||next!==documentLanguage;}
+
+/** Current editor text only; no URL, HTML or external destination is accepted. */
+export function protocolExportMessage(input:unknown,session:string,locale:string):{format:'docx'|'print';text:string}|null{
+ if(!input||typeof input!=='object'||!UUID.test(session))return null;
+ const value=input as Record<string,unknown>;
+ if(value.type!=='concilium.protocol.export'||value.session!==session||value.locale!==locale||!['docx','print'].includes(String(value.format))||typeof value.text!=='string'||!value.text.trim()||value.text.length>100000||/^(Ошибка|Error):/i.test(value.text.trim()))return null;
+ return {format:value.format as 'docx'|'print',text:value.text};
+}
+
+export type ProtocolSnapshot={source:string;text:string;state?:Record<string,string>};
+/** Local editor state only; caller must also verify iframe source and exact origin. */
+export function protocolSnapshotMessage(input:unknown,session:string):ProtocolSnapshot|null{
+ if(!input||typeof input!=='object'||!UUID.test(session))return null;
+ const v=input as Record<string,unknown>;
+ if(v.type!=='concilium.protocol.snapshot'||v.session!==session||typeof v.source!=='string'||typeof v.text!=='string'||v.source.length>100000||v.text.length>100000)return null;
+ if(v.state!==undefined&&(!v.state||typeof v.state!=='object'||Array.isArray(v.state)||Object.values(v.state).some(x=>typeof x!=='string')||JSON.stringify(v.state).length>200000))return null;
+ return {source:v.source,text:v.text,...(v.state?{state:v.state as Record<string,string>}:{})};
+}

@@ -44,7 +44,8 @@ export function ambientModelSelection(env:NodeJS.ProcessEnv=process.env):Ambient
  if(!AMBIENT_STT_MODELS.includes(selected as AmbientSttModel))throw Error('Unsupported CONCILIUM_AMBIENT_STT_MODEL; use the approved OpenRouter STT model list.');
  return [selected as AmbientSttModel,...AMBIENT_STT_MODELS.filter(model=>model!==selected)];
 }
-export async function transcribeAmbientOpenRouter(audio:ArrayBuffer,mime:string,language?:string):Promise<AmbientSttResult>{
+export async function transcribeAmbientOpenRouter(audio:ArrayBuffer,mime:string,language?:string,signal?:AbortSignal):Promise<AmbientSttResult>{
+ signal?.throwIfAborted();
  const key=process.env.OPENROUTER_API_KEY?.trim();if(!key)throw Error('OPENROUTER_API_KEY is not configured');
  if(audio.byteLength===0||audio.byteLength>24*1024*1024)throw Error('Audio must be 1 byte to 24 MB. Split longer recordings into smaller files.');
  const format=audioFormat(mime);
@@ -61,7 +62,7 @@ export async function transcribeAmbientOpenRouter(audio:ArrayBuffer,mime:string,
   };
   let response:Response;
   try{
-   response=await fetch(endpoint,{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(65000)});
+   response=await fetch(endpoint,{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify(body),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(65000)]):AbortSignal.timeout(65000)});
   }catch{throw Error('OpenRouter transcription connection failed; retry manually to avoid duplicate billing.');}
   const data=await response.json().catch(()=>({}));
   if(!response.ok){
@@ -72,7 +73,8 @@ export async function transcribeAmbientOpenRouter(audio:ArrayBuffer,mime:string,
   }
   const transcript=speakerText(data);if(!transcript.text)throw Error('OpenRouter returned an empty transcript; review the recording before retrying.');
   const duration=Number(data?.usage?.seconds??data?.duration??0);
-  const price=Number(data?.usage?.cost);
+  const rawCost=data?.usage?.cost;
+  const price=typeof rawCost==='number'?rawCost:typeof rawCost==='string'&&rawCost.trim()?Number(rawCost):NaN;
   return {text:transcript.text,duration:Number.isFinite(duration)&&duration>0?duration:0,...(Number.isFinite(price)&&price>=0?{costUsd:price}:{}),model,speakerLabels:transcript.speakerLabels};
  }
  throw Error('No compatible OpenRouter STT model available.');

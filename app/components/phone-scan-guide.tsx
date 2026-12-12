@@ -1,9 +1,9 @@
 'use client';
 import type {ReactNode} from 'react';
 import {useWorkspaceLanguage} from './workspace-language';
-export function PhoneScanGuide({desktop=false,connection}:{desktop?:boolean;connection?:ReactNode}){
+export function PhoneScanGuide({desktop=false,connection,purpose='inbox'}:{desktop?:boolean;connection?:ReactNode;purpose?:'case'|'inbox'}){
  const {t}=useWorkspaceLanguage();
- if(!desktop)return <section aria-label={t('Как сканировать документ со смартфона')} style={{background:'#edf5e9',border:'1px solid #c8dac7',borderRadius:12,padding:16,marginBlock:16,lineHeight:1.6}}><h2>{t('Сканирование документа · шаг за шагом')}</h2><ol><li><strong>{t('Снять страницу')}</strong> → <strong>{t('Добавить страницу в PDF')}</strong>.</li><li>{t('Нужны ещё страницы — снова снимите и добавьте каждую из них. В один PDF можно собрать до 10 страниц.')}</li><li><strong>{t('Подготовить PDF для передачи')}</strong> → <strong>{t('Отправить')}</strong>.</li></ol><p>{t('дождитесь сообщения об успешной передаче. Файл появится в «Папке приёма» на компьютере; там нажмите «Скачать», чтобы сохранить его на диске.')}</p></section>;
+ if(!desktop)return <section aria-label={t('Как сканировать документ со смартфона')} style={{background:'#edf5e9',border:'1px solid #c8dac7',borderRadius:12,padding:16,marginBlock:16,lineHeight:1.6}}><h2>{t('Сканирование документа · шаг за шагом')}</h2><ol><li><strong>{t('Снять страницу')}</strong> → <strong>{t('Добавить страницу в PDF')}</strong>.</li><li>{t('Нужны ещё страницы — снова снимите и добавьте каждую из них. В один PDF можно собрать до 10 страниц.')}</li><li><strong>{t('Подготовить PDF для передачи')}</strong> → <strong>{t('Отправить')}</strong>.</li></ol><p>{t(purpose==='case'?'Дождитесь подтверждения компьютера: файл появится в материалах открытого случая.':'Дождитесь успешной передачи. В папке приёма можно выбрать активный случай и нажать «Добавить в выбранный случай». Кнопка «Скачать» отдельно сохраняет копию на диск.')}</p></section>;
 
  return <section aria-label={t('Как сканировать документ со смартфона')} style={{background:'#edf5e9',border:'1px solid #c8dac7',borderRadius:12,padding:20,marginBlock:20,lineHeight:1.7}}>
   <h2>{t(desktop?'Как сканировать с телефона':'Сканирование документа · шаг за шагом')}</h2>
@@ -14,7 +14,7 @@ export function PhoneScanGuide({desktop=false,connection}:{desktop?:boolean;conn
    <li>{t('Нужны ещё страницы — снова снимите и добавьте каждую из них. В один PDF можно собрать до 10 страниц.')}</li>
    <li>{t('Когда все страницы добавлены, нажмите:')} <strong>{t('Подготовить PDF для передачи')}</strong><p>{t('Появится карточка готового PDF. Проверьте имя файла и нажмите в этой карточке:')} <strong>{t('Отправить')}</strong>.</p></li>
   </ol>
-  <p><strong>{t('После отправки')}</strong>: {t('дождитесь сообщения об успешной передаче. Файл появится в «Папке приёма» на компьютере; там нажмите «Скачать», чтобы сохранить его на диске.')}</p>
+  <p><strong>{t('После отправки')}</strong>: {t(purpose==='case'?'Дождитесь подтверждения компьютера: файл появится в материалах открытого случая.':'Дождитесь успешной передачи. В папке приёма можно выбрать активный случай и нажать «Добавить в выбранный случай». Кнопка «Скачать» отдельно сохраняет копию на диск.')}</p>
   <p>{t('Если PDF, фото или видео уже готовы, откройте на смартфоне «Передать готовый файл, фото или видео», выберите материал и нажмите «Отправить». До 8 МБ на файл.')}</p>
  </section>;
 }

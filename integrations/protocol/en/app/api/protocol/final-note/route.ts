@@ -1,3 +1,4 @@
+import {withProtocolBilling} from '@/lib/concilium-billing';
 import {nativePrivacyGuard} from '@/lib/concilium-privacy';
 import { NextRequest, NextResponse } from 'next/server'
 import { MODELS, sendTextRequestWithUsage } from '@/lib/openrouter'
@@ -33,7 +34,7 @@ DIAGNOSTIC REASONING DRAFT:
 ${params.draft}${additions}`
 }
 
-export async function POST(request: NextRequest) {
+async function executeProtocolPost(request: NextRequest) {
   const privacyError=await nativePrivacyGuard(request);if(privacyError)return privacyError;
   try {
     const languageInstruction = await getForcedLanguageInstructionForRequest()
@@ -110,4 +111,8 @@ Rewrite the SOAP note so it passes validation. Keep only Subjective, Objective, 
       { status: 500 }
     )
   }
+}
+
+export async function POST(request: NextRequest) {
+  return withProtocolBilling(request,'protocol.final-note',()=>executeProtocolPost(request));
 }

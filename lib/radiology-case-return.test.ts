@@ -22,6 +22,8 @@ function fixture(){
 async function cleanup(id:string){const value=await readVaultCaseById(id);if(value)await persistCase(value,true);}
 
 test('C11 Radiology iframe uses exact independent parent origin: 3207 in Preview and 3107 in main',()=>{
+ assert.equal(conciliumParentOrigin('1','1'),'http://127.0.0.1:3257');
+ assert.equal(conciliumParentOrigin('0','1'),'http://127.0.0.1:3257');
  assert.equal(conciliumParentOrigin('1'),'http://127.0.0.1:3207');
  assert.equal(conciliumParentOrigin('0'),'http://127.0.0.1:3107');
  assert.equal(conciliumParentOrigin(undefined),'http://127.0.0.1:3107');

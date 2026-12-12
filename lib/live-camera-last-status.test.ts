@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {rememberLiveStatus,readLiveStatus} from './live-camera/last-status.ts';
+test('local diagnostic status survives navigation separately by role, expires, and cannot block Stop on storage failure',()=>{
+ const descriptor=Object.getOwnPropertyDescriptor(globalThis,'sessionStorage'),records=new Map<string,string>();
+ Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{setItem:(key:string,value:string)=>records.set(key,value),getItem:(key:string)=>records.get(key)??null,removeItem:(key:string)=>records.delete(key)}});
+ try{rememberLiveStatus('owner',{endReason:'owner_page_left',framesDecoded:0});assert.equal(readLiveStatus('owner')?.endReason,'owner_page_left');assert.equal(readLiveStatus('phone'),null);records.set('lc1a:last-status:phone',JSON.stringify({version:1,at:1,status:{endReason:'phone_background'}}));assert.equal(readLiveStatus('phone'),null);assert.equal(records.has('lc1a:last-status:phone'),false);Object.defineProperty(globalThis,'sessionStorage',{configurable:true,get:()=>{throw Error('blocked');}});assert.doesNotThrow(()=>rememberLiveStatus('owner',{}));assert.equal(readLiveStatus('owner'),null);}finally{if(descriptor)Object.defineProperty(globalThis,'sessionStorage',descriptor);else Reflect.deleteProperty(globalThis,'sessionStorage');}
+});

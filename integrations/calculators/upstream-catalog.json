@@ -1,0 +1,3821 @@
+[
+  {
+    "id": "grace",
+    "name": "GRACE",
+    "category": "Cardiology",
+    "desc": "Risk assessment in ACS",
+    "fields": [
+      {
+        "id": "age",
+        "label": "Age",
+        "type": "number",
+        "unit": "y.o."
+      },
+      {
+        "id": "hr",
+        "label": "HR",
+        "type": "number",
+        "unit": "bpm"
+      },
+      {
+        "id": "sbp",
+        "label": "SBP",
+        "type": "number",
+        "unit": "mmHg"
+      },
+      {
+        "id": "cr",
+        "label": "Creatinine",
+        "type": "number",
+        "unit": "µmol/L"
+      },
+      {
+        "id": "killip",
+        "label": "Killip Class",
+        "type": "select",
+        "options": [
+          {
+            "value": "1",
+            "label": "I"
+          },
+          {
+            "value": "2",
+            "label": "II"
+          },
+          {
+            "value": "3",
+            "label": "III"
+          },
+          {
+            "value": "4",
+            "label": "IV"
+          }
+        ]
+      },
+      {
+        "id": "arrest",
+        "label": "Cardiac arrest",
+        "type": "checkbox"
+      },
+      {
+        "id": "st",
+        "label": "ST elevation",
+        "type": "checkbox"
+      },
+      {
+        "id": "troponin",
+        "label": "Troponin",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "cha2ds2vasc",
+    "name": "CHA2DS2-VASc",
+    "category": "Cardiology",
+    "desc": "Stroke risk in Afib",
+    "fields": [
+      {
+        "id": "chf",
+        "label": "CHF",
+        "type": "checkbox"
+      },
+      {
+        "id": "ht",
+        "label": "Hypertension",
+        "type": "checkbox"
+      },
+      {
+        "id": "age",
+        "label": "Age",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "<65"
+          },
+          {
+            "value": "1",
+            "label": "65-74"
+          },
+          {
+            "value": "2",
+            "label": "75+"
+          }
+        ]
+      },
+      {
+        "id": "dm",
+        "label": "Diabetes",
+        "type": "checkbox"
+      },
+      {
+        "id": "stroke",
+        "label": "Stroke/TIA",
+        "type": "checkbox"
+      },
+      {
+        "id": "vasc",
+        "label": "Vascular disease",
+        "type": "checkbox"
+      },
+      {
+        "id": "sex",
+        "label": "Sex",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Male"
+          },
+          {
+            "value": "1",
+            "label": "Female"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "glasgow",
+    "name": "Glasgow Coma Scale",
+    "category": "Neurology",
+    "desc": "Level of consciousness",
+    "fields": [
+      {
+        "id": "eye",
+        "label": "Eyes",
+        "type": "select",
+        "options": [
+          {
+            "value": "4",
+            "label": "Spontaneous (4)"
+          },
+          {
+            "value": "3",
+            "label": "To voice (3)"
+          },
+          {
+            "value": "2",
+            "label": "To pain (2)"
+          },
+          {
+            "value": "1",
+            "label": "None (1)"
+          }
+        ]
+      },
+      {
+        "id": "verbal",
+        "label": "Verbal",
+        "type": "select",
+        "options": [
+          {
+            "value": "5",
+            "label": "Oriented (5)"
+          },
+          {
+            "value": "4",
+            "label": "Confused (4)"
+          },
+          {
+            "value": "3",
+            "label": "Inappropriate (3)"
+          },
+          {
+            "value": "2",
+            "label": "Sounds (2)"
+          },
+          {
+            "value": "1",
+            "label": "None (1)"
+          }
+        ]
+      },
+      {
+        "id": "motor",
+        "label": "Motor",
+        "type": "select",
+        "options": [
+          {
+            "value": "6",
+            "label": "Commands (6)"
+          },
+          {
+            "value": "5",
+            "label": "Localizes (5)"
+          },
+          {
+            "value": "4",
+            "label": "Withdrawal (4)"
+          },
+          {
+            "value": "3",
+            "label": "Flexion (3)"
+          },
+          {
+            "value": "2",
+            "label": "Extension (2)"
+          },
+          {
+            "value": "1",
+            "label": "None (1)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wellspe",
+    "name": "Wells PE",
+    "category": "Pulmonology",
+    "desc": "PE probability",
+    "fields": [
+      {
+        "id": "dvt",
+        "label": "DVT signs (+3)",
+        "type": "checkbox"
+      },
+      {
+        "id": "alt",
+        "label": "Alternative dx (-3)",
+        "type": "checkbox"
+      },
+      {
+        "id": "tachy",
+        "label": "HR >100 (+1.5)",
+        "type": "checkbox"
+      },
+      {
+        "id": "immob",
+        "label": "Immobilization (+1.5)",
+        "type": "checkbox"
+      },
+      {
+        "id": "prior",
+        "label": "Prior DVT/PE (+1.5)",
+        "type": "checkbox"
+      },
+      {
+        "id": "hemo",
+        "label": "Hemoptysis (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "cancer",
+        "label": "Malignancy (+1)",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "ckdepi",
+    "name": "GFR (CKD-EPI)",
+    "category": "Nephrology",
+    "desc": "Kidney function",
+    "fields": [
+      {
+        "id": "creat",
+        "label": "Creatinine",
+        "type": "number",
+        "unit": "µmol/L"
+      },
+      {
+        "id": "age",
+        "label": "Age",
+        "type": "number",
+        "unit": "y.o."
+      },
+      {
+        "id": "sex",
+        "label": "Sex",
+        "type": "select",
+        "options": [
+          {
+            "value": "male",
+            "label": "Male"
+          },
+          {
+            "value": "female",
+            "label": "Female"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bmi",
+    "name": "BMI",
+    "category": "General",
+    "desc": "Body Mass Index",
+    "fields": [
+      {
+        "id": "height",
+        "label": "Height",
+        "type": "number",
+        "unit": "cm"
+      },
+      {
+        "id": "weight",
+        "label": "Weight",
+        "type": "number",
+        "unit": "kg"
+      }
+    ]
+  },
+  {
+    "id": "curb65",
+    "name": "CURB-65",
+    "category": "Pulmonology",
+    "desc": "Pneumonia severity",
+    "fields": [
+      {
+        "id": "conf",
+        "label": "Confusion",
+        "type": "checkbox"
+      },
+      {
+        "id": "urea",
+        "label": "BUN >7",
+        "type": "checkbox"
+      },
+      {
+        "id": "rr",
+        "label": "RR ≥30",
+        "type": "checkbox"
+      },
+      {
+        "id": "bp",
+        "label": "SBP <90 or DBP ≤60",
+        "type": "checkbox"
+      },
+      {
+        "id": "age",
+        "label": "Age ≥65",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "childpugh",
+    "name": "Child-Pugh",
+    "category": "Gastroenterology",
+    "desc": "Liver cirrhosis",
+    "fields": [
+      {
+        "id": "bili",
+        "label": "Bilirubin",
+        "type": "select",
+        "options": [
+          {
+            "value": "1",
+            "label": "<34 (1)"
+          },
+          {
+            "value": "2",
+            "label": "34-51 (2)"
+          },
+          {
+            "value": "3",
+            "label": ">51 (3)"
+          }
+        ]
+      },
+      {
+        "id": "alb",
+        "label": "Albumin",
+        "type": "select",
+        "options": [
+          {
+            "value": "1",
+            "label": ">35 (1)"
+          },
+          {
+            "value": "2",
+            "label": "28-35 (2)"
+          },
+          {
+            "value": "3",
+            "label": "<28 (3)"
+          }
+        ]
+      },
+      {
+        "id": "inr",
+        "label": "INR",
+        "type": "select",
+        "options": [
+          {
+            "value": "1",
+            "label": "<1.7 (1)"
+          },
+          {
+            "value": "2",
+            "label": "1.7-2.3 (2)"
+          },
+          {
+            "value": "3",
+            "label": ">2.3 (3)"
+          }
+        ]
+      },
+      {
+        "id": "ascites",
+        "label": "Ascites",
+        "type": "select",
+        "options": [
+          {
+            "value": "1",
+            "label": "None (1)"
+          },
+          {
+            "value": "2",
+            "label": "Mild (2)"
+          },
+          {
+            "value": "3",
+            "label": "Severe (3)"
+          }
+        ]
+      },
+      {
+        "id": "enceph",
+        "label": "Encephalopathy",
+        "type": "select",
+        "options": [
+          {
+            "value": "1",
+            "label": "None (1)"
+          },
+          {
+            "value": "2",
+            "label": "1-2 (2)"
+          },
+          {
+            "value": "3",
+            "label": "3-4 (3)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sofa",
+    "name": "SOFA",
+    "category": "Critical Care",
+    "desc": "Organ failure",
+    "fields": [
+      {
+        "id": "pao2",
+        "label": "PaO2/FiO2",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "≥400 (0)"
+          },
+          {
+            "value": "1",
+            "label": "<400 (1)"
+          },
+          {
+            "value": "2",
+            "label": "<300 (2)"
+          },
+          {
+            "value": "3",
+            "label": "<200 MV (3)"
+          },
+          {
+            "value": "4",
+            "label": "<100 MV (4)"
+          }
+        ]
+      },
+      {
+        "id": "plt",
+        "label": "Platelets",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "≥150 (0)"
+          },
+          {
+            "value": "1",
+            "label": "<150 (1)"
+          },
+          {
+            "value": "2",
+            "label": "<100 (2)"
+          },
+          {
+            "value": "3",
+            "label": "<50 (3)"
+          },
+          {
+            "value": "4",
+            "label": "<20 (4)"
+          }
+        ]
+      },
+      {
+        "id": "bili",
+        "label": "Bilirubin",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "<1.2 (0)"
+          },
+          {
+            "value": "1",
+            "label": "1.2-1.9 (1)"
+          },
+          {
+            "value": "2",
+            "label": "2-5.9 (2)"
+          },
+          {
+            "value": "3",
+            "label": "6-11.9 (3)"
+          },
+          {
+            "value": "4",
+            "label": "≥12 (4)"
+          }
+        ]
+      },
+      {
+        "id": "map",
+        "label": "MAP/Vasopressors",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "MAP ≥70 (0)"
+          },
+          {
+            "value": "1",
+            "label": "MAP <70 (1)"
+          },
+          {
+            "value": "2",
+            "label": "Dopamine ≤5 (2)"
+          },
+          {
+            "value": "3",
+            "label": "Dopamine >5 (3)"
+          },
+          {
+            "value": "4",
+            "label": "Dopamine >15 (4)"
+          }
+        ]
+      },
+      {
+        "id": "gcs",
+        "label": "GCS",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "15 (0)"
+          },
+          {
+            "value": "1",
+            "label": "13-14 (1)"
+          },
+          {
+            "value": "2",
+            "label": "10-12 (2)"
+          },
+          {
+            "value": "3",
+            "label": "6-9 (3)"
+          },
+          {
+            "value": "4",
+            "label": "<6 (4)"
+          }
+        ]
+      },
+      {
+        "id": "cr",
+        "label": "Creatinine",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "<1.2 (0)"
+          },
+          {
+            "value": "1",
+            "label": "1.2-1.9 (1)"
+          },
+          {
+            "value": "2",
+            "label": "2-3.4 (2)"
+          },
+          {
+            "value": "3",
+            "label": "3.5-4.9 (3)"
+          },
+          {
+            "value": "4",
+            "label": "≥5 (4)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "apgar",
+    "name": "Apgar Score",
+    "category": "Pediatrics",
+    "desc": "Newborn status",
+    "fields": [
+      {
+        "id": "hr",
+        "label": "HR",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "None (0)"
+          },
+          {
+            "value": "1",
+            "label": "<100 (1)"
+          },
+          {
+            "value": "2",
+            "label": "≥100 (2)"
+          }
+        ]
+      },
+      {
+        "id": "resp",
+        "label": "Respiration",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "None (0)"
+          },
+          {
+            "value": "1",
+            "label": "Weak (1)"
+          },
+          {
+            "value": "2",
+            "label": "Good (2)"
+          }
+        ]
+      },
+      {
+        "id": "muscle",
+        "label": "Muscle tone",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Flaccid (0)"
+          },
+          {
+            "value": "1",
+            "label": "Some flexion (1)"
+          },
+          {
+            "value": "2",
+            "label": "Active motion (2)"
+          }
+        ]
+      },
+      {
+        "id": "reflex",
+        "label": "Reflexes",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "None (0)"
+          },
+          {
+            "value": "1",
+            "label": "Grimace (1)"
+          },
+          {
+            "value": "2",
+            "label": "Cry (2)"
+          }
+        ]
+      },
+      {
+        "id": "color",
+        "label": "Color",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Cyanosis (0)"
+          },
+          {
+            "value": "1",
+            "label": "Acrocyanosis (1)"
+          },
+          {
+            "value": "2",
+            "label": "Pink (2)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hasbled",
+    "name": "HAS-BLED",
+    "category": "Cardiology",
+    "desc": "Bleeding risk",
+    "fields": [
+      {
+        "id": "ht",
+        "label": "Hypertension (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "renal",
+        "label": "Renal dysfunction (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "liver",
+        "label": "Hepatic dysfunction (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "stroke",
+        "label": "Stroke (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "bleeding",
+        "label": "Bleeding (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "inr",
+        "label": "Labile INR (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "age",
+        "label": "Age >65 (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "drugs",
+        "label": "NSAIDs (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "alcohol",
+        "label": "Alcohol (+1)",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "heart",
+    "name": "HEART Score",
+    "category": "Cardiology",
+    "desc": "Chest pain",
+    "fields": [
+      {
+        "id": "hist",
+        "label": "History",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Slightly suspicious (0)"
+          },
+          {
+            "value": "1",
+            "label": "Moderate (1)"
+          },
+          {
+            "value": "2",
+            "label": "Highly suspicious (2)"
+          }
+        ]
+      },
+      {
+        "id": "ecg",
+        "label": "ECG",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Normal (0)"
+          },
+          {
+            "value": "1",
+            "label": "Non-specific (1)"
+          },
+          {
+            "value": "2",
+            "label": "Significant (2)"
+          }
+        ]
+      },
+      {
+        "id": "age",
+        "label": "Age",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "<45 (0)"
+          },
+          {
+            "value": "1",
+            "label": "45-64 (1)"
+          },
+          {
+            "value": "2",
+            "label": "≥65 (2)"
+          }
+        ]
+      },
+      {
+        "id": "rf",
+        "label": "Risk factors",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "None (0)"
+          },
+          {
+            "value": "1",
+            "label": "1-2 (1)"
+          },
+          {
+            "value": "2",
+            "label": "≥3 (2)"
+          }
+        ]
+      },
+      {
+        "id": "trop",
+        "label": "Troponin",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Normal (0)"
+          },
+          {
+            "value": "1",
+            "label": "1-3x (1)"
+          },
+          {
+            "value": "2",
+            "label": ">3x (2)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "map",
+    "name": "MAP",
+    "category": "Cardiology",
+    "desc": "Mean AP",
+    "fields": [
+      {
+        "id": "sbp",
+        "label": "SBP",
+        "type": "number",
+        "unit": "mmHg"
+      },
+      {
+        "id": "dbp",
+        "label": "DBP",
+        "type": "number",
+        "unit": "mmHg"
+      }
+    ]
+  },
+  {
+    "id": "qtc",
+    "name": "QTc",
+    "category": "Cardiology",
+    "desc": "Corrected QT",
+    "fields": [
+      {
+        "id": "qt",
+        "label": "QT",
+        "type": "number",
+        "unit": "ms"
+      },
+      {
+        "id": "hr",
+        "label": "HR",
+        "type": "number",
+        "unit": "bpm"
+      },
+      {
+        "id": "formula",
+        "label": "Formula",
+        "type": "select",
+        "options": [
+          {
+            "value": "bazett",
+            "label": "Bazett"
+          },
+          {
+            "value": "fridericia",
+            "label": "Fridericia"
+          },
+          {
+            "value": "framingham",
+            "label": "Framingham"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wellsdvt",
+    "name": "Wells DVT",
+    "category": "Pulmonology",
+    "desc": "DVT probability",
+    "fields": [
+      {
+        "id": "cancer",
+        "label": "Malignancy (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "paralysis",
+        "label": "Paralysis (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "immob",
+        "label": "Immobilization (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "tender",
+        "label": "Tenderness (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "swell",
+        "label": "Leg swelling (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "calf",
+        "label": "Calf swelling (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "pitting",
+        "label": "Pitting edema (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "veins",
+        "label": "Collateral veins (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "alt",
+        "label": "Alternative dx (-2)",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "meld",
+    "name": "MELD",
+    "category": "Gastroenterology",
+    "desc": "End-stage liver disease",
+    "fields": [
+      {
+        "id": "cr",
+        "label": "Creatinine",
+        "type": "number",
+        "unit": "mg/dL"
+      },
+      {
+        "id": "bili",
+        "label": "Bilirubin",
+        "type": "number",
+        "unit": "mg/dL"
+      },
+      {
+        "id": "inr",
+        "label": "INR",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "id": "perc",
+    "name": "PERC",
+    "category": "Pulmonology",
+    "desc": "PE exclusion",
+    "fields": [
+      {
+        "id": "age",
+        "label": "Age ≥50",
+        "type": "checkbox"
+      },
+      {
+        "id": "hr",
+        "label": "HR ≥100",
+        "type": "checkbox"
+      },
+      {
+        "id": "spo2",
+        "label": "SpO2 <95%",
+        "type": "checkbox"
+      },
+      {
+        "id": "hemo",
+        "label": "Hemoptysis",
+        "type": "checkbox"
+      },
+      {
+        "id": "estrogen",
+        "label": "Exogenous estrogens",
+        "type": "checkbox"
+      },
+      {
+        "id": "surgery",
+        "label": "Surgery/trauma",
+        "type": "checkbox"
+      },
+      {
+        "id": "prior",
+        "label": "Prior DVT/PE",
+        "type": "checkbox"
+      },
+      {
+        "id": "swell",
+        "label": "Leg swelling",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "nihss",
+    "name": "NIHSS",
+    "category": "Neurology",
+    "desc": "Stroke severity",
+    "fields": [
+      {
+        "id": "loc",
+        "label": "Consciousness",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Alert (0)"
+          },
+          {
+            "value": "1",
+            "label": "Drowsy (1)"
+          },
+          {
+            "value": "2",
+            "label": "Stupor (2)"
+          },
+          {
+            "value": "3",
+            "label": "Coma (3)"
+          }
+        ]
+      },
+      {
+        "id": "locq",
+        "label": "LOC Questions",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Both correct (0)"
+          },
+          {
+            "value": "1",
+            "label": "One correct (1)"
+          },
+          {
+            "value": "2",
+            "label": "Both incorrect (2)"
+          }
+        ]
+      },
+      {
+        "id": "locc",
+        "label": "Commands",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Both correct (0)"
+          },
+          {
+            "value": "1",
+            "label": "One correct (1)"
+          },
+          {
+            "value": "2",
+            "label": "Both incorrect (2)"
+          }
+        ]
+      },
+      {
+        "id": "gaze",
+        "label": "Gaze",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Normal (0)"
+          },
+          {
+            "value": "1",
+            "label": "Partial palsy (1)"
+          },
+          {
+            "value": "2",
+            "label": "Forced deviation (2)"
+          }
+        ]
+      },
+      {
+        "id": "visual",
+        "label": "Visual field",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Normal (0)"
+          },
+          {
+            "value": "1",
+            "label": "Partial (1)"
+          },
+          {
+            "value": "2",
+            "label": "Complete (2)"
+          },
+          {
+            "value": "3",
+            "label": "Bilateral (3)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rcri",
+    "name": "RCRI",
+    "category": "Surgery",
+    "desc": "Cardiac risk",
+    "fields": [
+      {
+        "id": "highrisk",
+        "label": "High-risk surgery (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "ihd",
+        "label": "IHD (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "chf",
+        "label": "CHF (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "cvd",
+        "label": "CVD/TIA (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "dm",
+        "label": "Diabetes on insulin (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "renal",
+        "label": "Creatinine >177 (+1)",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "centor",
+    "name": "Centor",
+    "category": "General",
+    "desc": "Strep pharyngitis",
+    "fields": [
+      {
+        "id": "temp",
+        "label": "Temperature >38°C (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "exudate",
+        "label": "Exudate (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "nodes",
+        "label": "Lymph nodes (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "cough",
+        "label": "No cough (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "age",
+        "label": "Age",
+        "type": "select",
+        "options": [
+          {
+            "value": "1",
+            "label": "3-14 y.o. (+1)"
+          },
+          {
+            "value": "0",
+            "label": "15-44 (0)"
+          },
+          {
+            "value": "-1",
+            "label": "≥45 (-1)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "phq9",
+    "name": "PHQ-9",
+    "category": "Psychiatry",
+    "desc": "Depression grade",
+    "fields": [
+      {
+        "id": "q1",
+        "label": "Loss of interest",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Never (0)"
+          },
+          {
+            "value": "1",
+            "label": "Several days (1)"
+          },
+          {
+            "value": "2",
+            "label": "Often (2)"
+          },
+          {
+            "value": "3",
+            "label": "Nearly every day (3)"
+          }
+        ]
+      },
+      {
+        "id": "q2",
+        "label": "Depressed mood",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "None (0)"
+          },
+          {
+            "value": "1",
+            "label": "Sometimes (1)"
+          },
+          {
+            "value": "2",
+            "label": "Often (2)"
+          },
+          {
+            "value": "3",
+            "label": "Nearly every day (3)"
+          }
+        ]
+      },
+      {
+        "id": "q3",
+        "label": "Sleep problems",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "None (0)"
+          },
+          {
+            "value": "1",
+            "label": "Sometimes (1)"
+          },
+          {
+            "value": "2",
+            "label": "Often (2)"
+          },
+          {
+            "value": "3",
+            "label": "Nearly every day (3)"
+          }
+        ]
+      },
+      {
+        "id": "q4",
+        "label": "Fatigue",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "None (0)"
+          },
+          {
+            "value": "1",
+            "label": "Sometimes (1)"
+          },
+          {
+            "value": "2",
+            "label": "Often (2)"
+          },
+          {
+            "value": "3",
+            "label": "Nearly every day (3)"
+          }
+        ]
+      },
+      {
+        "id": "q5",
+        "label": "Appetite",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Normal (0)"
+          },
+          {
+            "value": "1",
+            "label": "Reduced (1)"
+          },
+          {
+            "value": "2",
+            "label": "Significantly (2)"
+          },
+          {
+            "value": "3",
+            "label": "Critically (3)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gad7",
+    "name": "GAD-7",
+    "category": "Psychiatry",
+    "desc": "Anxiety disorder",
+    "fields": [
+      {
+        "id": "nervous",
+        "label": "Nervousness",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "None (0)"
+          },
+          {
+            "value": "1",
+            "label": "Sometimes (1)"
+          },
+          {
+            "value": "2",
+            "label": "Often (2)"
+          },
+          {
+            "value": "3",
+            "label": "Nearly every day (3)"
+          }
+        ]
+      },
+      {
+        "id": "control",
+        "label": "Uncontrollable worry",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "None (0)"
+          },
+          {
+            "value": "1",
+            "label": "Rarely (1)"
+          },
+          {
+            "value": "2",
+            "label": "Often (2)"
+          },
+          {
+            "value": "3",
+            "label": "Always (3)"
+          }
+        ]
+      },
+      {
+        "id": "worry",
+        "label": "Excessive worry",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "None (0)"
+          },
+          {
+            "value": "1",
+            "label": "A little (1)"
+          },
+          {
+            "value": "2",
+            "label": "A lot (2)"
+          },
+          {
+            "value": "3",
+            "label": "Extremely (3)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mmse",
+    "name": "MMSE",
+    "category": "Neurology",
+    "desc": "Mental status",
+    "fields": [
+      {
+        "id": "orientation",
+        "label": "Orientation (0-10)",
+        "type": "number"
+      },
+      {
+        "id": "registration",
+        "label": "Registration (0-3)",
+        "type": "number"
+      },
+      {
+        "id": "attention",
+        "label": "Attention (0-5)",
+        "type": "number"
+      },
+      {
+        "id": "recall",
+        "label": "Recall (0-3)",
+        "type": "number"
+      },
+      {
+        "id": "language",
+        "label": "Verbal (0-9)",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "id": "fena",
+    "name": "FENa",
+    "category": "Nephrology",
+    "desc": "Fractional excretion of Na",
+    "fields": [
+      {
+        "id": "serumNa",
+        "label": "Serum Na",
+        "type": "number",
+        "unit": "mmol/L"
+      },
+      {
+        "id": "urineNa",
+        "label": "Urine Na",
+        "type": "number",
+        "unit": "mmol/L"
+      },
+      {
+        "id": "serumCr",
+        "label": "Serum creatinine",
+        "type": "number",
+        "unit": "mg/dL"
+      },
+      {
+        "id": "urineCr",
+        "label": "Urine creatinine",
+        "type": "number",
+        "unit": "mg/dL"
+      }
+    ]
+  },
+  {
+    "id": "aniongap",
+    "name": "Anion Gap",
+    "category": "Nephrology",
+    "desc": "Anion gap",
+    "fields": [
+      {
+        "id": "na",
+        "label": "Sodium",
+        "type": "number",
+        "unit": "mmol/L"
+      },
+      {
+        "id": "cl",
+        "label": "Chloride",
+        "type": "number",
+        "unit": "mmol/L"
+      },
+      {
+        "id": "hco3",
+        "label": "Bicarbonate",
+        "type": "number",
+        "unit": "mmol/L"
+      }
+    ]
+  },
+  {
+    "id": "bishop",
+    "name": "Bishop",
+    "category": "Obstetrics",
+    "desc": "Cervical ripeness",
+    "fields": [
+      {
+        "id": "dilation",
+        "label": "Dilation",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "0 cm (0)"
+          },
+          {
+            "value": "1",
+            "label": "1-2 cm (1)"
+          },
+          {
+            "value": "2",
+            "label": "3-4 cm (2)"
+          },
+          {
+            "value": "3",
+            "label": "≥5 cm (3)"
+          }
+        ]
+      },
+      {
+        "id": "effacement",
+        "label": "Effacement",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "0-30% (0)"
+          },
+          {
+            "value": "1",
+            "label": "40-50% (1)"
+          },
+          {
+            "value": "2",
+            "label": "60-70% (2)"
+          },
+          {
+            "value": "3",
+            "label": "≥80% (3)"
+          }
+        ]
+      },
+      {
+        "id": "station",
+        "label": "Station",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "-3 (0)"
+          },
+          {
+            "value": "1",
+            "label": "-2 (1)"
+          },
+          {
+            "value": "2",
+            "label": "-1,0 (2)"
+          },
+          {
+            "value": "3",
+            "label": "+1,+2 (3)"
+          }
+        ]
+      },
+      {
+        "id": "consistency",
+        "label": "Consistency",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Firm (0)"
+          },
+          {
+            "value": "1",
+            "label": "Medium (1)"
+          },
+          {
+            "value": "2",
+            "label": "Soft (2)"
+          }
+        ]
+      },
+      {
+        "id": "position",
+        "label": "Position",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Posterior (0)"
+          },
+          {
+            "value": "1",
+            "label": "Mean (1)"
+          },
+          {
+            "value": "2",
+            "label": "Anterior (2)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ballard",
+    "name": "Ballard",
+    "category": "Pediatrics",
+    "desc": "Gestational age",
+    "fields": [
+      {
+        "id": "skin",
+        "label": "Skin",
+        "type": "select",
+        "options": [
+          {
+            "value": "-1",
+            "label": "Transparent (-1)"
+          },
+          {
+            "value": "0",
+            "label": "Gelatinous (0)"
+          },
+          {
+            "value": "1",
+            "label": "Smooth (1)"
+          },
+          {
+            "value": "2",
+            "label": "Peeling (2)"
+          },
+          {
+            "value": "3",
+            "label": "Cracking (3)"
+          },
+          {
+            "value": "4",
+            "label": "Parchment (4)"
+          }
+        ]
+      },
+      {
+        "id": "lanugo",
+        "label": "Lanugo",
+        "type": "select",
+        "options": [
+          {
+            "value": "-1",
+            "label": "None (-1)"
+          },
+          {
+            "value": "0",
+            "label": "Abundant (0)"
+          },
+          {
+            "value": "1",
+            "label": "Thinning (1)"
+          },
+          {
+            "value": "2",
+            "label": "Bald areas (2)"
+          },
+          {
+            "value": "3",
+            "label": "Shoulders only (3)"
+          }
+        ]
+      },
+      {
+        "id": "plantar",
+        "label": "Plantar creases",
+        "type": "select",
+        "options": [
+          {
+            "value": "-2",
+            "label": "<40mm no creases (-2)"
+          },
+          {
+            "value": "-1",
+            "label": ">40mm red marks (-1)"
+          },
+          {
+            "value": "0",
+            "label": "Transverse (0)"
+          },
+          {
+            "value": "1",
+            "label": "Creases 2/3 (1)"
+          },
+          {
+            "value": "2",
+            "label": "Full foot (2)"
+          }
+        ]
+      },
+      {
+        "id": "breast",
+        "label": "Breast",
+        "type": "select",
+        "options": [
+          {
+            "value": "-1",
+            "label": "Imperceptible (-1)"
+          },
+          {
+            "value": "0",
+            "label": "Barely perceptible (0)"
+          },
+          {
+            "value": "1",
+            "label": "Flat areola (1)"
+          },
+          {
+            "value": "2",
+            "label": "Raised (2)"
+          },
+          {
+            "value": "3",
+            "label": "Complete (3)"
+          }
+        ]
+      },
+      {
+        "id": "posture",
+        "label": "Posture",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Extended (0)"
+          },
+          {
+            "value": "1",
+            "label": "Some flexion (1)"
+          },
+          {
+            "value": "2",
+            "label": "Moderate (2)"
+          },
+          {
+            "value": "3",
+            "label": "Full flexion (3)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "homa",
+    "name": "HOMA-IR",
+    "category": "Endocrinology",
+    "desc": "Insulin resistance",
+    "fields": [
+      {
+        "id": "glucose",
+        "label": "Fasting glucose",
+        "type": "number",
+        "unit": "mmol/L"
+      },
+      {
+        "id": "insulin",
+        "label": "Fasting insulin",
+        "type": "number",
+        "unit": "µU/mL"
+      }
+    ]
+  },
+  {
+    "id": "sirs",
+    "name": "SIRS",
+    "category": "Critical Care",
+    "desc": "Systemic inflammatory response",
+    "fields": [
+      {
+        "id": "temp",
+        "label": "Temperature >38 or <36°C",
+        "type": "checkbox"
+      },
+      {
+        "id": "hr",
+        "label": "HR >90",
+        "type": "checkbox"
+      },
+      {
+        "id": "rr",
+        "label": "RR >20 or PaCO2 <32",
+        "type": "checkbox"
+      },
+      {
+        "id": "wbc",
+        "label": "WBC >12 or <4",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "ranson",
+    "name": "Ranson",
+    "category": "Gastroenterology",
+    "desc": "Pancreatitis severity",
+    "fields": [
+      {
+        "id": "age",
+        "label": "Age >55",
+        "type": "checkbox"
+      },
+      {
+        "id": "wbc",
+        "label": "WBC >16×10³",
+        "type": "checkbox"
+      },
+      {
+        "id": "glucose",
+        "label": "Glucose >11 mmol/L",
+        "type": "checkbox"
+      },
+      {
+        "id": "ldh",
+        "label": "LDH >350 IU/L",
+        "type": "checkbox"
+      },
+      {
+        "id": "ast",
+        "label": "AST >250 IU/L",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "asa",
+    "name": "ASA",
+    "category": "Surgery",
+    "desc": "Physical status",
+    "fields": [
+      {
+        "id": "class",
+        "label": "Class ASA",
+        "type": "select",
+        "options": [
+          {
+            "value": "1",
+            "label": "I - Healthy"
+          },
+          {
+            "value": "2",
+            "label": "II - Mild systemic disease"
+          },
+          {
+            "value": "3",
+            "label": "III - Severe systemic disease"
+          },
+          {
+            "value": "4",
+            "label": "IV - Life threat"
+          },
+          {
+            "value": "5",
+            "label": "V - Moribund"
+          }
+        ]
+      },
+      {
+        "id": "emergency",
+        "label": "Emergency (+E)",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "ariscat",
+    "name": "ARISCAT",
+    "category": "Surgery",
+    "desc": "Postop pulmonary complications",
+    "fields": [
+      {
+        "id": "age",
+        "label": "Age",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "<50 (0)"
+          },
+          {
+            "value": "3",
+            "label": "51-80 (3)"
+          },
+          {
+            "value": "16",
+            "label": ">80 (16)"
+          }
+        ]
+      },
+      {
+        "id": "spo2",
+        "label": "SpO2 <96% (+8)",
+        "type": "checkbox"
+      },
+      {
+        "id": "infection",
+        "label": "Respiratory infection (+17)",
+        "type": "checkbox"
+      },
+      {
+        "id": "anemia",
+        "label": "Anemia Hb<100 g/L (+11)",
+        "type": "checkbox"
+      },
+      {
+        "id": "incision",
+        "label": "Incision type",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Peripheral (0)"
+          },
+          {
+            "value": "15",
+            "label": "Upper laparotomy (15)"
+          },
+          {
+            "value": "24",
+            "label": "Thoraco-/laparotomy (24)"
+          }
+        ]
+      },
+      {
+        "id": "duration",
+        "label": "Duration >2hr (+16)",
+        "type": "checkbox"
+      },
+      {
+        "id": "emergency",
+        "label": "Emergency (+8)",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "gupta",
+    "name": "Gupta MICA",
+    "category": "Surgery",
+    "desc": "Perioperative MI/arrest",
+    "fields": [
+      {
+        "id": "age",
+        "label": "Age",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "<45 (0)"
+          },
+          {
+            "value": "3",
+            "label": "45-54 (3)"
+          },
+          {
+            "value": "6",
+            "label": "55-64 (6)"
+          },
+          {
+            "value": "9",
+            "label": "65-74 (9)"
+          },
+          {
+            "value": "12",
+            "label": "≥75 (12)"
+          }
+        ]
+      },
+      {
+        "id": "func",
+        "label": "Functional status",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Independent (0)"
+          },
+          {
+            "value": "7",
+            "label": "Partially dependent (7)"
+          },
+          {
+            "value": "14",
+            "label": "Fully dependent (14)"
+          }
+        ]
+      },
+      {
+        "id": "creat",
+        "label": "Creatinine >133 µmol/L (+6)",
+        "type": "checkbox"
+      },
+      {
+        "id": "asa",
+        "label": "ASA ≥3 (+5)",
+        "type": "checkbox"
+      },
+      {
+        "id": "surgery",
+        "label": "Surgery type",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Other (0)"
+          },
+          {
+            "value": "3",
+            "label": "GI (3)"
+          },
+          {
+            "value": "5",
+            "label": "Orthopedics (5)"
+          },
+          {
+            "value": "6",
+            "label": "Thoracic (6)"
+          },
+          {
+            "value": "8",
+            "label": "Vascular (8)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ciwa",
+    "name": "CIWA-Ar",
+    "category": "Psychiatry",
+    "desc": "Alcohol withdrawal syndrome",
+    "fields": [
+      {
+        "id": "nausea",
+        "label": "Nausea/vomiting",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "None (0)"
+          },
+          {
+            "value": "1",
+            "label": "Mild (1)"
+          },
+          {
+            "value": "4",
+            "label": "Moderate (4)"
+          },
+          {
+            "value": "7",
+            "label": "Severe (7)"
+          }
+        ]
+      },
+      {
+        "id": "tremor",
+        "label": "Tremor",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "None (0)"
+          },
+          {
+            "value": "1",
+            "label": "Not visible (1)"
+          },
+          {
+            "value": "4",
+            "label": "Moderate (4)"
+          },
+          {
+            "value": "7",
+            "label": "Severe (7)"
+          }
+        ]
+      },
+      {
+        "id": "sweat",
+        "label": "Sweating",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "None (0)"
+          },
+          {
+            "value": "1",
+            "label": "Moist palms (1)"
+          },
+          {
+            "value": "4",
+            "label": "Beads on forehead (4)"
+          },
+          {
+            "value": "7",
+            "label": "Drenching (7)"
+          }
+        ]
+      },
+      {
+        "id": "anxiety",
+        "label": "Anxiety",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "None (0)"
+          },
+          {
+            "value": "1",
+            "label": "Mild (1)"
+          },
+          {
+            "value": "4",
+            "label": "Moderate (4)"
+          },
+          {
+            "value": "7",
+            "label": "Panic (7)"
+          }
+        ]
+      },
+      {
+        "id": "agitation",
+        "label": "Agitation",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Normal (0)"
+          },
+          {
+            "value": "1",
+            "label": "Restlessness (1)"
+          },
+          {
+            "value": "4",
+            "label": "Moderate (4)"
+          },
+          {
+            "value": "7",
+            "label": "Severe (7)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "blatchford",
+    "name": "Glasgow-Blatchford",
+    "category": "Gastroenterology",
+    "desc": "GI bleeding risk",
+    "fields": [
+      {
+        "id": "urea",
+        "label": "BUN (mmol/L)",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "<6.5 (0)"
+          },
+          {
+            "value": "2",
+            "label": "6.5-8 (2)"
+          },
+          {
+            "value": "3",
+            "label": "8-10 (3)"
+          },
+          {
+            "value": "4",
+            "label": "10-25 (4)"
+          },
+          {
+            "value": "6",
+            "label": "≥25 (6)"
+          }
+        ]
+      },
+      {
+        "id": "hb",
+        "label": "Hemoglobin",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "M≥130, F≥120 (0)"
+          },
+          {
+            "value": "1",
+            "label": "M120-130, F100-120 (1)"
+          },
+          {
+            "value": "3",
+            "label": "M100-120 (3)"
+          },
+          {
+            "value": "6",
+            "label": "M<100, F<100 (6)"
+          }
+        ]
+      },
+      {
+        "id": "sbp",
+        "label": "SBP <100 (+3)",
+        "type": "checkbox"
+      },
+      {
+        "id": "hr",
+        "label": "HR >100 (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "melena",
+        "label": "Melena (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "syncope",
+        "label": "Syncope (+2)",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "mews",
+    "name": "MEWS",
+    "category": "Critical Care",
+    "desc": "Early warning score",
+    "fields": [
+      {
+        "id": "sbp",
+        "label": "SBP",
+        "type": "select",
+        "options": [
+          {
+            "value": "3",
+            "label": "<70 (3)"
+          },
+          {
+            "value": "2",
+            "label": "71-80 (2)"
+          },
+          {
+            "value": "1",
+            "label": "81-100 (1)"
+          },
+          {
+            "value": "0",
+            "label": "101-199 (0)"
+          },
+          {
+            "value": "2",
+            "label": "≥200 (2)"
+          }
+        ]
+      },
+      {
+        "id": "hr",
+        "label": "HR",
+        "type": "select",
+        "options": [
+          {
+            "value": "2",
+            "label": "<40 (2)"
+          },
+          {
+            "value": "1",
+            "label": "41-50 (1)"
+          },
+          {
+            "value": "0",
+            "label": "51-100 (0)"
+          },
+          {
+            "value": "1",
+            "label": "101-110 (1)"
+          },
+          {
+            "value": "2",
+            "label": "111-129 (2)"
+          },
+          {
+            "value": "3",
+            "label": "≥130 (3)"
+          }
+        ]
+      },
+      {
+        "id": "rr",
+        "label": "RR",
+        "type": "select",
+        "options": [
+          {
+            "value": "2",
+            "label": "<9 (2)"
+          },
+          {
+            "value": "0",
+            "label": "9-14 (0)"
+          },
+          {
+            "value": "1",
+            "label": "15-20 (1)"
+          },
+          {
+            "value": "2",
+            "label": "21-29 (2)"
+          },
+          {
+            "value": "3",
+            "label": "≥30 (3)"
+          }
+        ]
+      },
+      {
+        "id": "temp",
+        "label": "Temperature",
+        "type": "select",
+        "options": [
+          {
+            "value": "2",
+            "label": "<35°C (2)"
+          },
+          {
+            "value": "0",
+            "label": "35-38.4°C (0)"
+          },
+          {
+            "value": "2",
+            "label": "≥38.5°C (2)"
+          }
+        ]
+      },
+      {
+        "id": "avpu",
+        "label": "AVPU",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Alert (0)"
+          },
+          {
+            "value": "1",
+            "label": "Voice (1)"
+          },
+          {
+            "value": "2",
+            "label": "Pain (2)"
+          },
+          {
+            "value": "3",
+            "label": "Unresponsive (3)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "maintenance_fluids",
+    "name": "Maintenance fluids",
+    "category": "Pediatrics",
+    "desc": "Fluid calculation (4-2-1)",
+    "fields": [
+      {
+        "id": "weight",
+        "label": "Weight",
+        "type": "number",
+        "unit": "kg"
+      }
+    ]
+  },
+  {
+    "id": "ideal_weight",
+    "name": "Ideal body weight",
+    "category": "General",
+    "desc": "Devine formula",
+    "fields": [
+      {
+        "id": "height",
+        "label": "Height",
+        "type": "number",
+        "unit": "cm"
+      },
+      {
+        "id": "sex",
+        "label": "Sex",
+        "type": "select",
+        "options": [
+          {
+            "value": "male",
+            "label": "Male"
+          },
+          {
+            "value": "female",
+            "label": "Female"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "corrca",
+    "name": "Corrected Ca",
+    "category": "Nephrology",
+    "desc": "Ca correction for albumin",
+    "fields": [
+      {
+        "id": "ca",
+        "label": "Calcium",
+        "type": "number",
+        "unit": "mg/dL"
+      },
+      {
+        "id": "alb",
+        "label": "Albumin",
+        "type": "number",
+        "unit": "g/dL"
+      }
+    ]
+  },
+  {
+    "id": "sodium_deficit",
+    "name": "Sodium deficit",
+    "category": "Nephrology",
+    "desc": "Na deficit calculation",
+    "fields": [
+      {
+        "id": "weight",
+        "label": "Weight",
+        "type": "number",
+        "unit": "kg"
+      },
+      {
+        "id": "currentNa",
+        "label": "Current Na",
+        "type": "number",
+        "unit": "mmol/L"
+      },
+      {
+        "id": "targetNa",
+        "label": "Target Na",
+        "type": "number",
+        "unit": "mmol/L"
+      }
+    ]
+  },
+  {
+    "id": "apache2",
+    "name": "APACHE II",
+    "category": "Critical Care",
+    "desc": "ICU prognosis",
+    "fields": [
+      {
+        "id": "temp",
+        "label": "Temperature (°C)",
+        "type": "number"
+      },
+      {
+        "id": "map",
+        "label": "MAP",
+        "type": "number",
+        "unit": "mmHg"
+      },
+      {
+        "id": "hr",
+        "label": "HR",
+        "type": "number"
+      },
+      {
+        "id": "rr",
+        "label": "RR",
+        "type": "number"
+      },
+      {
+        "id": "gcs",
+        "label": "GCS",
+        "type": "number"
+      },
+      {
+        "id": "age",
+        "label": "Age",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "id": "waterlow",
+    "name": "Waterlow",
+    "category": "Pediatrics",
+    "desc": "Pediatric nutritional assessment",
+    "fields": [
+      {
+        "id": "weight",
+        "label": "Weight",
+        "type": "number",
+        "unit": "kg"
+      },
+      {
+        "id": "expectedWeight",
+        "label": "Expected weight for height",
+        "type": "number",
+        "unit": "kg"
+      }
+    ]
+  },
+  {
+    "id": "egfr_child",
+    "name": "Schwartz GFR",
+    "category": "Pediatrics",
+    "desc": "Pediatric GFR",
+    "fields": [
+      {
+        "id": "height",
+        "label": "Height",
+        "type": "number",
+        "unit": "cm"
+      },
+      {
+        "id": "creat",
+        "label": "Creatinine",
+        "type": "number",
+        "unit": "mg/dL"
+      }
+    ]
+  },
+  {
+    "id": "maddreys",
+    "name": "Maddrey DF",
+    "category": "Gastroenterology",
+    "desc": "Alcoholic hepatitis",
+    "fields": [
+      {
+        "id": "pt",
+        "label": "Patient PT",
+        "type": "number",
+        "unit": "sec"
+      },
+      {
+        "id": "ptControl",
+        "label": "Control PT",
+        "type": "number",
+        "unit": "sec"
+      },
+      {
+        "id": "bili",
+        "label": "Bilirubin",
+        "type": "number",
+        "unit": "mg/dL"
+      }
+    ]
+  },
+  {
+    "id": "possum",
+    "name": "P-POSSUM",
+    "category": "Surgery",
+    "desc": "Preoperative mortality",
+    "fields": [
+      {
+        "id": "age",
+        "label": "Age",
+        "type": "select",
+        "options": [
+          {
+            "value": "1",
+            "label": "≤60 (1)"
+          },
+          {
+            "value": "2",
+            "label": "61-70 (2)"
+          },
+          {
+            "value": "4",
+            "label": ">70 (4)"
+          }
+        ]
+      },
+      {
+        "id": "cardiac",
+        "label": "Heart",
+        "type": "select",
+        "options": [
+          {
+            "value": "1",
+            "label": "Normal (1)"
+          },
+          {
+            "value": "2",
+            "label": "IHD (2)"
+          },
+          {
+            "value": "4",
+            "label": "CHF/MI<6mo (4)"
+          },
+          {
+            "value": "8",
+            "label": "Pulmonary edema (8)"
+          }
+        ]
+      },
+      {
+        "id": "resp",
+        "label": "Respiration",
+        "type": "select",
+        "options": [
+          {
+            "value": "1",
+            "label": "Normal (1)"
+          },
+          {
+            "value": "2",
+            "label": "Dyspnea (2)"
+          },
+          {
+            "value": "4",
+            "label": "COPD (4)"
+          },
+          {
+            "value": "8",
+            "label": "Fibrosis (8)"
+          }
+        ]
+      },
+      {
+        "id": "sbp",
+        "label": "SBP",
+        "type": "select",
+        "options": [
+          {
+            "value": "1",
+            "label": "110-130 (1)"
+          },
+          {
+            "value": "2",
+            "label": "131-170 (2)"
+          },
+          {
+            "value": "4",
+            "label": ">170/<90 (4)"
+          }
+        ]
+      },
+      {
+        "id": "hr",
+        "label": "HR",
+        "type": "select",
+        "options": [
+          {
+            "value": "1",
+            "label": "50-80 (1)"
+          },
+          {
+            "value": "2",
+            "label": "81-100 (2)"
+          },
+          {
+            "value": "4",
+            "label": "<50/>100 (4)"
+          }
+        ]
+      },
+      {
+        "id": "gcs",
+        "label": "GCS",
+        "type": "select",
+        "options": [
+          {
+            "value": "1",
+            "label": "15 (1)"
+          },
+          {
+            "value": "2",
+            "label": "12-14 (2)"
+          },
+          {
+            "value": "4",
+            "label": "9-11 (4)"
+          },
+          {
+            "value": "8",
+            "label": "<9 (8)"
+          }
+        ]
+      },
+      {
+        "id": "surgery",
+        "label": "Surgery severity",
+        "type": "select",
+        "options": [
+          {
+            "value": "2",
+            "label": "Minor (2)"
+          },
+          {
+            "value": "4",
+            "label": "Medium (4)"
+          },
+          {
+            "value": "8",
+            "label": "Major (8)"
+          },
+          {
+            "value": "16",
+            "label": "Extensive (16)"
+          }
+        ]
+      },
+      {
+        "id": "urgency",
+        "label": "Urgency",
+        "type": "select",
+        "options": [
+          {
+            "value": "1",
+            "label": "Elective (1)"
+          },
+          {
+            "value": "4",
+            "label": "Emergency (4)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lvef",
+    "name": "LV Ejection Fraction",
+    "category": "Cardiology",
+    "desc": "Systolic function",
+    "fields": [
+      {
+        "id": "edv",
+        "label": "EDV",
+        "type": "number",
+        "unit": "mL"
+      },
+      {
+        "id": "esv",
+        "label": "ESV",
+        "type": "number",
+        "unit": "mL"
+      }
+    ]
+  },
+  {
+    "id": "ascvd",
+    "name": "ASCVD Risk",
+    "category": "Cardiology",
+    "desc": "10-year CVD risk (simplified)",
+    "fields": [
+      {
+        "id": "age",
+        "label": "Age",
+        "type": "number"
+      },
+      {
+        "id": "sbp",
+        "label": "SBP",
+        "type": "number",
+        "unit": "mmHg"
+      },
+      {
+        "id": "chol",
+        "label": "Total cholesterol",
+        "type": "number",
+        "unit": "mg/dL"
+      },
+      {
+        "id": "hdl",
+        "label": "HDL",
+        "type": "number",
+        "unit": "mg/dL"
+      },
+      {
+        "id": "smoker",
+        "label": "Smoking",
+        "type": "checkbox"
+      },
+      {
+        "id": "dm",
+        "label": "Diabetes",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "rvsp",
+    "name": "RVSP",
+    "category": "Cardiology",
+    "desc": "RV systolic pressure",
+    "fields": [
+      {
+        "id": "trVel",
+        "label": "TR velocity",
+        "type": "number",
+        "unit": "m/s"
+      },
+      {
+        "id": "rap",
+        "label": "RAP",
+        "type": "number",
+        "unit": "mmHg"
+      }
+    ]
+  },
+  {
+    "id": "caprini",
+    "name": "Caprini",
+    "category": "Surgery",
+    "desc": "VTE risk (venous complications)",
+    "fields": [
+      {
+        "id": "age40",
+        "label": "Age ≥40 y.o. (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "immob",
+        "label": "Bed rest >72h (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "plannedSurgery",
+        "label": "Elective laparoscopic surgery (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "majorSurgery60d",
+        "label": "Major surgery in last 60 days (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "inflammatory",
+        "label": "Acute vein inflammation/MI (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "heartFailure",
+        "label": "Heart failure (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "respFailure",
+        "label": "Respiratory failure (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "infection",
+        "label": "Severe infection (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "obesity",
+        "label": "BMI ≥25 (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "pregnancy",
+        "label": "Pregnancy/postpartum (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "ocp",
+        "label": "OCP/HRT (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "varicose",
+        "label": "Varicose veins (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "arthroscopy",
+        "label": "Arthroscopy (+2)",
+        "type": "checkbox"
+      },
+      {
+        "id": "cancer",
+        "label": "Active cancer (+2)",
+        "type": "checkbox"
+      },
+      {
+        "id": "previousVTE",
+        "label": "Prior VTE (+2)",
+        "type": "checkbox"
+      },
+      {
+        "id": "familyVTE",
+        "label": "Family thrombophilia (+2)",
+        "type": "checkbox"
+      },
+      {
+        "id": "sepsis",
+        "label": "Sepsis (+2)",
+        "type": "checkbox"
+      },
+      {
+        "id": "inflammatoryBowel",
+        "label": "UC/CD (+2)",
+        "type": "checkbox"
+      },
+      {
+        "id": "fracture",
+        "label": "Lower limb fracture (+3)",
+        "type": "checkbox"
+      },
+      {
+        "id": "stroke",
+        "label": "Acute ischemic stroke (+3)",
+        "type": "checkbox"
+      },
+      {
+        "id": "dvtHistory30d",
+        "label": "VTE in last 30 days (+3)",
+        "type": "checkbox"
+      },
+      {
+        "id": "hipKneeSurgery",
+        "label": "Hip/knee arthroplasty (+5)",
+        "type": "checkbox"
+      },
+      {
+        "id": "majorTrauma",
+        "label": "Major trauma (+5)",
+        "type": "checkbox"
+      },
+      {
+        "id": "spinalCord",
+        "label": "Spinal cord injury (+5)",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "padua",
+    "name": "Padua",
+    "category": "Internal medicine",
+    "desc": "VTE risk in hospitalized patients",
+    "fields": [
+      {
+        "id": "activeCancer",
+        "label": "Active cancer (+3)",
+        "type": "checkbox"
+      },
+      {
+        "id": "immobility",
+        "label": "Immobilization ≥3 days (+3)",
+        "type": "checkbox"
+      },
+      {
+        "id": "prevVTE",
+        "label": "Prior VTE (+3)",
+        "type": "checkbox"
+      },
+      {
+        "id": "thrombophilia",
+        "label": "Thrombophilia (+3)",
+        "type": "checkbox"
+      },
+      {
+        "id": "traumaSurgery",
+        "label": "Trauma/surgery (+2)",
+        "type": "checkbox"
+      },
+      {
+        "id": "age70",
+        "label": "Age ≥70 (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "hf",
+        "label": "CHF/respiratory failure (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "acuteInf",
+        "label": "Acute infection (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "acuteMI",
+        "label": "Acute MI (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "obesity",
+        "label": "BMI ≥30 (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "pregnancy",
+        "label": "Pregnancy/OCP (+1)",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "abcd2",
+    "name": "ABCD²",
+    "category": "Neurology",
+    "desc": "Stroke risk after TIA",
+    "fields": [
+      {
+        "id": "age60",
+        "label": "Age ≥60 (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "bp140",
+        "label": "SBP ≥140 (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "clinical",
+        "label": "Clinical features",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "Other (0)"
+          },
+          {
+            "value": "1",
+            "label": "Speech without weakness (1)"
+          },
+          {
+            "value": "2",
+            "label": "Unilateral weakness (2)"
+          }
+        ]
+      },
+      {
+        "id": "duration",
+        "label": "Duration",
+        "type": "select",
+        "options": [
+          {
+            "value": "0",
+            "label": "<10 min (0)"
+          },
+          {
+            "value": "1",
+            "label": "10-59 min (1)"
+          },
+          {
+            "value": "2",
+            "label": "≥60 min (2)"
+          }
+        ]
+      },
+      {
+        "id": "diabetes",
+        "label": "Diabetes mellitus (+1)",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "fib4",
+    "name": "FIB-4",
+    "category": "Gastroenterology",
+    "desc": "Liver fibrosis",
+    "fields": [
+      {
+        "id": "age",
+        "label": "Age",
+        "type": "number",
+        "unit": "y.o."
+      },
+      {
+        "id": "ast",
+        "label": "AST",
+        "type": "number",
+        "unit": "U/L"
+      },
+      {
+        "id": "alt",
+        "label": "ALT",
+        "type": "number",
+        "unit": "U/L"
+      },
+      {
+        "id": "platelets",
+        "label": "Platelets",
+        "type": "number",
+        "unit": "×10⁹/L"
+      }
+    ]
+  },
+  {
+    "id": "cockcroft",
+    "name": "Creatinine clearance (Cockcroft-Gault)",
+    "category": "Nephrology",
+    "desc": "Kidney function",
+    "fields": [
+      {
+        "id": "age",
+        "label": "Age",
+        "type": "number",
+        "unit": "y.o."
+      },
+      {
+        "id": "weight",
+        "label": "Weight",
+        "type": "number",
+        "unit": "kg"
+      },
+      {
+        "id": "creat",
+        "label": "Creatinine",
+        "type": "number",
+        "unit": "µmol/L"
+      },
+      {
+        "id": "sex",
+        "label": "Sex",
+        "type": "select",
+        "options": [
+          {
+            "value": "male",
+            "label": "Male"
+          },
+          {
+            "value": "female",
+            "label": "Female"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ldl",
+    "name": "LDL Calculation",
+    "category": "Cardiology",
+    "desc": "Friedewald formula",
+    "fields": [
+      {
+        "id": "total",
+        "label": "Total cholesterol",
+        "type": "number",
+        "unit": "mg/dL"
+      },
+      {
+        "id": "hdl",
+        "label": "HDL",
+        "type": "number",
+        "unit": "mg/dL"
+      },
+      {
+        "id": "tg",
+        "label": "Triglycerides",
+        "type": "number",
+        "unit": "mg/dL"
+      }
+    ]
+  },
+  {
+    "id": "stopbang",
+    "name": "STOP-BANG",
+    "category": "Pulmonology",
+    "desc": "Sleep apnea screening",
+    "fields": [
+      {
+        "id": "snore",
+        "label": "Snoring (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "tired",
+        "label": "Fatigue (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "observed",
+        "label": "Observed apnea (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "bp",
+        "label": "HTN (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "bmi35",
+        "label": "BMI ≥35 (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "age50",
+        "label": "Age ≥50 (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "neck",
+        "label": "Neck circumference ≥40 cm (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "male",
+        "label": "Male sex (+1)",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "alvarado",
+    "name": "Alvarado",
+    "category": "Surgery",
+    "desc": "Acute appendicitis",
+    "fields": [
+      {
+        "id": "migratory",
+        "label": "Migratory pain (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "anorexia",
+        "label": "Anorexia (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "nausea",
+        "label": "Nausea/vomiting (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "tenderness",
+        "label": "RLQ tenderness (+2)",
+        "type": "checkbox"
+      },
+      {
+        "id": "rebound",
+        "label": "Rebound tenderness (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "fever",
+        "label": "Temperature >37.3°C (+1)",
+        "type": "checkbox"
+      },
+      {
+        "id": "leukocytosis",
+        "label": "Leukocytosis (+2)",
+        "type": "checkbox"
+      },
+      {
+        "id": "shift",
+        "label": "Left shift (+1)",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "psi",
+    "name": "PSI/PORT",
+    "category": "Pulmonology",
+    "desc": "Pneumonia severity (PSI/PORT)",
+    "fields": [
+      {
+        "id": "age",
+        "label": "Age",
+        "type": "number"
+      },
+      {
+        "id": "male",
+        "label": "Male sex (+10)",
+        "type": "checkbox"
+      },
+      {
+        "id": "nursing",
+        "label": "Nursing home resident (+10)",
+        "type": "checkbox"
+      },
+      {
+        "id": "cancer",
+        "label": "Oncology (+30)",
+        "type": "checkbox"
+      },
+      {
+        "id": "liver",
+        "label": "Liver disease (+20)",
+        "type": "checkbox"
+      },
+      {
+        "id": "chf",
+        "label": "CHF (+10)",
+        "type": "checkbox"
+      },
+      {
+        "id": "renal",
+        "label": "Renal disease (+10)",
+        "type": "checkbox"
+      },
+      {
+        "id": "stroke",
+        "label": "Stroke (+10)",
+        "type": "checkbox"
+      },
+      {
+        "id": "altered",
+        "label": "Confusion (+20)",
+        "type": "checkbox"
+      },
+      {
+        "id": "rr30",
+        "label": "RR ≥30 (+20)",
+        "type": "checkbox"
+      },
+      {
+        "id": "sbp90",
+        "label": "SBP <90 (+30)",
+        "type": "checkbox"
+      },
+      {
+        "id": "temp35",
+        "label": "Temp <35°C (+15)",
+        "type": "checkbox"
+      },
+      {
+        "id": "bun30",
+        "label": "BUN ≥30 mg/dL (+20)",
+        "type": "checkbox"
+      },
+      {
+        "id": "na130",
+        "label": "Na <130 (+10)",
+        "type": "checkbox"
+      },
+      {
+        "id": "glu250",
+        "label": "Glucose ≥250 (+10)",
+        "type": "checkbox"
+      },
+      {
+        "id": "pao260",
+        "label": "PaO2 <60 (+10)",
+        "type": "checkbox"
+      },
+      {
+        "id": "ph735",
+        "label": "pH <7.35 (+30)",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "freeWaterDeficit",
+    "name": "Free water deficit",
+    "category": "Nephrology",
+    "desc": "In hypernatremia",
+    "fields": [
+      {
+        "id": "weight",
+        "label": "Weight",
+        "type": "number",
+        "unit": "kg"
+      },
+      {
+        "id": "na",
+        "label": "Sodium",
+        "type": "number",
+        "unit": "mmol/L"
+      },
+      {
+        "id": "sex",
+        "label": "Sex",
+        "type": "select",
+        "options": [
+          {
+            "value": "male",
+            "label": "Male"
+          },
+          {
+            "value": "female",
+            "label": "Female"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sodiumCorrectionHyperglycemia",
+    "name": "Na correction in hyperglycemia",
+    "category": "Nephrology",
+    "desc": "True sodium",
+    "fields": [
+      {
+        "id": "na",
+        "label": "Sodium",
+        "type": "number",
+        "unit": "mmol/L"
+      },
+      {
+        "id": "glucose",
+        "label": "Glucose",
+        "type": "number",
+        "unit": "mg/dL"
+      }
+    ]
+  },
+  {
+    "id": "abg",
+    "name": "ABG Analyzer",
+    "category": "Critical Care",
+    "desc": "ABG interpretation",
+    "fields": [
+      {
+        "id": "ph",
+        "label": "pH",
+        "type": "number"
+      },
+      {
+        "id": "pco2",
+        "label": "PaCO2",
+        "type": "number",
+        "unit": "mmHg"
+      },
+      {
+        "id": "hco3",
+        "label": "HCO3",
+        "type": "number",
+        "unit": "mmol/L"
+      }
+    ]
+  },
+  {
+    "id": "serumOsmolality",
+    "name": "Serum osmolality",
+    "category": "Nephrology",
+    "desc": "Osmolality calculation",
+    "fields": [
+      {
+        "id": "na",
+        "label": "Sodium",
+        "type": "number",
+        "unit": "mmol/L"
+      },
+      {
+        "id": "glu",
+        "label": "Glucose",
+        "type": "number",
+        "unit": "mg/dL"
+      },
+      {
+        "id": "bun",
+        "label": "BUN",
+        "type": "number",
+        "unit": "mg/dL"
+      },
+      {
+        "id": "etoh",
+        "label": "Ethanol (opt.)",
+        "type": "number",
+        "unit": "mg/dL"
+      }
+    ]
+  },
+  {
+    "id": "steroidConversion",
+    "name": "Steroid conversion",
+    "category": "Endocrinology",
+    "desc": "Glucocorticoid equivalents",
+    "fields": [
+      {
+        "id": "from",
+        "label": "Source drug",
+        "type": "select",
+        "options": [
+          {
+            "value": "hydrocortisone",
+            "label": "Hydrocortisone"
+          },
+          {
+            "value": "prednisone",
+            "label": "Prednisone"
+          },
+          {
+            "value": "methylpred",
+            "label": "Methylprednisolone"
+          },
+          {
+            "value": "dexamethasone",
+            "label": "Dexamethasone"
+          }
+        ]
+      },
+      {
+        "id": "dose",
+        "label": "Dose",
+        "type": "number",
+        "unit": "mg"
+      }
+    ]
+  },
+  {
+    "id": "mme",
+    "name": "Morphine MME",
+    "category": "Anesthesiology",
+    "desc": "Morphine equivalents",
+    "fields": [
+      {
+        "id": "drug",
+        "label": "Opioid",
+        "type": "select",
+        "options": [
+          {
+            "value": "morphine",
+            "label": "Morphine"
+          },
+          {
+            "value": "oxycodone",
+            "label": "Oxycodone"
+          },
+          {
+            "value": "hydromorphone",
+            "label": "Hydromorphone"
+          },
+          {
+            "value": "fentanyl",
+            "label": "Fentanyl (mcg/day)"
+          }
+        ]
+      },
+      {
+        "id": "dose",
+        "label": "Daily dose",
+        "type": "number"
+      }
+    ]
+  },
+  {
+    "id": "pecarn",
+    "name": "PECARN (pediatric)",
+    "category": "Pediatrics",
+    "desc": "Head trauma in children",
+    "fields": [
+      {
+        "id": "age",
+        "label": "Age",
+        "type": "select",
+        "options": [
+          {
+            "value": "young",
+            "label": "<2 y.o."
+          },
+          {
+            "value": "old",
+            "label": "≥2 y.o."
+          }
+        ]
+      },
+      {
+        "id": "gcs",
+        "label": "GCS <15",
+        "type": "checkbox"
+      },
+      {
+        "id": "scalp",
+        "label": "Scalp hematoma",
+        "type": "checkbox"
+      },
+      {
+        "id": "vomit",
+        "label": "Vomiting",
+        "type": "checkbox"
+      },
+      {
+        "id": "seizure",
+        "label": "Seizure",
+        "type": "checkbox"
+      },
+      {
+        "id": "loss",
+        "label": "Loss of consciousness",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "canadianCT",
+    "name": "Canadian CT Head Rule",
+    "category": "Neurology",
+    "desc": "Head trauma (adults)",
+    "fields": [
+      {
+        "id": "gcs",
+        "label": "GCS <15 at 2h",
+        "type": "checkbox"
+      },
+      {
+        "id": "suspected",
+        "label": "Suspected fracture",
+        "type": "checkbox"
+      },
+      {
+        "id": "vomit",
+        "label": "Vomiting ≥2",
+        "type": "checkbox"
+      },
+      {
+        "id": "age65",
+        "label": "Age ≥65",
+        "type": "checkbox"
+      },
+      {
+        "id": "headInjury",
+        "label": "Injury above clavicle",
+        "type": "checkbox"
+      },
+      {
+        "id": "anticoag",
+        "label": "Anticoagulants",
+        "type": "checkbox"
+      }
+    ]
+  },
+  {
+    "id": "mdrd",
+    "name": "MDRD GFR",
+    "category": "Nephrology",
+    "desc": "Kidney function",
+    "fields": [
+      {
+        "id": "creat",
+        "label": "Creatinine",
+        "type": "number",
+        "unit": "mg/dL"
+      },
+      {
+        "id": "age",
+        "label": "Age",
+        "type": "number"
+      },
+      {
+        "id": "sex",
+        "label": "Sex",
+        "type": "select",
+        "options": [
+          {
+            "value": "male",
+            "label": "Male"
+          },
+          {
+            "value": "female",
+            "label": "Female"
+          }
+        ]
+      },
+      {
+        "id": "race",
+        "label": "Race",
+        "type": "select",
+        "options": [
+          {
+            "value": "black",
+            "label": "Black"
+          },
+          {
+            "value": "other",
+            "label": "Other"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "adjBodyWeight",
+    "name": "Adjusted Body Weight",
+    "category": "General",
+    "desc": "Adjusted body weight",
+    "fields": [
+      {
+        "id": "height",
+        "label": "Height",
+        "type": "number",
+        "unit": "cm"
+      },
+      {
+        "id": "actual",
+        "label": "Actual weight",
+        "type": "number",
+        "unit": "kg"
+      },
+      {
+        "id": "sex",
+        "label": "Sex",
+        "type": "select",
+        "options": [
+          {
+            "value": "male",
+            "label": "Male"
+          },
+          {
+            "value": "female",
+            "label": "Female"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sodiumCorrectionRate",
+    "name": "Na correction rate",
+    "category": "Nephrology",
+    "desc": "Hypo-/hypernatremia",
+    "fields": [
+      {
+        "id": "current",
+        "label": "Current Na",
+        "type": "number",
+        "unit": "mmol/L"
+      },
+      {
+        "id": "target",
+        "label": "Target Na",
+        "type": "number",
+        "unit": "mmol/L"
+      },
+      {
+        "id": "hours",
+        "label": "Hours",
+        "type": "number",
+        "unit": "hr"
+      }
+    ]
+  },
+  {
+    "id": "pregnancyDueDate",
+    "name": "Due date",
+    "category": "Obstetrics",
+    "desc": "Naegele's rule",
+    "fields": [
+      {
+        "id": "lmp",
+        "label": "First day of last menstrual period",
+        "type": "date"
+      }
+    ]
+  }
+]

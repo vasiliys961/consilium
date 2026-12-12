@@ -1,3 +1,4 @@
+import {dicomSeriesMembers,finderMetadata} from '../intake/archive-path.ts';
 import { catalogZip } from "../intake/zip.ts";
 import { dicomLabel, parseDicom, type DicomWindow } from "./dicom.ts";
 
@@ -38,10 +39,10 @@ export function readSeries(
 }
 
 export async function openDicomSeries(bytes: Uint8Array): Promise<OpenedSeries | ClosedSeries | null> {
-  const entries = catalogZip(bytes);
-  if (!entries.length) return null;
-  const slices = entries.filter((entry) => /\.(dcm|dicom)$/i.test(entry.name));
-  if (slices.length < 2 || slices.length !== entries.length) return null;
+  const entries = catalogZip(bytes, "full");
+  if (!dicomSeriesMembers(entries)) return null;
+  const slices = entries.filter((entry) => !finderMetadata(entry.name));
+  if (slices.length < 2) return null;
   for (const slice of slices) {
     const data = await slice.open(SLICE_LIMIT);
     if (!data) continue;

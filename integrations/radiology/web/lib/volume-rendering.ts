@@ -36,7 +36,7 @@ export function getVolumeScalarRange(volume: VolumeIntensitySource): [number, nu
 }
 
 export type VolumeRenderMode = "composite" | "mip";
-export type VolumePalette = "neutral" | "cool";
+export type VolumePalette = "neutral" | "cool" | "spectrum";
 export type VolumeRenderQuality = "economy" | "balanced" | "fine";
 export type OpacityNode = [intensity: number, alpha: number];
 export type ColorNode = [intensity: number, red: number, green: number, blue: number];
@@ -69,9 +69,28 @@ export function buildVolumeTransfer(range: readonly [number, number], thresholdP
   transfer.opacity = transfer.opacity.filter(([x], i, nodes) => i === 0 || x > nodes[i - 1][0]);
   transfer.color = transfer.color.filter(([x], i, nodes) => i === 0 || x > nodes[i - 1][0]);
   if (palette === "neutral") transfer.color = transfer.color.map(([x, , g]) => [x, g, g, g]);
+  if (palette === "spectrum") {
+    const spectrum: ColorNode[] = [
+      [lo, 0, 0, 0],
+      [edge, 0.11, 0.06, 0.30],
+      [x2, 0.15, 0.48, 0.76],
+      [hi, 1, 0.91, 0.43],
+    ];
+    transfer.color = spectrum.filter((node, i, nodes) => i === 0 || node[0] > nodes[i - 1][0]);
+  }
   return transfer;
 }
 
+/** CT display preset. Suppresses external air and high-density structures. */
+export function buildLungVolumeTransfer(opacityPercent: number, palette: VolumePalette): VolumeTransfer {
+  const transfer = buildVolumeTransfer([-1000, -350], 0, opacityPercent, palette);
+  const opacity = Math.max(0.05, Math.min(1, opacityPercent / 100));
+  transfer.opacity = [
+    [-1100, 0], [-985, 0], [-950, opacity * 0.015], [-820, opacity * 0.06],
+    [-675, opacity * 0.16], [-500, opacity * 0.30], [-350, opacity * 0.05], [-250, 0],
+  ];
+  return transfer;
+}
 /** Ray sampling only: does not resample the volume or create anatomical detail. */
 export function getVolumeSampling(spacing: readonly number[], dimensions: readonly number[], quality: VolumeRenderQuality) {
   if (spacing.length !== 3 || dimensions.length !== 3 ||

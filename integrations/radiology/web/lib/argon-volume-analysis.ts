@@ -54,8 +54,8 @@ export async function analyzeVolumeWithArgon(raw:unknown,call:VolumeGeminiBatchC
  }
  signal?.throwIfAborted();
  if(primary.secondOpinion.status==='completed')return primary;
- const reason=forceOpus?'physician':primary.materialConflicts.length?'material_conflict':null;
- if(!reason)return primary;
+ if(!forceOpus)return primary;
+ const reason='physician';
  if(!normalized)return {...primary,secondOpinion:{status:'unavailable',reason},limitations:[...primary.limitations,'Opus не запущен: исходные изображения для независимой проверки не переданы.']};
  try{
   // Intentionally no Argon/Flash findings or diagnosis in this independent image call.

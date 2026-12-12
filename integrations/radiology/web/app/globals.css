@@ -24,3 +24,18 @@ body { margin: 0; }
 .reviewed-study summary{cursor:pointer;font-weight:600}
 .reviewed-study small{display:block;font-weight:400}
 .reviewed-study [aria-label="Срезы для проверки"]{padding:12px 16px;margin:14px 0;background:#f3f8fa;border-radius:9px}
+
+.study-progress {
+  margin-block: 14px;
+  padding: 14px 16px;
+  border: 1px solid #94b9b3;
+  border-inline-start: 4px solid #13746b;
+  border-radius: 8px;
+  background: #edf8f6;
+  color: #163932;
+}
+.study-progress[data-stage="interrupted"] { border-inline-start-color: #a44339; background: #fff4f1; }
+.study-progress-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-variant-numeric: tabular-nums; }
+.study-progress-heading strong { font-size: 1.08em; }
+.study-progress progress { display: block; width: 100%; height: 1.1em; margin-block-start: 8px; accent-color: #13746b; }
+.study-progress p { margin: 6px 0 0; }

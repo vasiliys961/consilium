@@ -10,6 +10,7 @@ export interface ClinicalDestination{
 const rules:Array<{id:SpecialistId;label:string;test:RegExp}>= [
  {id:'cardiology',label:'Кардиология',test:/болит\s+сердц|сердечн.*бол|боль\s+(?:в|за)\s+(?:груд|грудин|сердц)|давит\s+(?:в\s+)?груд|тахикард|сердцебиен|аритми|гипертони|инфаркт|экг.*(?:вопрос|расшифр)|chest\s+(?:pain|pressure)|palpitation|arrhythm/i},
  {id:'pulmonology',label:'Пульмонология',test:/кашел|кашель|кашл|одышк|свист(?:ящ|\s+при|\s+в)|хрип|бронх|астм|пневмон|легочн|лёгочн|дыхани|wheez|cough|dyspn|breathlessness|asthma|pneumonia/i},
+ {id:'ent',label:'Оториноларингология · ЛОР',test:/(?:^|[^\p{L}])(?:лор|ent)(?:$|[^\p{L}])|отоларинг|оториноларинг|отит|бол(?:ь|ит|ят).*уш|заложен.*нос|снижен.*слух|потер.*слух|ринит|синусит|тонзиллит|осипл|earache|ear pain|hearing loss|tinnitus|sinusitis|hoarseness|otorhinolaryng|耳鼻喉|耳痛|听力下降/iu},
  {id:'neurology',label:'Неврология',test:/инсульт|парез|парестез|судорог|головн.*бол|головокруж|мигрен|невропат|stroke|seizure|headache|migraine/i},
  {id:'endocrinology',label:'Эндокринология',test:/диабет|тирео|щитовид|гипогликем|гипергликем|эндокрин|glucose|diabetes|thyroid/i},
  {id:'gastroenterology',label:'Гастроэнтерология',test:/живот|желуд|печен|печён|кишеч|диаре|тошнот|рвот|изжог|панкреат|hepatitis|abdominal|diarrh|vomit/i},
