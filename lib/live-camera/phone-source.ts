@@ -1,4 +1,5 @@
-export type PhoneCredential={id:string;phoneToken:string};
+import type {CameraTransport} from './transport.ts';
+export type PhoneCredential={id:string;phoneToken:string;transport?:CameraTransport};
 /** Stop/navigation during a delayed claim or permission prompt must never revive the camera. */
 export async function claimPhoneSource(options:{claim:()=>Promise<PhoneCredential>;acquire:()=>Promise<MediaStream>;current:()=>boolean;claimed:(credential:PhoneCredential)=>void;release:(credential:PhoneCredential)=>Promise<unknown>}){
  const credential=await options.claim();

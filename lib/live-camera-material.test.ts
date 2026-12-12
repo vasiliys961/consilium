@@ -10,3 +10,9 @@ test('LC1a ten-language controls have no Russian fallback outside RU; existing c
  assert.equal(LIVE_LANGS.length,10);for(const locale of LIVE_LANGS)for(const key of ['title','startNotice','needInvite','connectedNotice','streamConsent','captureConsent','motion','helpText','quality','stopped'] as const){const text=liveCopy(locale)(key);assert.ok(text.length>0);if(locale!=='ru')assert.doesNotMatch(text,/[а-яё]/i);}
  const phone=readFileSync(new URL('../app/components/phone-import.tsx',import.meta.url),'utf8'),ultrasound=readFileSync(new URL('../app/components/ultrasound-capture.tsx',import.meta.url),'utf8');assert.doesNotMatch(phone,/live-camera/);assert.doesNotMatch(ultrasound,/live-camera/);
 });
+
+test('local HTTPS experiment retains actual encoding/transport provenance on the saved PNG',async()=>{
+ const c=newCase();c.title='SYNTHETIC local frame provenance';await persistCase(c);
+ const image=encodeDataUrl({width:2,height:2,kind:'png',data:new Uint8Array(16).fill(127)}),frame={id:crypto.randomUUID(),caseId:c.id,capturedAt:new Date().toISOString(),width:2,height:2,image,source:'synthetic-target' as const,transport:'https-frames' as const};
+ await saveLiveFrame(c.id,frame);const saved=(await readVaultCaseById(c.id))!.files[0];assert.equal(saved.liveCapture?.transport,'https-frames');assert.equal(saved.liveCapture?.sourceEncoding,'image/jpeg');assert.match(saved.intakeNote??'',/Transport: https-frames/);
+});

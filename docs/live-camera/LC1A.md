@@ -85,3 +85,12 @@ Validation for this diagnostic patch: 20 LC1a tests, TypeScript and diff check p
 Read-only network follow-up found configured system VPN connections disconnected, macOS firewall/block-all disabled, LAN/default routeen0, and visible Chrome/ChatGPT Local Network toggles enabled. No setting was changed. The underlying zero-response cause is not established. The owner was asked to decide whether to extend scope to the separately documented local HTTPS experiment; no implementation/activation before that decision.
 
 The latest standard offline root command (`npm test`) passed **1635/1635**, including20 LC tests. An additional run with the guard preloaded had1634 pass/1 fail in provider-runtime.test.ts: that test replaces fetch with a mock and requires the guard itself, so the preloaded require cache prevents its intended reinstallation. No actual provider request was made by that failed assertion, and the application runtime/guard/test source was not changed to make it pass. The standard run passed that test. Production build evidence still belongs toac25912; no new build for the diagnostic patches is claimed.
+
+
+## Owner-approved local HTTPS experiment — 12 December
+
+The owner explicitly approved the separate local HTTPS frame route and reiterated Android/Windows as equal targets. It runs only with `LC_LOCAL_FRAMES=1 npm run dev:live-camera` plus the existing HTTP-synthetic or trusted-LAN TLS configuration. Normal app defaults, Preview3207, main and the previous WebRTC evidence remain unchanged. No third-party service, dependency or model call was added.
+
+See HTTPS-FALLBACK-PROPOSAL.md for enforced limits and actual desktop browser timings. The browser→binary HTTP→JPEG decode→MediaStream→PNG→same case→reload path passed with one saved640×360 frame and no duplicate. Both Stop directions were observed, and a second pairing without still permission could display live imagery but could not capture. A regression test covers the QR scan window separately from post-claim first-frame and established-transfer deadlines. No physical Android/Windows or new iPhone success is claimed.
+
+Validation at this experiment checkpoint: **1643/1643 standard root tests**, including **28/28 LC tests**, TypeScript validation in the production build, and the default-off **production build** passed. Diff whitespace check passed. No physical phone success or certificate-free onboarding is inferred.

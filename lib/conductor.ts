@@ -39,7 +39,7 @@ export type Modality =
 export type GatewayProvider = "polza" | "openrouter" | "unconfigured";
 
 export interface CaseFile {
-  liveCapture?:{id:string;caseId:string;capturedAt:string;width:number;height:number;source:'phone-camera'|'synthetic-target';quality:'video-frame-not-original-study'};
+  liveCapture?:{transport?:'webrtc'|'https-frames';sourceEncoding?:'video'|'image/jpeg';id:string;caseId:string;capturedAt:string;width:number;height:number;source:'phone-camera'|'synthetic-target';quality:'video-frame-not-original-study'};
   referenceSource?:{title:string;url:string;year?:string;doi?:string;pmid?:string;kind:'abstract'|'excerpt';locator?:string};
   includeInAnalysis?:boolean;
   processingModule?:'radiology';

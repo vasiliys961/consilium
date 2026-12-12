@@ -1,16 +1,17 @@
-/** Isolated LC1a host. No env/key copies, media relay, external ICE, request/body logging or model API. */
+/** Isolated LC1a host. No env/key copies, cloud media, external ICE, request/body logging or model API. */
 import next from 'next';import {createServer as httpServer} from 'node:http';import {createServer as httpsServer} from 'node:https';import {readFileSync,existsSync} from 'node:fs';import {resolve} from 'node:path';
 import {fileFallbackHttp} from '../lib/live-camera/file-fallback.ts';
 import {LiveSessions} from '../lib/live-camera/session-store.ts';import {liveHttp,loopback} from '../lib/live-camera/http.ts';
+const frames=process.env.LC_LOCAL_FRAMES==='1';
 const port=Number(process.env.LC_PORT??3247),test=process.env.LC_TEST_HTTP==='1';
 if(process.env.CONSILIUM_LC1A!=='1'||!Number.isInteger(port)||port!==3247)throw Error('Use the isolated dev:live-camera script and a separate port.');
 if(existsSync(resolve('.env.local'))||existsSync(resolve('.env')))throw Error('LC1a test checkout must have no application env/key files.');
 const phoneOrigin=process.env.LC_PHONE_ORIGIN??(test?`http://127.0.0.1:${port}`:'');
 const publicUrl=new URL(phoneOrigin||'https://invalid');if(!test&&(publicUrl.protocol!=='https:'||!phoneOrigin))throw Error('Set LC_PHONE_ORIGIN to the trusted LAN HTTPS address.');
 if(publicUrl.port!==String(port)||publicUrl.pathname!=='/'||publicUrl.search||publicUrl.hash||publicUrl.username||publicUrl.password)throw Error('LC_PHONE_ORIGIN must be a bare origin on LC_PORT.');
-process.env.NEXT_PUBLIC_CONSILIUM_LC1A='1';process.env.NEXT_PUBLIC_LC_SYNTHETIC_TARGET=test?'1':'0';process.env.NEXT_TELEMETRY_DISABLED='1';
+process.env.NEXT_PUBLIC_CONSILIUM_LC1A='1';process.env.NEXT_PUBLIC_LC_LOCAL_FRAMES=frames?'1':'0';process.env.NEXT_PUBLIC_LC_SYNTHETIC_TARGET=test?'1':'0';process.env.NEXT_TELEMETRY_DISABLED='1';
 const tls=test?null:{key:readFileSync(process.env.LC_TLS_KEY??''),cert:readFileSync(process.env.LC_TLS_CERT??'')};
-const store=new LiveSessions(),hosts=[`127.0.0.1:${port}`,`localhost:${port}`,`[::1]:${port}`,publicUrl.host],api=liveHttp(store,{hosts,phoneOrigin,secure:!test,synthetic:test});
+const store=new LiveSessions(),hosts=[`127.0.0.1:${port}`,`localhost:${port}`,`[::1]:${port}`,publicUrl.host],api=liveHttp(store,{hosts,phoneOrigin,secure:!test,synthetic:test,frames});
 const fallback=fileFallbackHttp(phoneOrigin,!test);
 const app=next({dev:true,dir:process.cwd(),hostname:'127.0.0.1',port});await app.prepare();const handle=app.getRequestHandler();
 const handler=(req:import('node:http').IncomingMessage,res:import('node:http').ServerResponse)=>{
