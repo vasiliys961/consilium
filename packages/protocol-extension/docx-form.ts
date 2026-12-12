@@ -13,9 +13,9 @@ export async function fillNoteForm(bytes:Uint8Array,text:string,locale='en',slot
  if(slot===undefined&&markers.length!==1)throw Error('form_insertion_required');
  const target=slot===undefined?markers[0].index:slot;
  if(!Number.isInteger(target)||!positions.some(item=>item.index===target&&item.safe))throw Error('form_insertion_required');
- const original=[...source.matchAll(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g)][target!][0],properties=original.match(/<w:pPr\b[^>]*>[\s\S]*?<\/w:pPr>/)?.[0]??'<w:pPr></w:pPr>',runProperties=original.match(/<w:rPr\b[^>]*>[\s\S]*?<\/w:rPr>/)?.[0]??'';
+ const original=[...source.matchAll(/<w:p\b[^>]*\/>|<w:p\b[^>]*>[\s\S]*?<\/w:p>/g)][target!][0],properties=original.match(/<w:pPr\b[^>]*>[\s\S]*?<\/w:pPr>/)?.[0]??'<w:pPr></w:pPr>',runProperties=original.match(/<w:rPr\b[^>]*>[\s\S]*?<\/w:rPr>/)?.[0]??'';
  const paragraphProperties=locale==='ar'&&!/<w:bidi\b/.test(properties)?properties.replace('</w:pPr>','<w:bidi/></w:pPr>'):properties;
  const paragraphs=text.split(/\r?\n/).map(line=>`<w:p>${paragraphProperties}<w:r>${runProperties}<w:t xml:space="preserve">${xml(line)}</w:t></w:r></w:p>`).join('');
- let index=0;source=source.replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g,paragraph=>index++===target?paragraphs:paragraph);
+ let index=0;source=source.replace(/<w:p\b[^>]*\/>|<w:p\b[^>]*>[\s\S]*?<\/w:p>/g,paragraph=>index++===target?paragraphs:paragraph);
  files['word/document.xml']=source;return packDocxParts(files);
 }
