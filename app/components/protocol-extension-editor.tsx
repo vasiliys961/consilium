@@ -8,6 +8,7 @@ import {useWorkspaceLanguage} from './workspace-language';
 import {useCaseSessionGuard} from './case-session-guard';
 import {useProtocolExtensionDraft} from './use-protocol-extension-draft';
 import {ProtocolExtensionAudio} from './protocol-extension-audio';
+import {ProtocolLayoutEditor} from './protocol-layout-editor';
 import {NativeProtocolPrint} from './native-protocol-print';
 import {downloadDocx} from '@/lib/download-docx';
 import {reviewBeforeSending} from '@/lib/privacy-client';
@@ -74,7 +75,7 @@ export function ProtocolExtensionEditor(){
      {current&&<button type="button" disabled={disabled} onClick={()=>change({notes:[value.notes,protocolSource(current)].filter(Boolean).join('\n\n')})}>{c('context')}</button>}
      <details open={mode==='scribe'||undefined}><summary>{c('scribe')}</summary><ProtocolExtensionAudio key={'audio:'+value.document.id} draftKey={'protocol-audio:v1:'+value.document.id} locale={locale} disabled={busy||saving||closed} onBusy={setAudioBusy} onText={text=>{draft.setValue(old=>old&&({...old,transcript:[old.transcript,text].filter(Boolean).join('\n\n')}));setNotice('');}}/><label>{c('transcript')}<textarea rows={6} maxLength={100000} disabled={disabled} value={value.transcript} onChange={event=>change({transcript:event.target.value})}/></label></details>
     </section>
-    <section className={styles.panel}><h2>{c('document')}</h2>{stale&&<p className={styles.warning} role="status">{c('stale')}</p>}
+    <section className={styles.panel}><h2>{c('document')}</h2><ProtocolLayoutEditor key={mode+':'+locale} document={value.document} disabled={disabled} onChange={document=>change({document})}/>{stale&&<p className={styles.warning} role="status">{c('stale')}</p>}
      {value.document.sections.map((section,index)=><details key={section.id} className={styles.section} open={index===0||Boolean(section.text.trim())}><summary>{section.title}{!section.text.trim()&&<small className={styles.muted}> · {c('missing')}</small>}</summary><label>{section.title}<textarea rows={3} placeholder={c('missing')} disabled={disabled} value={section.text} onChange={event=>editSection(index,event.target.value)}/></label>{Boolean(section.sourceIds?.length)&&<small className={styles.muted}>{section.sourceIds!.map(id=>'['+id+']').join(' ')}</small>}</details>)}
      {Boolean(value.previousVersions?.length)&&<details><summary>{c('versions')} · {value.previousVersions!.length}</summary>{value.previousVersions!.map((version,index)=><div key={index}><span>{index+1} · {new Date(version.savedAt).toLocaleString(locale)}</span><pre>{protocolText(version.document)}</pre><button type="button" disabled={disabled} onClick={()=>{draft.setValue(restoreExtensionVersion(value,index));setNotice('');}}>{c('restoreVersion')}</button></div>)}</details>}
      {value.document.sourceSnapshot&&<details><summary>{c('sources')}</summary><pre>{value.document.sourceSnapshot}</pre></details>}
