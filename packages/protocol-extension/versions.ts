@@ -1,4 +1,6 @@
 import type {ExtensionState} from './catalog.ts';
+import {noteText,editNote} from './note.ts';
+import {plainNoteText} from './note-text-format.ts';
 import {retainProtocolLayout} from './layout.ts';
 
 export type ExtensionVersion=Omit<ExtensionState,'previousVersions'> & {savedAt:string};
@@ -17,4 +19,10 @@ export function restoreExtensionVersion(current:ExtensionState,index:number):Ext
  const version=current.previousVersions?.[index];if(!version)throw Error('version_not_found');
  const {savedAt:_,...restored}=structuredClone(version);
  return {...restored,noteEpoch:current.noteEpoch,localPatient:current.localPatient,previousVersions:[...(current.previousVersions??[]),snapshot(current)]};
+}
+
+/** Explicit local presentation cleanup. It never calls a model or overwrites a pending review. */
+export function cleanNoteFormatting(current:ExtensionState):ExtensionState{
+ if(current.noteProposal)throw Error('proposal_pending');const before=noteText(current.document),text=plainNoteText(before);if(text===before)return current;
+ return {...current,document:editNote(current.document,text,current.document.sections[0]?.title??''),previousVersions:[...(current.previousVersions??[]),snapshot(current)]};
 }
