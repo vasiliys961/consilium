@@ -1,10 +1,11 @@
 import type {ExtensionState} from './catalog.ts';
 import type {ProtocolDocument} from '../protocol/document.ts';
 import {noteText,noteSource,defaultNoteTemplate,editNote} from './note.ts';
+import {noteFinalSource} from './note-final.ts';
 import {applyGeneratedExtension} from './versions.ts';
 export type NoteChange={before:string;after:string;conflict:boolean;choice?:'current'|'proposed'};
 export type NotePiece={text:string}|NoteChange;
-export type NoteProposal={operation?:'clinical';clinical?:import('./note-clinical.ts').NoteClinical;documentId:string;source:string;currentText:string;generatedText:string;document:ProtocolDocument;usage:ExtensionState['usage'];pieces:NotePiece[]};
+export type NoteProposal={operation?:'clinical'|'finalize';clinical?:import('./note-clinical.ts').NoteClinical;documentId:string;source:string;currentText:string;generatedText:string;document:ProtocolDocument;usage:ExtensionState['usage'];pieces:NotePiece[]};
 type Edit={start:number;end:number;lines:string[];side:'manual'|'model'};
 const lines=(text:string)=>text.match(/[^\n]*\n|[^\n]+$/g)??[];
 function edits(base:string[],next:string[],side:Edit['side']):Edit[]{
@@ -36,9 +37,15 @@ export function prepareNoteResult(current:ExtensionState,generated:Pick<Extensio
  if(!currentText.trim())return {...applyGeneratedExtension(current,generated,source),noteBaseline:generatedText,noteProposal:undefined};
  return {...current,noteProposal:{documentId:current.document.id,source,currentText,generatedText,document:generated.document,usage:generated.usage,pieces:noteChanges(current.noteBaseline,currentText,generatedText)}};
 }
+/** Review a final editorial revision before replacing the right document. Left notes remain independent. */
+export function prepareFinalNoteResult(current:ExtensionState,generated:Pick<ExtensionState,'document'|'usage'>,source:string):ExtensionState{
+ if(current.noteProposal||noteFinalSource(current)!==source)throw Error('proposal_changed');
+ const currentText=noteText(current.document),generatedText=noteText(generated.document);if(!generatedText.trim())throw Error('final_note_empty');
+ return {...current,noteProposal:{operation:'finalize',documentId:current.document.id,source,currentText,generatedText,document:generated.document,usage:generated.usage,pieces:noteChanges(currentText,currentText,generatedText)}};
+}
 export function applyNoteProposal(current:ExtensionState):ExtensionState{
- const proposal=current.noteProposal;if(!proposal||proposal.documentId!==current.document.id||noteText(current.document)!==proposal.currentText||noteSource(current,current.template??defaultNoteTemplate(current.kind,current.locale))!==proposal.source)throw Error('proposal_changed');
+ const proposal=current.noteProposal;if(!proposal||proposal.documentId!==current.document.id||noteText(current.document)!==proposal.currentText||(proposal.operation==='finalize'?noteFinalSource(current):noteSource(current,current.template??defaultNoteTemplate(current.kind,current.locale)))!==proposal.source)throw Error('proposal_changed');
  if(proposal.pieces.some(piece=>!('text' in piece)&&piece.conflict&&!piece.choice))throw Error('proposal_conflict');
  const text=proposalText(proposal),document=text===proposal.generatedText?proposal.document:editNote(proposal.document,text,proposal.document.sections[0].title);
- return {...applyGeneratedExtension({...current,noteProposal:undefined},{document,usage:proposal.usage},proposal.source),noteBaseline:proposal.generatedText,noteProposal:undefined,...(proposal.operation==='clinical'?{generatedFrom:current.generatedFrom,noteBaseline:current.noteBaseline,noteClinical:proposal.clinical}:{})};
+ return {...applyGeneratedExtension({...current,noteProposal:undefined},{document,usage:proposal.usage},proposal.source),noteBaseline:proposal.operation==='clinical'||proposal.operation==='finalize'?current.noteBaseline:proposal.generatedText,noteProposal:undefined,...(proposal.operation==='clinical'?{generatedFrom:current.generatedFrom,noteClinical:proposal.clinical}:proposal.operation==='finalize'?{generatedFrom:current.generatedFrom}:{})};
 }

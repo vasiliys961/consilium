@@ -16,7 +16,7 @@ const parts=(body:string,header:string,footer:string)=>({
  'word/header1.xml':'<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'+p(header)+'</w:hdr>',
  'word/footer1.xml':'<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'+p(footer)+'</w:ftr>',
 });
-const allText=async(bytes:Uint8Array)=>(await Promise.all(catalogZip(bytes,'full').map(async entry=>new TextDecoder().decode(await entry.open())))).join('\n');
+const allText=async(bytes:Uint8Array)=>(await Promise.all(catalogZip(bytes,'full').map(async entry=>{const bytes=await entry.open();assert.ok(bytes);return new TextDecoder().decode(bytes);}))).join('\n');
 test('completed DOCX example drops distinct old body/table/header/footer markers from exact reviewed source and every exported part; original bytes never become a blank',async()=>{
  const markers=['SYNTHETIC_OLD_BODY','SYNTHETIC_OLD_TABLE','SYNTHETIC_OLD_HEADER','SYNTHETIC_OLD_FOOTER'];
  const bytes=packDocxParts(parts(p('Reason:')+p(markers[0])+'<w:tbl><w:tr><w:tc>'+p('Examination:')+p(markers[1])+'</w:tc></w:tr></w:tbl>',markers[2],markers[3]));
