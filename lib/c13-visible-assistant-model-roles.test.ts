@@ -31,7 +31,7 @@ test('C13: visible welcome shortcut offers real modules, not an autonomous paid 
   assert.ok(p.steps.some(s=>s.tool==='protocol'));
   assert.equal(p.steps[0].tool,'clinical');
  }
- assert.equal(physicianTaskHref('ambient','synthetic-case','ru'),'/protocol/case?case=synthetic-case&locale=ru&ambient=1');
+ assert.equal(physicianTaskHref('ambient','synthetic-case','ru'),'/protocol/case?locale=ru&ambient=1');
  const assistant=source('app/components/physician-task-assistant.tsx');
  assert.match(assistant,/fetch\('\/api\/integrations'/);
  assert.doesNotMatch(assistant,/\/api\/v1\/cases|\/api\/specialist-chat/);

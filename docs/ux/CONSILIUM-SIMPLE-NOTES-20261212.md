@@ -1,0 +1,43 @@
+# Independent notes and local Word forms — 12 December 2026
+
+Runtime changes: `618ee58`, `8732d6e`, `fa3cae2`, `92b3cca`, branch `chatgpt/protocol-simple-notes-20261212` based on `160e699`. This replaces the extended-note interface and detaches protocol entry from clinical cases. Original RU/Global generation engines, clinical prompts and native editor controls are unchanged.
+
+## Workflow
+
+Home → Notes and scribe, or `/protocol/extended?locale=en`. Select a document type and language. Type or dictate into one continuous input, optionally inserting the visible template. Generate one continuous editable document, then correct, save locally, print, download or share it. Fourteen document types use Haiku by default; Sonnet or Opus requires an explicit selection even for an initial visit. Choosing Haiku for actual documentation is not labelled a training session.
+
+There is no case chooser, case context import, case creation or save-to-case action in the new note workflow or original protocol wrapper. Existing archived documents are not deleted or rewritten. An explicitly addressed old document is readable; an editable archived extended note gets its own local-copy identity. Clinical-case decision text and case DOCX export remain independent of protocol generation. The old structured-editor entry redirects to the independent editor, except for read-only explicitly addressed historical documents.
+
+## Templates and local forms
+
+Built-in headings are original, localized structures without copied third-party prose or country-specific insurance requirements. Personal templates are separated by document type, language and a physician-entered country/organisation name. This is a local format preference, not certification of compliance with a country's rules.
+
+TXT/MD, text-bearing DOCX and PDF templates are extracted locally. Scanned/unreadable PDFs fail without replacing the current template. Template examples do not constitute findings for a current patient. No missing examination, consent or dose is silently converted to normal or confirmed. The complete template and current source text are included in the exact privacy review before an OpenRouter call. There is one generation request and no automatic retry of a malformed answer.
+
+For an uploaded DOCX, the physician can explicitly use it as a blank form, after checking that another patient's data are absent. The form package stays local. Enabling blank-form mode restores a separate editable body template so administrative blocks are not repeated inside the inserted note. Export replaces one explicitly selected safe paragraph; a unique `{{NOTE}}` paragraph is selected automatically. The replacement retains paragraph/run properties; surrounding text, tables, headers, footers, images, relationships, page settings and styles remain in the original package. Empty paragraphs are retained. Ambiguous markers, unreadable/oversized or unsupported active/external content fail explicitly. There is no fallback that silently substitutes a plain document.
+
+This is **not** automatic field-by-field population of arbitrary multi-field Word forms. A body can occupy more pages after insertion; preservation of package parts does not guarantee fixed pagination. Print and TXT operate on the note text, whereas exact Word-form preservation applies to DOCX export. Strict textual heading/order adherence is requested of the model and still needs physician review; it is not a proof that arbitrary text semantics were preserved.
+
+## Storage and safeguards
+
+Extended-note inputs/results autosave in the existing local vault with revision checks. Explicit local documents have separate IDs and a dedicated collection; saving again updates that document. Changing a whole-text result clears obsolete section-level evidence anchors. Previous successful versions remain recoverable. Cancelled or failed generation retains the current document. Kind/language/country separation and exact payload approval are covered by tests.
+
+No synthetic entries are added to the physician's `127.0.0.1:3257` case list. Browser QA uses the separate `localhost:3257` origin. Original native protocol editors retain their own existing behaviour; their draft reload persistence is not established by the new extended-note autosave tests.
+
+## Verification record
+
+- Initial root run: 1712/1712 passed, TypeScript passed, production build passed.
+- After refinement: 16 focused tests passed; the seven new note/form tests also passed after adding an empty-paragraph fixture.
+- One parallel root rerun: 1711/1712; the sole failure was the unchanged radiology detector wall-clock assertion (72.9 ms versus <70 ms) while a production build was running. Detector status was correct. Do not describe this run as green; bounded-concurrency follow-up pending.
+- Actual valid Word fixture: exported successfully, all **20** package parts outside `word/document.xml` matched byte for byte. Both original and exported one-page documents were rendered and visually inspected: logo, header, administrative table, following signature text and footer remained, with the note inserted at the marker. This is a synthetic fixture check, not arbitrary-form compatibility.
+- Final clean offline run with `--test-concurrency=2`: **1712/1712 passed**. An intervening preloaded test run incorrectly enabled the runtime guard around its own isolated guard-test setup; it was rerun in the npm script's clean offline test environment without changing provider protection.
+- Four genuine Haiku/OpenRouter calls: EN initial note and RU medication reconciliation, before and after strict-template refinement. Provider-reported combined cost: **$0.0008402**. Model durations: 2.272 s, 2.021 s, 2.127 s and 2.595 s. The first EN result added unrequested status/signature blocks; prompt refinement removed these in the second EN result and retained the requested heading order. None of these examples invented an examination, numerical dose or new prescription. A RU output attributed the discharge-note information to the patient although the note did not identify that source: physician review remains necessary, and these checks do not prove perfect attribution or clinical validity.
+- Main and chatgpt-dev remain `3bada5e` / `9443e67`; accepted 3207 worktree status hash remains `bc9716e216765e952127939a36fe47a379f166a408880726aa08715ff523cc6b` (321 entries), camera checkout remains `37ffc6b`. Neither accepted server is replaced.
+- Production build `QCblD-pKiY4g50y6vl_fN` is running on the separate 3257 instance; the emitted client bundle was checked to include the final explicit-locale guard (`71e771f`). Final TypeScript and 16 focused checks passed after the browser corrections.
+- Actual browser: one privacy-reviewed Haiku generation, manual result edit, local save, renamed re-save without duplicate, reload and explicit reopening; input/result and the manual correction survived Back/Forward. Model duration shown in UI: 2.2 s; provider amount displayed rounded to six decimals: $0.000173. This fifth call is additional to the four direct checks above.
+- Actual browser: all 14 note types opened with Haiku default and localized templates; all ten interface languages checked, no Cyrillic in non-RU main controls, Arabic RTL. Home → notes: 1 click / 0.319 s to visible input (not a cold-start or network benchmark). Local case list stayed at zero.
+- Actual browser: blank DOCX uploaded, unique marker selected, export downloaded through the UI. All 20 package parts outside document.xml remained byte-identical; the actual downloaded one-page file was rendered and inspected. Manual correction was present and the marker removed. Original RU protocol opened independently with blank inputs and no case bridge. No fresh Global result generation claimed.
+- Browser defects found and fixed: initial global toolbar language disagreed with explicit note locale; document name disappeared on reload of the standalone scratch draft. Both corrections were checked in the final runtime. Native original draft reload persistence and physical dictation remain outside this acceptance.
+- Owner review: the bare heading defaults were judged inadequate as physician templates. Follow-up explicitly requested: recover downloaded Grok/Doximity materials and adapt detailed document instructions. The independent-editor mechanics are checked; the original sparse template content is not accepted as final.
+
+No deployment, main merge, billing activation, hardware acceptance or clinical validation in this stage. Physical microphone, Android, Windows and system share-sheet actions require their own actual checks.

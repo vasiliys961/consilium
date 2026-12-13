@@ -1,4 +1,5 @@
 import {readVaultDraftVersioned,writeVaultDraftVersioned} from './local-vault.ts';
+import {deletedNoteKey} from './protocol-note-documents.ts';
 import type {ExtensionVersion} from '../packages/protocol-extension/versions.ts';
 const key=(id:string)=>'protocol-extension:versions:v1:'+id;
 export function mergeExtensionVersions(id:string,...groups:readonly (readonly ExtensionVersion[])[]){
@@ -13,7 +14,7 @@ export async function persistExtensionVersions(id:string,versions:readonly Exten
  for(let attempt=0;attempt<3;attempt++){
   const saved=await readVaultDraftVersioned<{version:1;versions:ExtensionVersion[]}>(key(id));
   const merged=mergeExtensionVersions(id,saved.value?.versions??[],versions);
-  try{await writeVaultDraftVersioned(key(id),{version:1,versions:merged},saved.revision);return;}
+  try{await writeVaultDraftVersioned(key(id),{version:1,versions:merged},saved.revision,deletedNoteKey(id));return;}
   catch(error){if(!(error instanceof Error)||error.message!=='draft_changed_in_another_tab')throw error;}
  }
  throw Error('draft_changed_in_another_tab');

@@ -15,13 +15,13 @@ test('C13: medicines, kidney function and source requests choose independent too
 test('C13: ambient uses the existing protocol, never auto-starts a microphone or paid STT',()=>{
  const plan=planPhysicianTask('Записать приём и расшифровать беседу, подготовить протокол');
  assert.deepEqual(plan.steps.map(s=>s.tool),['ambient']);
- assert.equal(physicianTaskHref('ambient','11111111-2222-3333-4444-555555555555','ru'),'/protocol/case?case=11111111-2222-3333-4444-555555555555&locale=ru&ambient=1');
+ assert.equal(physicianTaskHref('ambient','11111111-2222-3333-4444-555555555555','ru'),'/protocol/case?locale=ru&ambient=1');
 });
 test('C13: new case and existing case routes remain distinct and encoded',()=>{
  assert.equal(physicianTaskHref('radiology','case with spaces'),'/radiology?case=case+with+spaces');
  assert.equal(physicianTaskHref('radiology'),'/radiology');
  assert.equal(physicianTaskHref('clinical','abc'),'/workspace?case=abc');
- assert.equal(physicianTaskHref('protocol','abc','en'),'/protocol/case?case=abc&locale=en');
+ assert.equal(physicianTaskHref('protocol','abc','en'),'/protocol/case?locale=en');
 });
 test('C13: empty/help and open-ended questions are not falsely treated as completed analysis',()=>{
  assert.equal(planPhysicianTask('').intent,'welcome');

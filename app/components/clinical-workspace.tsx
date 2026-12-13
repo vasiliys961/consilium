@@ -4,8 +4,6 @@ import {appendDecisionProposal,materialCoverage,visibleMaterialState} from '@/li
 import {caseComposerReady,selectedDiscussionFocus} from '@/lib/case-dialogue-ui';
 import {CaseStudyComparison} from './case-study-comparison';
 import {CaseUsage} from './case-usage';
-import {CaseDecisionNote} from './case-decision-note';
-import {ProtocolExtensionLink} from './protocol-extension-link';
 import {caseBatchText} from '@/lib/case-batch-copy';
 import {expandCaseBatch} from '@/lib/case-batch-intake';
 import {MaterialSourceView} from './material-source-view';
@@ -48,8 +46,6 @@ import { runOptionsKey, duplicateCompletedRun, repeatedRunWarning } from '@/lib/
 import helpStyles from "./physician-help.module.css";
 import {downloadDocx} from '@/lib/download-docx';
 import { LanguageSwitcher } from './language-switcher';
-import {ProtocolLanguageOffer} from './protocol-language-offer';
-import {protocolLanguageHref} from '@/lib/protocol-language-flow';
 import { WORKSPACE_LANGUAGES, type WorkspaceLanguage } from "@/lib/workspace-i18n";
 import { useWorkspaceLanguage } from "@/app/components/workspace-language";
 import { LOCALES, type Locale, parseLocale } from "@/lib/locale";
@@ -127,7 +123,6 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     const [tab, setTab] = useState<CaseSection>('context');
     const [search, setSearch] = useState('');
     const [notice, setNotice] = useState('');
-    const [protocolOffer,setProtocolOffer]=useState<{caseId:string;analysisId:string}|null>(null);
     const [busy, setBusy] = useState(false);
     const [progress,setProgress]=useState<AnalysisProgressEvent[]>([]);const [fragments,setFragments]=useState<Record<string,{stage:string;text:string}>>({});
     const [atlasReference,setAtlasReference]=useState<Awaited<ReturnType<typeof findEcgAtlasReference>>>();
@@ -149,7 +144,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
     useEffect(()=>{
       setLibraryPickerOpen(false);setGoal('question');setSelectedLibrary({question:'',files:[]});
       setLibraryOptions({enabled:true,automatic:true,documentId:''});
-      setAtlasReference(undefined);setAtlasMessage('');setProtocolOffer(null);
+      setAtlasReference(undefined);setAtlasMessage('');
       setProgress([]);setFragments({});
     },[current?.id]);
     const councilContext=[caseQuestion,current?.question,current?.context,
@@ -284,7 +279,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         try{
         await flushDraft();
         const value=await openNewCase(cases);setCurrent(value);window.history.replaceState(window.history.state,'',`/workspace?case=${encodeURIComponent(value.id)}`);
-        setTab('context');setProtocolOffer(null);
+        setTab('context');
         setSection('cases');
         setNotice('');
         setDirty(false);
@@ -314,10 +309,6 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
      * Never start microphone, STT, protocol LLM, or a new child service here.
      */
     async function navigateWithCase(href:string){if(busy||uploading||saving)return;try{await flushDraft();router.push(href);}catch{setNotice('Не удалось сохранить изменения. Останьтесь в случае и повторите сохранение.');}}
-    function openExistingAmbientFromCase(){
-        if(!current||current.status!=='active')return;
-        void openMaterial(physicianTaskHref('ambient',current.id,language));
-    }
     function openGuidelinesForCase(){
         if(!current||busy||uploading||saving)return;
         const analysis=current.analyses.find(item=>item.result.clinicalDraft==='generated');
@@ -424,7 +415,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
         const request = new AbortController();
         analysisRequest.current = request;
         setAtlasReference(undefined);setAtlasMessage('');setRunStage('Подготавливаем материалы…');
-        setProtocolOffer(null);setBusy(true);setProgress([]);setFragments({});setRunCase(snapshot.id);
+        setBusy(true);setProgress([]);setFragments({});setRunCase(snapshot.id);
         setNotice('');
         try {
             const retainedReferences=retainedCaseReferences(snapshot);
@@ -511,7 +502,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
             if(pendingQuestion&&kind!=='summary')setCaseQuestion(value=>value.trim()===pendingQuestion?'':value);
             if(stored)setCases(old=>[next,...old.filter(item=>item.id!==next.id)]);
             setDirty(!stored);
-            if(stored && wantsProtocol)setProtocolOffer({caseId:next.id,analysisId:entry.id});
+
 
             setNotice(!stored
                 ? 'Ответ получен, но не сохранён в браузере. Экспортируйте случай сейчас; не закрывайте страницу.'
@@ -620,7 +611,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
           const target=value?saved.find(item=>item.id===value.id&&!item.deletedAt):null;
           if(value&&!target)throw Error('case_unavailable');
           const draft=workspaceEditorDraft(target??null);
-          setCases(saved);setCurrent(target??null);setRunCase('');setProtocolOffer(null);
+          setCases(saved);setCurrent(target??null);setRunCase('');
           setDirty(false);
           setTab(CASE_SECTIONS.some(item=>item.id===draft.tab)?draft.tab as CaseSection:'context');
           setEventDrafts({note:draft.note,decision:draft.decision});setEditingEvent(undefined);
@@ -675,11 +666,11 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
    </>}
    {section === 'cases' && current && <>
     <button className={styles.back} disabled={busy||uploading||saving} onClick={() => changeCase(null)}>{t("← Все случаи")}</button>
-    <div className={styles.heading}><div><p className={styles.eyebrow}>{t("СЛУЧАЙ ·")}{current.id.slice(0, 8)} {dirty ? t("· СОХРАНЯЕМ") : ''}</p><h1>{caseTitle(current,t('Новый клинический случай'))}</h1><p>{t("Создан")} {date(current.created)} · {current.status === 'active' ? t("В работе") : t("Завершён")}</p></div><details><summary>{t("Действия со случаем")}</summary><div className={styles.actions}><button disabled={busy} onClick={() => download(exportCase(current), `case-${current.id.slice(0, 8)}.md`, 'text/markdown')}>{t("↓ Экспорт")}</button><button disabled={busy} onClick={()=>void downloadDocx(current.title||t("Протокол осмотра"),exportCase(current),answerLocale).catch(()=>setNotice(t("Не удалось создать DOCX")))}>{t("Бланк DOCX")}</button>{current.analyses[0]?.result.clinicalDraft==='generated'?<button type="button" className={styles.primary} disabled={busy} onClick={()=>setProtocolOffer({caseId:current.id,analysisId:current.analyses[0].id})}>{t("Протокол осмотра")}</button>:<Link className={styles.primary} href={`/protocol/case?case=${encodeURIComponent(current.id)}&locale=${encodeURIComponent(answerLocale)}`} onClick={event=>{if(dirty||!cases.some(item=>item.id===current.id)){event.preventDefault();void save().then(saved=>{if(saved)router.push(`/protocol/case?case=${encodeURIComponent(current.id)}&locale=${encodeURIComponent(answerLocale)}`);});}}}>{t("Протокол осмотра")}</Link>}<button type="button" disabled={busy||uploading||saving||current.status!=='active'} onClick={()=>void openExistingAmbientFromCase()}>{t("Записать приём")}</button><Link href={moduleHref('radiology',current.id)} onClick={event=>{if(dirty){event.preventDefault();void save().then(saved=>{if(saved)router.push(moduleHref('radiology',current.id));});}}}>{t("Opus Radiology")}</Link><button className={styles.primary} disabled={busy || uploading} onClick={() => void save()}>{t("Сохранить случай")}</button></div></details></div>
+    <div className={styles.heading}><div><p className={styles.eyebrow}>{t("СЛУЧАЙ ·")}{current.id.slice(0, 8)} {dirty ? t("· СОХРАНЯЕМ") : ''}</p><h1>{caseTitle(current,t('Новый клинический случай'))}</h1><p>{t("Создан")} {date(current.created)} · {current.status === 'active' ? t("В работе") : t("Завершён")}</p></div><details><summary>{t("Действия со случаем")}</summary><div className={styles.actions}><button disabled={busy} onClick={() => download(exportCase(current), `case-${current.id.slice(0, 8)}.md`, 'text/markdown')}>{t("↓ Экспорт")}</button><button disabled={busy} onClick={()=>void downloadDocx(current.title||t("Протокол осмотра"),exportCase(current),answerLocale).catch(()=>setNotice(t("Не удалось создать DOCX")))}>{t("Бланк DOCX")}</button><Link href={moduleHref('radiology',current.id)} onClick={event=>{if(dirty){event.preventDefault();void save().then(saved=>{if(saved)router.push(moduleHref('radiology',current.id));});}}}>{t("Opus Radiology")}</Link><button className={styles.primary} disabled={busy || uploading} onClick={() => void save()}>{t("Сохранить случай")}</button></div></details></div>
     <details><summary>{t("Экспорт и хранение")}</summary>
     <PortableCaseExport key={current.id} caseId={current.id} beforeExport={async()=>{const ok=await save();if(ok)await flushDraft();return ok;}}/>
     <button type="button" disabled={busy||saving} onClick={()=>void moveToTrash(current)}>{t('Переместить случай в корзину')}</button>
-    </details>{protocolOffer?.caseId===current.id&&current.analyses[0]?.id===protocolOffer.analysisId&&<ProtocolLanguageOffer disabled={busy||saving} onDismiss={()=>setProtocolOffer(null)} onChoose={languages=>{void openMaterial(protocolLanguageHref(current.id,languages)).then(opened=>{if(opened)setProtocolOffer(null);});}}/>}{current.events.filter(e=>e.kind==='question'&&e.id.startsWith('consult-question-')).slice(-1).map(e=><section id="consult-handoff" tabIndex={-1} key={e.id} className={styles.notice} aria-label={t('Вопрос из консультации')}><div><h2>{t('Вопрос из консультации')}</h2><p style={{whiteSpace:'pre-wrap'}}>{e.text}</p><button type="button" disabled={busy||current.status==='closed'} onClick={()=>setCaseQuestion(e.text)}>{t('Использовать для следующего разбора')}</button></div></section>)}<CaseSavedModuleResults record={current} focusRecent={typeof window!=='undefined'&&window.location.hash==='#saved-results'} formatDate={date}/><CaseResultsSummary record={current}/>{current.status==='closed'&&<section className={styles.notice}><div><strong>{t('Случай завершён и доступен для скачивания')}</strong><p>{t('Чтобы изменить решение или продолжить обсуждение, верните случай в работу. Предыдущий текст решения сохранится в истории правок.')}</p><div className={styles.actions}><button disabled={saving} onClick={()=>void downloadDocx(caseTitle(current,t('Решение врача')),decisionDocument(current),answerLocale)}>{t('Скачать решение DOCX')}</button><button onClick={()=>download(exportCase(current),`case-${current.id.slice(0,8)}.md`,'text/markdown')}>{t('Скачать всю историю')}</button><button disabled={saving} onClick={()=>void storeTransition({...current,status:'active',closedAt:undefined,updated:new Date().toISOString()},'Случай возвращён в работу.')}>{t('Вернуть в работу')}</button></div></div></section>}
+    </details>{current.events.filter(e=>e.kind==='question'&&e.id.startsWith('consult-question-')).slice(-1).map(e=><section id="consult-handoff" tabIndex={-1} key={e.id} className={styles.notice} aria-label={t('Вопрос из консультации')}><div><h2>{t('Вопрос из консультации')}</h2><p style={{whiteSpace:'pre-wrap'}}>{e.text}</p><button type="button" disabled={busy||current.status==='closed'} onClick={()=>setCaseQuestion(e.text)}>{t('Использовать для следующего разбора')}</button></div></section>)}<CaseSavedModuleResults record={current} focusRecent={typeof window!=='undefined'&&window.location.hash==='#saved-results'} formatDate={date}/><CaseResultsSummary record={current}/>{current.status==='closed'&&<section className={styles.notice}><div><strong>{t('Случай завершён и доступен для скачивания')}</strong><p>{t('Чтобы изменить решение или продолжить обсуждение, верните случай в работу. Предыдущий текст решения сохранится в истории правок.')}</p><div className={styles.actions}><button disabled={saving} onClick={()=>void downloadDocx(caseTitle(current,t('Решение врача')),decisionDocument(current),answerLocale)}>{t('Скачать решение DOCX')}</button><button onClick={()=>download(exportCase(current),`case-${current.id.slice(0,8)}.md`,'text/markdown')}>{t('Скачать всю историю')}</button><button disabled={saving} onClick={()=>void storeTransition({...current,status:'active',closedAt:undefined,updated:new Date().toISOString()},'Случай возвращён в работу.')}>{t('Вернуть в работу')}</button></div></div></section>}
 
     <details className={privacyStyles.localPatient}><summary>{t('Данные пациента · только локально')}</summary><p>{t('Эти поля сохраняются вместе со случаем только в этом браузере. Используйте их для связи кода случая с пациентом. Они не включаются в запросы моделям.')}</p>{(['name','birthDate','identifiers','dates'] as const).map((field,index)=><label key={field}>{t(['ФИО пациента','Дата рождения','Контакты и идентификаторы','Точные даты исследований'][index])}<input disabled={busy} type={field==='birthDate'?'date':'text'} value={current.privatePatient?.[field]??''} onChange={e=>update({privatePatient:{name:'',birthDate:'',identifiers:'',dates:'',...current.privatePatient,[field]:e.target.value}})}/></label>)}</details>
 
@@ -733,7 +724,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
 
 </div>
       </section>
-      {latestCompleted&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>goToTab('decision')}>{c('summary')}</button><ProtocolExtensionLink caseId={current.id}/></div>}
+      {latestCompleted&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>goToTab('decision')}>{c('summary')}</button></div>}
       {runCase===current.id&&noticeBox}<CaseUsage value={current}/>
     </>}
     {(tab === 'followup' || tab === 'decision') && <>{tab==='followup'&&current.analyses.length>0&&<CaseFeed currentVersions={currentTurnPlan?.versions} onUseDecision={analysis=>{setEventDrafts(previous=>({...previous,decision:appendDecisionProposal(previous.decision,decisionDraftFrom(analysis))}));goToTab('decision');}} value={current} busy={busy} initialEditor={contextFields()} onDecision={()=>goToTab('decision')} onFocus={(id,checked)=>update({discussionFocus:checked?[...new Set([...(current.discussionFocus??[]),id])]:(current.discussionFocus??[]).filter(value=>value!==id)})}/>} {tab==='decision'&&<div className={styles.decisionDraft}><h3>{t('Проект решения по резюме')}</h3>{decisionSuggestion?<><p>{t('Это предложение модели. Перенесите его в поле ниже, проверьте и отредактируйте перед добавлением записи.')}</p>{current.analyses[0]?.id!==decisionSuggestion.analysisId&&<p role="status">{t('После этого резюме появились новые этапы. Обновите резюме перед решением.')}</p>}<details><summary>{t('Посмотреть проект и уточняющие вопросы')}</summary><pre>{decisionSuggestion.text}</pre></details><button disabled={busy||current.status==='closed'} onClick={()=>setEventDrafts(value=>({...value,decision:decisionSuggestion!.text}))}>{t('Взять за основу и редактировать')}</button></>:<p>{c('needsInput')}</p>}</div>}<h2>{tab === 'followup' ? t("Дополнить случай") : t("Решение лечащего врача")}</h2><p className={styles.muted}>{tab === 'followup' ? t("Добавьте наблюдение, файлы обследований или и то и другое.") : t("Зафиксируйте принятый план, изменения к черновику и сроки контроля. Запись не является электронной подписью.")}</p><textarea rows={7} disabled={busy||saving} aria-label={t("Новая запись")} readOnly={current.status==='closed'} value={eventText} onChange={e => {const text=e.target.value;setEventDrafts(value=>({...value,[eventKind]:text}));}} placeholder={tab === 'followup' ? t("Что изменилось с предыдущего визита?") : t("Ваше решение и обоснование…")}/>{tab==='followup'&&!editingCurrent&&<>
@@ -744,7 +735,7 @@ export default function ClinicalWorkspace({home=false}:{home?:boolean}) {
       {dynamicsNotes.length>0&&<p role="status">{t('Ожидает разбора')} · {dynamicsNotes.length}</p>}
       {dynamicsFiles.length>0&&<section aria-label={t('Файлы для разбора в динамике')}>{renderMaterialRows(current,dynamicsFiles)}</section>}
     </>}
-    <div className={styles.actions}>{(tab==='decision'||editingCurrent)&&<button disabled={busy||saving||current.status==='closed'||!eventText.trim()} onClick={()=>addEvent()}>{t(editingCurrent?'Сохранить правку':'Добавить запись')}</button>}{tab==='followup'&&!editingCurrent&&<button disabled={busy||saving||uploading||current.status==='closed'||(!eventText.trim()&&!dynamicsFiles.length)} onClick={()=>void saveFollowup()}>{t('Сохранить дополнение')}</button>}{editingCurrent&&<button onClick={()=>{setEditingEvent(undefined);setEventDrafts(value=>({...value,[eventKind]:''}));}}>{t('Отменить правку')}</button>}</div><div className={styles.timeline}>{current.events.filter(e => e.kind === eventKind).slice().reverse().map(e => <article key={e.id}><small>{date(e.at)}{e.editedAt?' · '+t('Изменено')+' '+date(e.editedAt):''}</small><p>{e.text}</p><button disabled={busy||current.status==='closed'} onClick={()=>{setEditingEvent(e.id);setEventDrafts(value=>({...value,[eventKind]:e.text}));}}>{t('Редактировать запись')}</button>{e.revisions?.length?<details><summary>{t('История правок')} · {e.revisions.length}</summary>{e.revisions.map((revision,index)=><section key={index}><small>{date(revision.at)}</small><p>{revision.text}</p></section>)}</details>:null}</article>)}</div>{tab==='decision'&&<><CaseDecisionNote caseId={current.id} text={eventText} disabled={busy||saving||current.status==='closed'} beforeOpen={flushDraft} onBusy={setBusy}/><button type="button" disabled={busy||!eventText.trim()} onClick={()=>void downloadDocx(t('Решение врача'),eventText,answerLocale)}>{t('Скачать решение DOCX')}</button><CaseUsage value={current}/></>}{tab==='decision'&&current.status==='active'&&<button className={styles.primary} disabled={busy||saving} onClick={()=>void finishCase()}>{t('Завершить и сохранить случай')}</button>}{tab === 'decision' && <label>{t("Статус случая")}<select disabled={busy} value={current.status} onChange={e => {if(e.target.value==='closed')void finishCase();else void storeTransition({...current,status:'active',closedAt:undefined,updated:new Date().toISOString()},'Случай возвращён в работу.');}}><option value="active">{t("В работе")}</option><option value="closed">{t("Завершён")}</option></select></label>}</>}
+    <div className={styles.actions}>{(tab==='decision'||editingCurrent)&&<button disabled={busy||saving||current.status==='closed'||!eventText.trim()} onClick={()=>addEvent()}>{t(editingCurrent?'Сохранить правку':'Добавить запись')}</button>}{tab==='followup'&&!editingCurrent&&<button disabled={busy||saving||uploading||current.status==='closed'||(!eventText.trim()&&!dynamicsFiles.length)} onClick={()=>void saveFollowup()}>{t('Сохранить дополнение')}</button>}{editingCurrent&&<button onClick={()=>{setEditingEvent(undefined);setEventDrafts(value=>({...value,[eventKind]:''}));}}>{t('Отменить правку')}</button>}</div><div className={styles.timeline}>{current.events.filter(e => e.kind === eventKind).slice().reverse().map(e => <article key={e.id}><small>{date(e.at)}{e.editedAt?' · '+t('Изменено')+' '+date(e.editedAt):''}</small><p>{e.text}</p><button disabled={busy||current.status==='closed'} onClick={()=>{setEditingEvent(e.id);setEventDrafts(value=>({...value,[eventKind]:e.text}));}}>{t('Редактировать запись')}</button>{e.revisions?.length?<details><summary>{t('История правок')} · {e.revisions.length}</summary>{e.revisions.map((revision,index)=><section key={index}><small>{date(revision.at)}</small><p>{revision.text}</p></section>)}</details>:null}</article>)}</div>{tab==='decision'&&<><button type="button" disabled={busy||!eventText.trim()} onClick={()=>void downloadDocx(t('Решение врача'),eventText,answerLocale)}>{t('Скачать решение DOCX')}</button><CaseUsage value={current}/></>}{tab==='decision'&&current.status==='active'&&<button className={styles.primary} disabled={busy||saving} onClick={()=>void finishCase()}>{t('Завершить и сохранить случай')}</button>}{tab === 'decision' && <label>{t("Статус случая")}<select disabled={busy} value={current.status} onChange={e => {if(e.target.value==='closed')void finishCase();else void storeTransition({...current,status:'active',closedAt:undefined,updated:new Date().toISOString()},'Случай возвращён в работу.');}}><option value="active">{t("В работе")}</option><option value="closed">{t("Завершён")}</option></select></label>}</>}
 
     </section></div>
    </>}

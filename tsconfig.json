@@ -38,7 +38,9 @@
     ".next-protocol-review/types/**/*.ts",
     ".next-case-dialogue/types/**/*.ts",
     ".next-case-workflow/types/**/*.ts",
-    ".next-source-cards-final/types/**/*.ts"
+    ".next-source-cards-final/types/**/*.ts",
+    ".next-simple-notes/types/**/*.ts",
+    ".next-simple-notes-final/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

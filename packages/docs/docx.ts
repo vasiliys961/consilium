@@ -57,3 +57,9 @@ export async function textFromDocx(bytes: Uint8Array): Promise<string | null> {
   if (!text && !head.length) return null;
   return head.length ? `${head.join("\n")}\n${text}` : text;
 }
+
+/** Complete body for an explicitly selected short template; never silently clips clinical prose. */
+export async function fullTextFromDocx(bytes:Uint8Array):Promise<string|null>{
+ const members=await unpackZip(bytes,'full'),body=members.find(member=>member.name.toLowerCase()==='word/document.xml'&&member.data);if(!body?.data)return null;
+ const text=paragraphsFromDocumentXml(new TextDecoder().decode(body.data)).join('\n\n');if(text.length>30000)throw Error('template_size');return text.trim()||null;
+}

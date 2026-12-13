@@ -1,7 +1,7 @@
 import {deflateRawSync} from 'node:zlib';
 function escape(value:string){return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function crc32(bytes:Buffer){let crc=0xffffffff;for(const byte of bytes){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^(crc&1?0xedb88320:0);}return (crc^0xffffffff)>>>0;}
-function zip(files:Record<string,string>):Buffer{
+export function packDocxParts(files:Record<string,string|Uint8Array>):Buffer{
  const chunks:Buffer[]=[];const directory:Buffer[]=[];let offset=0;
  for(const [name,value]of Object.entries(files)){const filename=Buffer.from(name);const raw=Buffer.from(value);const packed=deflateRawSync(raw);const crc=crc32(raw);const local=Buffer.alloc(30);local.writeUInt32LE(0x04034b50);local.writeUInt16LE(20,4);local.writeUInt16LE(0x800,6);local.writeUInt16LE(8,8);local.writeUInt32LE(crc,14);local.writeUInt32LE(packed.length,18);local.writeUInt32LE(raw.length,22);local.writeUInt16LE(filename.length,26);
  const central=Buffer.alloc(46);central.writeUInt32LE(0x02014b50);central.writeUInt16LE(20,4);central.writeUInt16LE(20,6);central.writeUInt16LE(0x800,8);central.writeUInt16LE(8,10);central.writeUInt32LE(crc,16);central.writeUInt32LE(packed.length,20);central.writeUInt32LE(raw.length,24);central.writeUInt16LE(filename.length,28);central.writeUInt32LE(offset,42);chunks.push(local,filename,packed);directory.push(central,filename);offset+=local.length+filename.length+packed.length;}
@@ -11,7 +11,7 @@ export function createProtocolDocx(input:{title:string;text:string;locale?:strin
  const rtl=input.locale==='ar';const language=escape(input.locale??'ru');
  const paragraph=(line:string,style='Normal')=>`<w:p><w:pPr><w:pStyle w:val="${style}"/>${rtl?'<w:bidi/>':''}<w:spacing w:after="120"/><w:keepLines/></w:pPr><w:r><w:rPr><w:lang w:val="${language}" w:bidi="${language}"${input.locale?.startsWith('zh')?` w:eastAsia="${language}"`:''}/>${rtl?'<w:rtl/>':''}</w:rPr><w:t xml:space="preserve">${escape(line)}</w:t></w:r></w:p>`;
  const body=[paragraph(input.title,'Title'),...input.text.split(/\r?\n/).map(line=>paragraph(line.replace(/^#{1,6}\s+/,''),/^#{1,6}\s+/.test(line)?'Heading1':'Normal'))].join('');
- return zip({
+ return packDocxParts({
  '[Content_Types].xml':'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>',
  '_rels/.rels':'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
  'word/_rels/document.xml.rels':'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
