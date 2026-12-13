@@ -14,12 +14,12 @@ export function readyNoteTemplate(kind:ExtensionKind,locale:string){
 /** Load a real editable template only into a new or genuinely untouched empty default. Never replace authored notes/forms. */
 export function openReadyNoteInput(value:ExtensionState):ExtensionState{
  if(value.templateInput||value.notes.trim()||value.transcript.trim()||value.document.sections.some(section=>section.text.trim())||value.form||value.region||value.document.sourceSnapshot)return value;
- const standard=readyNoteTemplate(value.kind,value.locale),legacy=detailedNoteTemplate(value.kind,value.locale);
+ const standard=value.noteCountry&&value.noteCountry!=='international'&&value.template?value.template:readyNoteTemplate(value.kind,value.locale),legacy=detailedNoteTemplate(value.kind,value.locale);
  if(value.template!==undefined&&value.template!==standard&&value.template!==legacy)return value;
  return {...value,templateInput:true,template:standard,notes:standard,singleInput:true};
 }
 export function applyNoteInputTemplate(value:ExtensionState,text:string,form?:ExtensionState['form'],useForm?:boolean):ExtensionState{
  const {previousVersions:_,noteProposal:__,...prior}=value;
  const versions=value.notes.trim()||value.document.sections.some(section=>section.text.trim())?[...(value.previousVersions??[]),{...structuredClone(prior),savedAt:new Date().toISOString()}]:value.previousVersions;
- return {...value,notes:text,transcript:'',template:text,singleInput:true,templateInput:true,form,useForm,previousVersions:versions,noteProposal:undefined};
+ return {...value,notes:text,transcript:'',template:text,singleInput:true,templateInput:true,templateAccepted:false,structureFromTemplate:false,form,useForm,previousVersions:versions,noteProposal:undefined};
 }

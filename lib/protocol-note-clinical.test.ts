@@ -12,3 +12,7 @@ test('the explicit clinical command inserts straight into the editable protocol,
  const next=insertClinicalNoteReply(current,reply,source);assert.equal(next.noteProposal,undefined);assert.ok(noteText(next.document).startsWith(before));assert.match(noteText(next.document),/SYNTHETIC clinical suggestions/);assert.equal(next.previousVersions?.length,1);assert.equal(noteText(next.previousVersions![0].document),before);assert.equal(next.noteBaseline,before);const restored=JSON.parse(JSON.stringify(next));assert.equal(noteText(restored.document),noteText(next.document));assert.equal(noteText(restored.previousVersions[0].document),before);assert.equal(insertClinicalNoteReply(next,reply,source),next);assert.equal(noteText(current.document),before);
  assert.throws(()=>insertClinicalNoteReply(current,{...reply,text:''},source),/clinical_result/);assert.equal(noteText(current.document),before);
 });
+
+test('clinical request includes the current right-side physician correction and distinguishes labelled AI proposals from facts',()=>{
+ const current=state();current.document.sections[0].text='SYNTHETIC MANUAL CORRECTION: allergy reported by physician.';const source=noteClinicalSource(current);assert.match(source,/SYNTHETIC MANUAL CORRECTION/);assert.match(source,/Labelled AI proposals are not patient findings/);assert.doesNotMatch(source,/PRIVATE NAME|SECRET LOCAL ID/);
+});
