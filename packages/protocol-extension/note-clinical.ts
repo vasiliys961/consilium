@@ -4,13 +4,14 @@ import {TRANSCRIPT_LIMIT,QUESTION_MARKER} from '../../lib/specialist-profiles.ts
 import {publicReferenceUrl} from '../../lib/reference-types.ts';
 import {noteInputEvidence,noteText,noteSource,defaultNoteTemplate,editNote} from './note.ts';
 import {noteCopy} from './note-copy.ts';
+import {noteSetting,physicianRole} from './physician-context.ts';
 import {noteCountryName} from './country-note-templates.ts';
 import {noteChanges,applyNoteProposal} from './note-update.ts';
 const currentCountry=(value:ExtensionState)=>value.noteCountry&&value.noteCountry!=='international'?noteCountryName(value.noteCountry,'en').toLowerCase():'';
 export type NoteClinical={source:string;reply:ConsultReply};
 export function noteClinicalSource(value:ExtensionState){
  if(value.kind!=='initial')throw Error('clinical_initial_only');const text=noteInputEvidence(value);
- const draft=noteText(value.document).trim();const jurisdiction=[currentCountry(value),value.region?.trim()].filter(Boolean).join(' · ');const source='[PHYSICIAN NOTES]\n'+text+(draft?'\n\n[CURRENT UNSIGNED PHYSICIAN DRAFT]\n'+draft+'\nManual corrections in this current draft must be considered. Explicitly flag discrepancies with the notes. Labelled AI proposals are not patient findings or physician orders.':'')+(jurisdiction?'\nGuideline jurisdiction explicitly supplied by physician: '+jurisdiction:'')+'\n\n'+QUESTION_MARKER+noteCopy(value.locale,'clinicalQuestion');
+ const draft=noteText(value.document).trim();const jurisdiction=[currentCountry(value),value.region?.trim()].filter(Boolean).join(' · ');const source=noteSetting(value.noteCountry,value.locale,value.kind)+'\n[PHYSICIAN NOTES]\n'+text+(draft?'\n\n[CURRENT UNSIGNED PHYSICIAN DRAFT]\n'+draft+'\nManual corrections in this current draft must be considered. Explicitly flag discrepancies with the notes. Labelled AI proposals are not patient findings or physician orders.':'')+(jurisdiction?'\nGuideline jurisdiction explicitly supplied by physician: '+jurisdiction:'')+'\n\n'+QUESTION_MARKER+physicianRole(value.noteCountry??'international',value.locale,value.kind,true)+'\n'+noteCopy(value.locale,'clinicalQuestion');
  if(source.length>TRANSCRIPT_LIMIT)throw Error('clinical_source_size');return source;
 }
 /** Existing specialist route supplies searched evidence; the clinical output stays a labelled proposal until accepted. */

@@ -2,6 +2,7 @@ import {extensionSource,type ExtensionKind,type ExtensionState} from './catalog.
 import {noteEvidence} from './note-templates.ts';
 import {stripNoteTemplateHelp} from './note-template-workflow.ts';
 import {noteCountryName} from './country-note-templates.ts';
+import {noteSetting} from './physician-context.ts';
 import {readyNoteTemplate} from './ready-note-templates.ts';
 import type {ProtocolDocument} from '../protocol/document.ts';
 export const NOTE_MODELS=['haiku','sonnet','opus'] as const;
@@ -20,6 +21,6 @@ export function noteSource(value:ExtensionState,template:string){
  const content=noteInputEvidence(value,template);const evidence=extensionSource({notes:content,transcript:value.templateInput?'':value.transcript});
  if(!evidence.trim())return '';
  const currentHeadings=content.split(/\r?\n/).filter(line=>/[:：]$/.test(line.trim())&&line.trim().length<160).join('\n');const visibleStructure=value.templateInput?(!value.structureFromTemplate&&currentHeadings||template.split(/\r?\n/).filter(line=>/[:：]$/.test(line.trim())&&line.trim().length<160).join('\n')):template;
- const output='Document locale/organisation style (not evidence of legal compliance): '+([value.noteCountry&&value.noteCountry!=='international'?noteCountryName(value.noteCountry,'en').toLowerCase():'',value.region??''].filter(Boolean).join(' · '))+'\nInput acceptance: '+(value.templateAccepted?'Physician accepted this template for the current note. Retained non-empty clinical statements are supplied findings; unfilled placeholders and helper instructions are not findings.':'Current physician input; do not infer unspecified findings.')+'\nStrictly preserve template structure: '+(value.strictTemplate===false?'no':'yes')+'\nDocument template — structure and examples only, NOT patient findings:\n'+visibleStructure+'\n\nCurrent source information:\n'+evidence;
+ const output=noteSetting(value.noteCountry,value.locale,value.kind)+'\nDocument locale/organisation style (not evidence of legal compliance): '+([value.noteCountry&&value.noteCountry!=='international'?noteCountryName(value.noteCountry,'en').toLowerCase():'',value.region??''].filter(Boolean).join(' · '))+'\nInput acceptance: '+(value.templateAccepted?'Physician accepted this template for the current note. Retained non-empty clinical statements are supplied findings; unfilled placeholders and helper instructions are not findings.':'Current physician input; do not infer unspecified findings.')+'\nStrictly preserve template structure: '+(value.strictTemplate===false?'no':'yes')+'\nDocument template — structure and examples only, NOT patient findings:\n'+visibleStructure+'\n\nCurrent source information:\n'+evidence;
  if(output.length>100000)throw Error('source_size');return output;
 }
