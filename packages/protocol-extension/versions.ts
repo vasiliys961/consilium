@@ -16,5 +16,5 @@ export function applyGeneratedExtension(current:ExtensionState,generated:Pick<Ex
 export function restoreExtensionVersion(current:ExtensionState,index:number):ExtensionState{
  const version=current.previousVersions?.[index];if(!version)throw Error('version_not_found');
  const {savedAt:_,...restored}=structuredClone(version);
- return {...restored,noteEpoch:current.noteEpoch,previousVersions:[...(current.previousVersions??[]),snapshot(current)]};
+ return {...restored,noteEpoch:current.noteEpoch,localPatient:current.localPatient,previousVersions:[...(current.previousVersions??[]),snapshot(current)]};
 }

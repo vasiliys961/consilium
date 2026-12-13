@@ -10,3 +10,5 @@
 .updateReview{border:2px solid #8da994;padding:12px;border-radius:8px;background:#f4f8f3}.updateReview fieldset{border:1px solid #c3cfc6;margin:12px 0;padding:8px}.compare{display:grid;grid-template-columns:1fr 1fr;gap:10px}.compare pre{background:white;padding:8px;border-radius:5px;white-space:pre-wrap}.compare input{width:auto!important;margin-inline-end:8px}@media(max-width:780px){.compare{grid-template-columns:1fr}}
 
 .noteRow>span:first-child{flex:1;overflow-wrap:anywhere}.root .kind{max-width:340px}
+
+.clinicalOptional{padding:14px;border:1px solid #b9c9bd;border-radius:8px;margin:16px 0;background:#f6f9f5}.clinicalOptional h2{font-size:18px;margin:0}.localPatient{padding:10px;border:1px solid #cbd8ce;border-radius:8px}.localPatient label{max-width:480px}

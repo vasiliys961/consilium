@@ -537,6 +537,7 @@ const specificGuidance={
   "Укажите сообщённое врачом влияние исправления на оценку или план. Новое клиническое последствие самостоятельно не выводите."
  ]
 } as const;
+export function noteSectionHeadings(kind:ExtensionKind,locale:string){const index=LIVE_LANGS.indexOf(locale as typeof LIVE_LANGS[number]),i=index<0?0:index;return structures[kind].map(id=>({id,title:Object.hasOwn(titles,id)?titles[id as ExtraSection][i]:extensionHeading(locale,id as ExtensionSection)}));}
 export function detailedNoteTemplate(kind:ExtensionKind,locale:string){
  const index=LIVE_LANGS.indexOf(locale as typeof LIVE_LANGS[number]),i=index<0?0:index;
  return structures[kind].map(id=>{
@@ -554,9 +555,12 @@ export function upgradeEmptyNoteTemplate(value:ExtensionState):ExtensionState{
  return {...value,template:detailedNoteTemplate(value.kind,value.locale)};
 }
 /** A pasted untouched template is structure, not encounter information and must not buy a model call. */
-export function hasNoteEvidence(input:string,template:string){
- const normalized=(line:string)=>line.trim().replace(/\s+/g,' '),scaffold=new Set(template.split(/\r?\n/).map(normalized));
- return input.split(/\r?\n/).some(line=>{const text=normalized(line);return Boolean(text&&!scaffold.has(text));});
+export function hasNoteEvidence(input:string,template:string,editableTemplate=false){
+ const normalize=(line:string)=>line.trim().replace(/\s+/g,' ');
+ const body=(text:string)=>text.split(/\r?\n/).map(normalize).filter(line=>line&&!/[:：]$/.test(line)&&!/^[_\s.:：…-]+$/.test(line));
+ const current=body(input),original=body(template),scaffold=new Set(original);
+ if(current.some(line=>!scaffold.has(line)))return true;
+ return editableTemplate&&current.join('\n')!==original.join('\n')&&current.some(line=>line.length>3&&!/_+|\.\.\.|^\(.+\)$/.test(line));
 }
 
 /** Remove only unchanged helper lines from a pasted scaffold. Physician additions, including parenthesized clinical notes, remain intact. */

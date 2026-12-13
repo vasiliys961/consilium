@@ -4,7 +4,7 @@ import {noteText,noteSource,defaultNoteTemplate,editNote} from './note.ts';
 import {applyGeneratedExtension} from './versions.ts';
 export type NoteChange={before:string;after:string;conflict:boolean;choice?:'current'|'proposed'};
 export type NotePiece={text:string}|NoteChange;
-export type NoteProposal={documentId:string;source:string;currentText:string;generatedText:string;document:ProtocolDocument;usage:ExtensionState['usage'];pieces:NotePiece[]};
+export type NoteProposal={operation?:'clinical';clinical?:import('./note-clinical.ts').NoteClinical;documentId:string;source:string;currentText:string;generatedText:string;document:ProtocolDocument;usage:ExtensionState['usage'];pieces:NotePiece[]};
 type Edit={start:number;end:number;lines:string[];side:'manual'|'model'};
 const lines=(text:string)=>text.match(/[^\n]*\n|[^\n]+$/g)??[];
 function edits(base:string[],next:string[],side:Edit['side']):Edit[]{
@@ -40,5 +40,5 @@ export function applyNoteProposal(current:ExtensionState):ExtensionState{
  const proposal=current.noteProposal;if(!proposal||proposal.documentId!==current.document.id||noteText(current.document)!==proposal.currentText||noteSource(current,current.template??defaultNoteTemplate(current.kind,current.locale))!==proposal.source)throw Error('proposal_changed');
  if(proposal.pieces.some(piece=>!('text' in piece)&&piece.conflict&&!piece.choice))throw Error('proposal_conflict');
  const text=proposalText(proposal),document=text===proposal.generatedText?proposal.document:editNote(proposal.document,text,proposal.document.sections[0].title);
- return {...applyGeneratedExtension({...current,noteProposal:undefined},{document,usage:proposal.usage},proposal.source),noteBaseline:proposal.generatedText,noteProposal:undefined};
+ return {...applyGeneratedExtension({...current,noteProposal:undefined},{document,usage:proposal.usage},proposal.source),noteBaseline:proposal.generatedText,noteProposal:undefined,...(proposal.operation==='clinical'?{generatedFrom:current.generatedFrom,noteBaseline:current.noteBaseline,noteClinical:proposal.clinical}:{})};
 }
