@@ -287,13 +287,13 @@ export async function readVaultDraftVersioned<T>(name:string):Promise<{value:T|u
   if(meta)throw Error('Draft is not encrypted');return {value:record.value as T,revision:record.revision};
  }finally{db.close();}
 }
-export async function writeVaultDraftVersioned(name:string,value:unknown,expected:string|undefined,absentDraft?:string):Promise<string>{
+export async function writeVaultDraftVersioned(name:string,value:unknown,expected:string|undefined,absentDraft?:string|{name:string;revision:string|undefined}):Promise<string>{
  const id='draft:'+name,revision=crypto.randomUUID(),meta=await readMeta(),key=meta?unlockedKey(meta):undefined;
  const record:StoredDraft=key?{id,revision,sealed:await seal(key,value,id)}:{id,revision,value};let conflict=false,deleted=false;
  await updateStorage((tx,latestMeta)=>{
   if(latestMeta?.check.data!==meta?.check.data||latestMeta&&unlockedKey(latestMeta)!==key)throw Error('Vault changed');
   const store=tx.objectStore('settings'),request=store.get(id) as IDBRequest<StoredDraft|undefined>;
-  const guard=absentDraft?store.get('draft:'+absentDraft):undefined;let completed=0;const ready=()=>{if(++completed!==(guard?2:1))return;if(guard?.result){deleted=true;tx.abort();return;}if(request.result?.revision!==expected){conflict=true;tx.abort();return;}store.put(record);};request.onsuccess=ready;if(guard)guard.onsuccess=ready;
+  const guardName=typeof absentDraft==='string'?absentDraft:absentDraft?.name,guardRevision=typeof absentDraft==='string'?undefined:absentDraft?.revision;const guard=guardName?store.get('draft:'+guardName):undefined;let completed=0;const ready=()=>{if(++completed!==(guard?2:1))return;if(guard&&guard.result?.revision!==guardRevision){deleted=true;tx.abort();return;}if(request.result?.revision!==expected){conflict=true;tx.abort();return;}store.put(record);};request.onsuccess=ready;if(guard)guard.onsuccess=ready;
  }).catch(error=>{if(deleted)throw Error('note_deleted');if(conflict)throw Error('draft_changed_in_another_tab');throw error;});
  return revision;
 }
