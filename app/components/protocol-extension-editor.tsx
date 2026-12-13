@@ -43,7 +43,7 @@ export function ProtocolExtensionEditor({generateNote=requestNote}:{generateNote
  });
  latest.current=draft.value;
  const value=draft.value,disabled=busy||saving||audioBusy||Boolean(draft.value?.noteProposal),template=value?.template??defaultNoteTemplate(mode,locale),input=value?noteInput(value):'',output=value?noteText(value.document):'',hasDocument=Boolean(output.trim()),region=value?.region??'';
- useEffect(()=>{if(value?.document.id)setName(current=>current||savedNotes.find(item=>item.id===value.document.id)?.name||'');},[value?.document.id,savedNotes]);
+ useEffect(()=>{if(value?.document.id)setName(value.noteName??savedNotes.find(item=>item.id===value.document.id)?.name??'');},[value?.document.id,value?.noteName,savedNotes]);
  useEffect(()=>{let active=true;setTemplates([]);void readNoteTemplates(mode,locale,region).then(rows=>{if(active)setTemplates(rows);}).catch(()=>{if(active)setNotice(n('templateError'));});return()=>{active=false;};},[mode,locale,region]);
  useEffect(()=>{void refreshNotes().catch(()=>setNotice(c('error')));setName('');setTemplateName('');setNotice('');setBusy(false);action.current=false;inputRange.current=undefined;setVoiceSelection(null);setUnappliedVoice('');generation.current++;return()=>{generation.current++;abort.current?.abort();};},[key]);
  useEffect(()=>{let active=true;setSlots([]);if(value?.form)void import('@/packages/protocol-extension/form-slots').then(module=>module.readFormSlots(value.form!.data)).then(rows=>{if(active)setSlots(rows);}).catch(()=>{if(active)setNotice(n('templateError'));});return()=>{active=false;};},[value?.form?.data]);
@@ -99,7 +99,7 @@ export function ProtocolExtensionEditor({generateNote=requestNote}:{generateNote
  {Boolean(value.previousVersions?.length)&&<details><summary>{c('versions')} · {value.previousVersions!.length}</summary>{value.previousVersions!.map((version,index)=><div key={index}><pre>{noteText(version.document)}</pre><button disabled={disabled} onClick={()=>draft.setValue(restoreExtensionVersion(value,index))}>{c('restoreVersion')}</button></div>)}</details>}
  <details><summary>{c('sources')}</summary><pre>{value.document.sourceSnapshot}</pre>{value.transcript&&<pre>{value.transcript}</pre>}{value.usage&&<p>{value.usage.model} · {value.usage.billedUsd!==undefined?'OpenRouter':'≈'} ${Number(value.usage.billedUsd??value.usage.estimatedUsd).toFixed(6)} · {(value.usage.durationMs/1000).toFixed(1)} s</p>}</details>
  </section></div>
- <label>{n('documentName')}<input value={name} maxLength={160} onChange={event=>setName(event.target.value)} disabled={disabled}/></label>
+ <label>{n('documentName')}<input value={name} maxLength={160} onChange={event=>{setName(event.target.value);change({noteName:event.target.value});}} disabled={disabled}/></label>
  {print&&<NativeProtocolPrint title={(name||c(mode))+' · '+c('unsigned')} locale={locale} text={output} onClose={()=>setPrint(false)}/>}</>}
  </main>;
 }
