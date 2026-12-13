@@ -17,3 +17,13 @@ export async function readNoteTemplateFile(file:File){if(file.size>5*1024*1024)t
  if(!text?.trim()||text.length>30000||/^# doctor-opus-(?:pdf-closed|docx-cut)=/m.test(text))throw Error('template_unreadable');
  return (await import('../packages/intake/redact.ts')).redactText(text).text;
 }
+
+/** A completed document can supply structure, but its original bytes can never become the export blank. */
+export async function readNoteTemplateImport(file:File,options:{kind:ExtensionKind;locale:string;example:boolean}):Promise<{text:string;form?:NoteTemplate['form']}>{
+ const text=await readNoteTemplateFile(file);
+ if(options.example)return {text:(await import('../packages/protocol-extension/note-template-workflow.ts')).noteStructureFromExample(text,options.kind,options.locale)};
+ if(!/\.docx$/i.test(file.name))return {text};
+ const bytes=new Uint8Array(await file.arrayBuffer());let data='';for(let i=0;i<bytes.length;i+=32768)data+=String.fromCharCode(...bytes.subarray(i,i+32768));
+ const form:NonNullable<NoteTemplate['form']>={name:file.name,data:btoa(data)};const rows=await(await import('../packages/protocol-extension/form-slots.ts')).readFormSlots(form.data);const markers=rows.filter(item=>item.text.trim()==='{{NOTE}}');form.slot=markers.length===1?markers[0].index:undefined;
+ return {text,form};
+}

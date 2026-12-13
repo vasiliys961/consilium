@@ -17,7 +17,7 @@ import {EXTENSION_KINDS,extensionKind,extensionDraftKey,type ExtensionKind,type 
 import {restoreExtensionVersion} from '@/packages/protocol-extension/versions';
 import {extensionCopy} from '@/packages/protocol-extension/copy';
 import {NOTE_COUNTRY_GROUPS,noteCountrySource,isNoteCountry,noteCountryName,countryNoteTemplate,type NoteCountry} from '@/packages/protocol-extension/country-note-templates';
-import {acceptNoteTemplate,noteCanFormat,noteStructureFromExample,selectNoteTemplate} from '@/packages/protocol-extension/note-template-workflow';
+import {acceptNoteTemplate,noteCanFormat,selectNoteTemplate} from '@/packages/protocol-extension/note-template-workflow';
 import {noteExportText} from '@/packages/protocol-extension/note-patient';
 import {noteClinicalSource,insertClinicalNoteReply} from '@/packages/protocol-extension/note-clinical';
 import {requestStreamedJson} from '@/lib/analysis-stream';
@@ -32,7 +32,7 @@ import {noteCopy} from '@/packages/protocol-extension/note-copy';
 import {selectedNote,applyNoteDictation,cleanNoteDictation,type NoteSelection} from '@/packages/protocol-extension/note-dictation';
 import {hasNoteEvidence} from '@/packages/protocol-extension/note-templates';
 import {defaultNoteTemplate,noteInput,noteText,editNote,insertNoteText,noteSource,NOTE_MODELS,type NoteModel} from '@/packages/protocol-extension/note';
-import {readNoteTemplates,saveNoteTemplate,readNoteTemplateFile,type NoteTemplate} from '@/lib/protocol-note-templates';
+import {readNoteTemplates,saveNoteTemplate,readNoteTemplateImport,type NoteTemplate} from '@/lib/protocol-note-templates';
 import {readSavedNotes,saveNoteDocument,deleteNoteDocument,trashNoteDocument,readNoteTrash,restoreNoteDocument,type TrashedNote,type SavedNote} from '@/lib/protocol-note-documents';
 import type {ProtocolDocument} from '@/packages/protocol/document';
 import styles from './protocol-extension-editor.module.css';
@@ -107,7 +107,7 @@ export function ProtocolExtensionEditor({generateNote=requestNote,clinicalSugges
   finally{if(version===generation.current){action.current=false;setBusy(false);abort.current=undefined;}}
  }
  async function rememberPractice(){if(disabled)return;try{await saveNotePractice({country,locale,organisation:region});setNotice(n('practiceSaved'));if(!templates.length&&!templateSearch&&modelAvailable&&country!=='international')await findTemplate();}catch{setNotice(c('error'));}}
- async function importTemplate(file:File){setSaving(true);try{let text=await readNoteTemplateFile(file);if(importAsExample)text=noteStructureFromExample(text,mode,locale);let form:ExtensionState['form'];if(!importAsExample&&/\.docx$/i.test(file.name)){const bytes=new Uint8Array(await file.arrayBuffer());let data='';for(let i=0;i<bytes.length;i+=32768)data+=String.fromCharCode(...bytes.subarray(i,i+32768));form={name:file.name,data:btoa(data)};const {readFormSlots}=await import('@/packages/protocol-extension/form-slots');const rows=await readFormSlots(form.data);const markers=rows.filter(item=>item.text.trim()==='{{NOTE}}');form.slot=markers.length===1?markers[0].index:undefined;}draft.setValue(old=>old&&({...selectNoteTemplate(old,text,form,false),noteCountry:country,templateSources:undefined}));setTemplateName(file.name.replace(/\.[^.]+$/,''));}catch{setNotice(n('templateError'));}finally{setSaving(false);}}
+ async function importTemplate(file:File){setSaving(true);try{const {text,form}=await readNoteTemplateImport(file,{kind:mode,locale,example:importAsExample});draft.setValue(old=>old&&({...selectNoteTemplate(old,text,form,false),noteCountry:country,templateSources:undefined}));setTemplateName(file.name.replace(/\.[^.]+$/,''));}catch{setNotice(n('templateError'));}finally{setSaving(false);}}
  function dictated(text:string,range=inputRange.current){text=cleanNoteDictation(text).text;draft.setValue(old=>old&&({...old,singleInput:true,notes:insertNoteText(noteInput(old),range,text),transcript:[old.transcript,text].filter(Boolean).join('\n\n')}));inputRange.current=undefined;}
  function applyVoice(text:string,selection:NoteSelection){
   const current=latest.current;if(!current)return;
