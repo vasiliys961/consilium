@@ -11,7 +11,7 @@ export function noteCanFormat(value:ExtensionState){
 /** Strip only unchanged instructional text. A clinical observation in parentheses remains a fact. */
 export function stripNoteTemplateHelp(input:string,template:string,kind:ExtensionKind,locale:string){
  const normalize=(line:string)=>line.trim().replace(/\s+/g,' ');
- const instruction=/^\((?:Укажите|Опишите|Запишите|Перечислите|Оформите|Напишите|Введите|Назовите|Include\b|Describe\b|Enter\b|List\b|Specify\b|Write\b)|текст.*(?:абзац|полотном)|шрифтом|template instruction|служебная подсказка/iu;
+ const instruction=/^\((?:Укажите|Опишите|Запишите|Перечислите|Оформите|Напишите|Введите|Назовите|Include\b|Describe\b|Enter\b|List\b|Specify\b|Write\b|Indique\b|Describa\b|Enumere\b|Escriba\b|Registre\b|Introduzca\b|Anote\b|Incluya\b|Indiquez\b|Décrivez\b|Énumérez\b|Rédigez\b|Saisissez\b|Notez\b|Incluez\b|Descreva\b|Liste\b|Escreva\b|Inclua\b|Informe\b|Tuliskan\b|Jelaskan\b|Masukkan\b|Cantumkan\b|Sebutkan\b|Belirtin\b|Açıklayın\b|Yazın\b|Listeleyin\b|اذكر|اكتب|صف|أدخل|يرجى ذكر|يرجى وصف|लिखें|बताएँ|वर्णन करें|दर्ज करें|请填写|请描述|填写|描述|列出)|текст.*(?:абзац|полотном)|шрифтом|template instruction|служебная подсказка/iu;
  const known=detailedNoteTemplate(kind,locale).split(/\r?\n/).filter(line=>/^\(.+\)$/.test(line.trim()));
  const helpers=new Set([...known,...template.split(/\r?\n/).filter(line=>instruction.test(line.trim()))].map(normalize));
  return input.split(/\r?\n/).filter(line=>!helpers.has(normalize(line))).join('\n');

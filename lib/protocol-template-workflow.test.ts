@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import 'fake-indexeddb/auto';
 import type {ExtensionState} from '../packages/protocol-extension/catalog.ts';import {EXTENSION_KINDS} from '../packages/protocol-extension/catalog.ts';
 import {openReadyNoteInput,applyNoteInputTemplate} from '../packages/protocol-extension/ready-note-templates.ts';import {acceptNoteTemplate,noteCanFormat,noteStructureFromExample,selectNoteTemplate} from '../packages/protocol-extension/note-template-workflow.ts';
-import {countryNoteTemplate,NOTE_COUNTRIES,NOTE_COUNTRY_SOURCES,noteCountryName} from '../packages/protocol-extension/country-note-templates.ts';import {LIVE_LANGS} from './live-camera/copy.ts';
+import {countryNoteTemplate,NOTE_COUNTRIES,NOTE_COUNTRY_SOURCES,noteCountryName,noteCountrySource,SOUTH_AMERICAN_NOTE_COUNTRIES,ARAB_NOTE_COUNTRIES} from '../packages/protocol-extension/country-note-templates.ts';import {LIVE_LANGS} from './live-camera/copy.ts';
 import {noteInputEvidence,noteSource} from '../packages/protocol-extension/note.ts';import {noteCopy} from '../packages/protocol-extension/note-copy.ts';import {noteClinicalSource} from '../packages/protocol-extension/note-clinical.ts';
 import {redactText} from '../packages/intake/redact.ts';
 import {readNoteTemplates,saveNoteTemplate} from './protocol-note-templates.ts';
@@ -39,4 +39,15 @@ test('choosing a country or personal structure after writing preserves all sourc
 
 test('public country metadata survives the existing privacy redactor without weakening patient-name removal',()=>{
  const current=acceptNoteTemplate({...openReadyNoteInput(blank()),noteCountry:'US'});const source=redactText(noteSource(current,current.template!)).text;assert.match(source,/united states/);assert.match(source,/Input acceptance:/);assert.match(redactText(noteClinicalSource(current)).text,/united states/);
+});
+
+test('requested regions are distinct country choices with explicit personal-template support; missing national forms never borrow Spain as their source',()=>{
+ assert.equal(SOUTH_AMERICAN_NOTE_COUNTRIES.length,9);assert.equal(ARAB_NOTE_COUNTRIES.length,22);assert.ok(NOTE_COUNTRIES.includes('BR'));assert.ok(NOTE_COUNTRIES.includes('ID'));assert.equal(new Set(NOTE_COUNTRIES).size,NOTE_COUNTRIES.length);
+ for(const country of [...SOUTH_AMERICAN_NOTE_COUNTRIES,...ARAB_NOTE_COUNTRIES]){assert.ok(noteCountryName(country,'en'));assert.equal(noteCountrySource(country),null);assert.match(countryNoteTemplate('initial','es',country),/Antecedentes|Historia|Exploración/);}
+ assert.match(noteCountrySource('BR')!.url,/cfm/);assert.match(noteCountrySource('ID')!.url,/kemkes/);
+ for(const locale of LIVE_LANGS)for(const key of ['focusCountries','southAmericaCountries','arabCountries','otherCountryPresets','customTemplateOffer','customCountryHint','loadCustomTemplate','loadDocumentExample'] as const){assert.ok(noteCopy(locale,key));if(locale!=='ru')assert.doesNotMatch(noteCopy(locale,key),/[а-яё]/i);}
+});
+
+test('personal-template instructions in the requested languages are omitted while clinical negatives remain',()=>{
+ for(const [locale,hint,fact] of [['es','(Describa los síntomas en un párrafo.)','(No administrar el fármaco.)'],['pt-BR','(Descreva os sintomas.)','(Não iniciar o medicamento.)'],['id','(Jelaskan keluhan pasien.)','(Pasien tidak sesak.)'],['ar','(اذكر الأعراض الحالية.)','(لا توجد وذمة.)']] as const){const template='Clinical note:\n'+hint+'\n'+fact;const value=acceptNoteTemplate(applyNoteInputTemplate({...blank(),locale},template));const source=noteSource(value,value.template!);assert.ok(!source.includes(hint));assert.ok(source.includes(fact));}
 });
