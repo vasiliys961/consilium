@@ -32,3 +32,8 @@ export function plainNoteText(text:string){
  value=emphasis(value,/(^|[^\*\p{L}\p{N}_])([*_])(?=\S)((?:(?!\2)[^\n])+?)\2(?=$|[^\p{L}\p{N}_])/gu);
  return emphasis(value,/(^|[^`])(`)([^`\n]+)\2(?!`)/g);
 }
+
+/** Empty template slots become writable blank fields, never invented values or absence statements. */
+export function emptyNoteFields(text:string){
+ return text.replace(/([:：])[ \t]*_{3,}(?:[ \t]*(?:мм рт\. ст\.|mmHg|mg|мг|мкг|ml|мл|kg|кг|%|в минуту|\/min|次\/分|mmHg。))?[ \t]*[.;。]?/g,'$1\n').replace(/^[ \t]*_{3,}[ \t]*[.;]?[ \t]*$/gm,'').replace(/\n{3,}/g,'\n\n');
+}

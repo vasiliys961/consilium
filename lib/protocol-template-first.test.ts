@@ -4,6 +4,7 @@ import 'fake-indexeddb/auto';
 import {openReadyNoteInput} from '../packages/protocol-extension/ready-note-templates.ts';
 import {acceptNoteTemplate} from '../packages/protocol-extension/note-template-workflow.ts';
 import {noteSource,noteText,editNote} from '../packages/protocol-extension/note.ts';
+import {emptyNoteFields} from '../packages/protocol-extension/note-text-format.ts';
 import {noteTemplateLines} from '../packages/protocol-extension/note-template-display.ts';
 import {insertClinicalNoteReply,noteClinicalSource} from '../packages/protocol-extension/note-clinical.ts';
 import {applyNoteProposal} from '../packages/protocol-extension/note-update.ts';
@@ -45,3 +46,8 @@ test('final document and versions survive local archive, recoverable trash and r
  const value=state();value.noteFinalizedAt='2026-12-13T15:00:00.000Z';value.localPatient={name:'SYNTHETIC LOCAL'};value.document=editNote(value.document,'SYNTHETIC final document.\nКонтроль:','SYNTHETIC');await saveNoteDocument(value,'SYNTHETIC final template-first');const saved=(await readSavedNotes()).find(row=>row.id===value.document.id);assert.deepEqual(saved?.state,value);await trashNoteDocument(value.document.id);assert.ok(!(await readSavedNotes()).some(row=>row.id===value.document.id));assert.match(noteText((await readNoteTrash()).find(row=>row.id===value.document.id)!.state.document),/final document/);const restored=await restoreNoteDocument(value.document.id);assert.equal(restored.state.noteFinalizedAt,value.noteFinalizedAt);assert.deepEqual(restored.state.localPatient,value.localPatient);
 });
 test('new standalone template and completion controls are localized',()=>{for(const locale of LIVE_LANGS)for(const key of ['templateAtHand','templateWritingHint','saveFinal','finalSaved','storageHint','templateSearching','templatePreviewHint','clinicalReplaceHint'] as const){assert.ok(noteCopy(locale,key));if(locale!=='ru')assert.doesNotMatch(noteCopy(locale,key),/[а-яё]/i);}});
+
+test('blank template slots retain writable labels while doses, negatives, genetic symbols and supplied values stay exact',()=>{
+ const raw='Контроль: ___. Исследования к контролю: ___. Связь: ___.\nАллергии:\n___\nАД: 120/80 мм рт. ст. Пульс: ___ в минуту. SpO₂: 97%.\nДоза: 500 мг; не отменять. HLA_A*02:01.\nПримечание: ___ после уточнения врача';
+ const text=emptyNoteFields(raw);assert.doesNotMatch(text,/: ___|^___$/m);assert.match(text,/Контроль:\n/);assert.match(text,/Связь:\n/);assert.match(text,/АД: 120\/80 мм рт. ст/);assert.match(text,/SpO₂: 97%/);assert.match(text,/500 мг; не отменять/);assert.match(text,/HLA_A\*02:01/);assert.match(text,/после уточнения врача/);
+});
