@@ -1,0 +1,6 @@
+'use client';
+import {useEffect,useState} from 'react';
+import {MEDICAL_STT,STANDARD_STT,type SttModel} from '@/lib/concilium-stt-catalog';
+import {STT_PREFERENCE,selectedStt} from '@/lib/concilium-stt-client';
+import {sttCopy} from '@/lib/concilium-stt-copy';
+export function SpeechModelChoice({locale,disabled=false}:{locale:string;disabled?:boolean}){const [model,setModel]=useState<SttModel>(STANDARD_STT);useEffect(()=>{const update=()=>setModel(selectedStt());update();window.addEventListener('storage',update);window.addEventListener('consilium-stt-model',update);return()=>{window.removeEventListener('storage',update);window.removeEventListener('consilium-stt-model',update);};},[]);const c=(key:Parameters<typeof sttCopy>[1])=>sttCopy(locale,key);return <div><label>{c('model')}<select aria-label={c('model')} value={model} disabled={disabled} onChange={event=>{const next=event.target.value as SttModel;setModel(next);try{localStorage.setItem(STT_PREFERENCE,next);}catch{}window.dispatchEvent(new Event('consilium-stt-model'));}}><option value={STANDARD_STT}>{c('standard')}</option><option value={MEDICAL_STT}>{c('medical')}</option></select></label><p>{c('paid')}</p><small>{c('tariff')}: {model===STANDARD_STT?'$0.10 / 60 min':'≥ $0.000061 / s (≈ $0.00367 / min)'}</small></div>;}

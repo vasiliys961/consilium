@@ -1,5 +1,7 @@
 'use client'
 
+import {SpeechModelChoice} from './SpeechModelChoice';
+import {selectedStt} from '@/lib/concilium-stt-client';
 import { useState, useRef, useEffect } from 'react'
 import {scopeAmbientSpeakers} from '@/lib/ambient-chunk-speakers'
 
@@ -96,6 +98,7 @@ export default function AudioUpload({ audioConsentGranted=false, onTranscribe, a
       throw Error('Пожалуйста, выберите аудиофайл.')
     const formData = new FormData()
     formData.append('file', file)
+    formData.append('model', selectedStt())
     if(consentTicketRef.current)formData.append('conciliumAudioConsent',consentTicketRef.current)
     formData.append('provider', provider)
     if(audioSession)formData.append('conciliumAudioSession',audioSession)
@@ -347,7 +350,7 @@ export default function AudioUpload({ audioConsentGranted=false, onTranscribe, a
   const cabinet = variant === 'cabinet'
 
   return (
-    <div className="w-full">
+    <div className="w-full"><SpeechModelChoice locale="ru" disabled={recording||transcribing}/>
       <div
         className={`border-2 border-dashed text-center transition-colors ${
           cabinet ? 'rounded-none border-[#C9BBA8] bg-[#F7F1E8] p-5' : 'rounded-lg p-8'

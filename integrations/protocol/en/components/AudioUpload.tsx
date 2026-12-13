@@ -1,5 +1,7 @@
 'use client'
 
+import {SpeechModelChoice} from './SpeechModelChoice';
+import {selectedStt} from '@/lib/concilium-stt-client';
 import { useState, useRef, useEffect } from 'react'
 import {scopeAmbientSpeakers} from '@/lib/ambient-chunk-speakers'
 import { AUDIO_TRANSCRIPTION_CREDITS_PER_HOUR, calculateAudioTranscriptionCost } from '@/lib/cost-calculator'
@@ -440,6 +442,7 @@ export default function AudioUpload({ audioConsentGranted=false, onTranscribe, o
 
     const formData = new FormData()
     formData.append('file', file)
+    formData.append('model', selectedStt())
     if(consentTicketRef.current)formData.append('conciliumAudioConsent',consentTicketRef.current)
     formData.append('language', mapLocaleToAssemblyAiLanguage(audioSession?recordingLocaleRef.current:getClientLocale()))
     if(audioSession)formData.append('conciliumAudioSession',audioSession)
@@ -682,7 +685,7 @@ export default function AudioUpload({ audioConsentGranted=false, onTranscribe, o
   }
 
   return (
-    <div className="w-full">
+    <div className="w-full"><SpeechModelChoice locale={locale} disabled={recording||transcribing}/>
       <div
         className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
           dragActive

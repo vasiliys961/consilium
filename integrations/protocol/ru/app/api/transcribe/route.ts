@@ -1,4 +1,5 @@
 import {withProtocolBilling} from '@/lib/concilium-billing';
+import {transcribeAmbientOpenRouter} from '@/lib/concilium-openrouter-stt';
 import {nativeAudioGuard} from '@/lib/concilium-privacy';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSpeechProvider } from '@/lib/speech-provider';
@@ -69,7 +70,9 @@ async function transcribeAudio(formData: FormData) {
     const provider = getSpeechProvider();
     console.log(`🚀 Транскрипция через ${provider.name} с MIME:`, mimeType)
 
-    const { text, duration, costUsd } = await provider.transcribe(arrayBuffer, mimeType);
+    const stt=process.env.CONCILIUM_OPENROUTER_ONLY==='1'?await transcribeAmbientOpenRouter(arrayBuffer,mimeType,'ru',undefined,formData.get('model')??undefined):undefined;
+    const {text,duration,costUsd}=stt??await provider.transcribe(arrayBuffer,mimeType);
+    const providerName=stt?'OpenRouter STT · '+stt.model:provider.name;
     // Integrated Ambient keeps the raw OpenRouter transcript and acoustic Speaker IDs.
     // The existing clinical draft is the single explicitly invoked LLM review step.
     // Do not auto-call another LLM here or fabricate physician/patient roles.
@@ -86,7 +89,7 @@ async function transcribeAudio(formData: FormData) {
         ? null
         : Math.max(0.1, durationMinutes * AUDIO_TRANSCRIPTION_PRICE_PER_MINUTE);
 
-    console.log(`✅ Транскрипция завершена (${provider.name})`, { duration, cost })
+    console.log(`✅ Транскрипция завершена (${providerName})`, { duration, cost })
 
     return NextResponse.json({
       success: true,
@@ -94,7 +97,7 @@ async function transcribeAudio(formData: FormData) {
       duration: duration,
       cost: cost,
       costKnown: actualCostKnown,
-      provider: provider.name
+      provider: providerName,model:stt?.model,costUsd:costUsd??null
     });
   } catch (error: any) {
     console.error('Error transcribing audio:', error);

@@ -26,7 +26,7 @@ export default function ConciliumPrivacy({russian=false}:{russian?:boolean}){
    if(!/^\/api\/(?:protocol(?:\/|$)|drug-interactions|prescription\/normalize)/.test(path)||init?.method!=='POST'||typeof init.body!=='string'){
     if(path==='/api/transcribe'&&init?.method==='POST'&&init.body instanceof FormData){
      const file=init.body.get('file');if(!(file instanceof File))return original(input,init);
-     const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());const descriptor={sha256:[...new Uint8Array(bytes)].map(v=>v.toString(16).padStart(2,'0')).join(''),bytes:file.size,type:file.type};
+     const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());const descriptor={sha256:[...new Uint8Array(bytes)].map(v=>v.toString(16).padStart(2,'0')).join(''),bytes:file.size,type:file.type,...(init.body.has('model')?{model:String(init.body.get('model'))}:{})};
      const rawSession=init.body.get('conciliumAudioSession');
      const session=typeof rawSession==='string'&&AUDIO_SESSION.test(rawSession)?rawSession:'';
      const now=Date.now();
