@@ -1,4 +1,5 @@
-import type {ExtensionKind,ExtensionState} from './catalog.ts';
+import {EXTENSION_KINDS,type ExtensionKind,type ExtensionState} from './catalog.ts';
+import {LIVE_LANGS} from '../../lib/live-camera/copy.ts';
 import {applyNoteInputTemplate} from './ready-note-templates.ts';
 import {noteSectionHeadings,hasNoteEvidence,detailedNoteTemplate} from './note-templates.ts';
 /** An explicit acceptance treats only the retained visible clinical wording as supplied findings. It never calls a model. */
@@ -16,14 +17,16 @@ export function stripNoteTemplateHelp(input:string,template:string,kind:Extensio
  const helpers=new Set([...known,...template.split(/\r?\n/).filter(line=>instruction.test(line.trim()))].map(normalize));
  return input.split(/\r?\n/).filter(line=>!helpers.has(normalize(line))).join('\n');
 }
-/** A completed example supplies headings only. No former patient's clinical statements are copied into a new note. */
+const normalizedHeading=(text:string)=>text.normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase();
+const exampleHeadings=new Set([...LIVE_LANGS.flatMap(language=>EXTENSION_KINDS.flatMap(kind=>noteSectionHeadings(kind,language).map(section=>section.title))),
+ 'Reason','Examination','Diagnosis','Assessment','Treatment','Plan','History','Anamnesis','Осмотр','Диагноз','Лечение','Анамнез','План','Diagnóstico','Tratamiento','Antecedentes','Exame','Plano','Penilaian','Terapi','Pemeriksaan','التشخيص','الفحص','العلاج','الخطة'
+].map(normalizedHeading));
+/** Completed patient examples supply only recognized clinical section names. Arbitrary text before a colon is not a heading. */
 export function noteStructureFromExample(text:string,kind:ExtensionKind,locale:string){
- const known=new Set(noteSectionHeadings(kind,locale).map(section=>section.title.toLocaleLowerCase()));const headings:string[]=[];
+ const headings:string[]=[];
  for(const raw of text.split(/\r?\n/)){
-  const line=raw.trim().replace(/^#{1,6}\s+/,'').replace(/\*\*/g,'');let heading:string|undefined;
-  if(known.has(line.replace(/[:：]$/,'').toLocaleLowerCase()))heading=line.replace(/[:：]$/,'');
-  else{const match=line.match(/^([^:：]{2,100})[:：]/);if(match&&!/[0-9]/.test(match[1]))heading=match[1].trim();}
-  if(heading&&!headings.includes(heading)&&headings.length<30)headings.push(heading);
+  const line=raw.trim().replace(/^#{1,6}\s+/,'').replace(/\*\*/g,'');const candidate=line.split(/[:：]/,1)[0].trim();
+  if(exampleHeadings.has(normalizedHeading(candidate))&&!headings.some(heading=>normalizedHeading(heading)===normalizedHeading(candidate))&&headings.length<30)headings.push(candidate);
  }
  const selected=headings.length?headings:noteSectionHeadings(kind,locale).filter(section=>section.id!=='consent'&&section.id!=='missing').map(section=>section.title);
  return selected.map(heading=>heading+':\n___').join('\n\n');
