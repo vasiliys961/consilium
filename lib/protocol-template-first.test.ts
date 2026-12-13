@@ -1,3 +1,4 @@
+import {extendedProtocolPost} from './protocol-extension-http.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
@@ -50,4 +51,8 @@ test('new standalone template and completion controls are localized',()=>{for(co
 test('blank template slots retain writable labels while doses, negatives, genetic symbols and supplied values stay exact',()=>{
  const raw='Контроль: ___. Исследования к контролю: ___. Связь: ___.\nАллергии:\n___\nАД: 120/80 мм рт. ст. Пульс: ___ в минуту. SpO₂: 97%.\nДоза: 500 мг; не отменять. HLA_A*02:01.\nПримечание: ___ после уточнения врача';
  const text=emptyNoteFields(raw);assert.doesNotMatch(text,/: ___|^___$/m);assert.match(text,/Контроль:\n/);assert.match(text,/Связь:\n/);assert.match(text,/АД: 120\/80 мм рт. ст/);assert.match(text,/SpO₂: 97%/);assert.match(text,/500 мг; не отменять/);assert.match(text,/HLA_A\*02:01/);assert.match(text,/после уточнения врача/);
+});
+
+test('formatter failure reports bounded diagnostic metadata without storing source text or retrying',async()=>{
+ const reviewed={text:'SYNTHETIC_PRIVATE_SOURCE',locale:'en',externalSearch:false};const request=new Request('http://127.0.0.1:3257/api/protocol/extended',{method:'POST',body:JSON.stringify({kind:'referral',locale:'en',source:reviewed.text,format:'note',model:'haiku',privacyReview:{...reviewed,privacy:{consent:true,token:signPrivacy(reviewed)}}})});let calls=0;const logs:string[]=[],prior=console.warn;console.warn=(line:string)=>logs.push(line);try{const response=await extendedProtocolPost(request,async(_input,deps)=>{calls++;deps?.onFailure?.('schema_rejected');return null;});assert.equal(response.status,502);assert.equal((await response.json()).reason,'schema_rejected');assert.equal(calls,1);assert.match(logs.join(''),/referral|schema_rejected/);assert.doesNotMatch(logs.join(''),/SYNTHETIC_PRIVATE_SOURCE/);}finally{console.warn=prior;}
 });
