@@ -19,6 +19,7 @@ type ApprovedQuestion = {
   depth: ConsultDepth;
   model: ConsultModel;
   search: boolean;
+  protocolNote?:true;
   images?: string[];
 };
 
@@ -52,12 +53,14 @@ export function readSpecialistRequest(value: unknown):
   const model = body.model ?? 'auto';
   const depth = body.depth ?? 'auto';
   const intent = body.intent ?? 'ask';
-  if (!profile || (model !== 'auto' && !CONSULT_MODELS.some(item => item.id === model)) ||
+  const protocolHaiku=body.context==='protocol-initial'&&body.specialty==='universal'&&intent==='ask'&&model===MODELS.haiku;
+  if (!profile || (model !== 'auto' && !protocolHaiku && !CONSULT_MODELS.some(item => item.id === model)) ||
     (depth !== 'auto' && depth !== 'brief' && depth !== 'detailed') || (intent !== 'ask' && intent !== 'verify')) return invalid;
 
   const reviewed = approvedPayload(body.reviewed, true);
   if (!reviewed) return { error: 'privacy_review_required', status: 428 };
   const text = typeof reviewed.text === 'string' ? reviewed.text.trim() : '';
+  if(protocolHaiku&&(!/^\[DOCUMENT SETTING: country=[A-Za-z]+; locale=[A-Za-z-]+; kind=initial\]/.test(text)||!text.includes('\n[PROTOCOL INITIAL ADVICE]\n')))return invalid;
   const boundary = intent === 'verify' ? text.indexOf(REVIEW_MARKER) : -1;
   if (intent === 'verify' && (boundary < 0 || text.length > REVIEW_LIMIT)) return invalid;
   const transcript = boundary < 0 ? text : text.slice(0, boundary).trim();
@@ -70,7 +73,7 @@ export function readSpecialistRequest(value: unknown):
     images.some(image => typeof image !== 'string' || image.length > 3_000_000 ||
       !/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(image))) return invalid;
   const sourceLocale = reviewed.sourceLocale === undefined ? {} : { sourceLocale: parseLocale(reviewed.sourceLocale) };
-  return { input: { profile, transcript, draft, locale: parseLocale(reviewed.locale), ...sourceLocale, depth, model: model as ConsultModel, ...(images.length ? { images } : {}), search: reviewed.externalSearch === true } };
+  return { input: { profile, transcript, draft, locale: parseLocale(reviewed.locale), ...sourceLocale, depth, model: model as ConsultModel, ...(protocolHaiku?{protocolNote:true as const}:{}), ...(images.length ? { images } : {}), search: reviewed.externalSearch === true } };
 }
 
 type QuestionPlan = { complexity: 'simple' | 'complex'; topics: string[]; localizedTopics: string[] };
@@ -90,7 +93,7 @@ async function planQuestion(input: ApprovedQuestion, env: Record<string, string 
   const questions = input.transcript.split(QUESTION_MARKER).map(turn => turn.split(ANSWER_MARKER)[0].trim()).filter(Boolean).slice(-4);
   const local = input.search && input.sourceLocale && input.sourceLocale !== 'en' ? languageName(input.sourceLocale) : null;
   const result = await complete(env, {
-    model: MODELS.sonnet,
+    model: input.protocolNote&&input.model===MODELS.haiku?MODELS.haiku:MODELS.sonnet,
     maxTokens: 700,
     timeoutMs: 15000, retryInvalidResponse:false, maxRequests:1,
     messages: [
@@ -136,7 +139,7 @@ export async function consultSpecialist(
   }
   const simple = plan?.complexity === 'simple' && !DECISION_REQUEST.test(latestQuestion(input.transcript));
   const depth = input.depth === 'auto' ? simple ? 'brief' : 'detailed' : input.depth;
-  const model = input.draft!==null || input.model===MODELS.opus ? MODELS.opus : MODELS.sonnet;
+  const model = input.draft!==null || input.model===MODELS.opus ? MODELS.opus : input.protocolNote&&input.model===MODELS.haiku?MODELS.haiku:MODELS.sonnet;
   const userText = [input.transcript, input.draft ? REVIEW_MARKER + input.draft : '',
     sources.length ? '\n\nRetrieved source material:\n' + sourcePacket(sources) : '\n\nNo retrieved source material.'].join('');
   onStage?.('answering');
