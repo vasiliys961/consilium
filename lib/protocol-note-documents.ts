@@ -1,4 +1,4 @@
-import {readVaultDraftVersioned,writeVaultDraftVersioned} from './local-vault.ts';
+import {readVaultDraftVersioned,rewriteVaultDrafts} from './local-vault.ts';
 import {extensionKind} from '../packages/protocol-extension/catalog.ts';
 import {LIVE_LANGS} from './live-camera/copy.ts';
 import type {ExtensionState} from '../packages/protocol-extension/catalog.ts';
@@ -13,4 +13,26 @@ function collection(value:unknown):SavedNote[]{
  return v.items;
 }
 export async function readSavedNotes(){return collection((await readVaultDraftVersioned(key)).value);}
-export async function saveNoteDocument(state:ExtensionState,name:string){if(!name.trim()||name.length>160||!state.document.sections.some(section=>section.text.trim()))throw Error('empty_note');for(let n=0;n<3;n++){const stored=await readVaultDraftVersioned<{version:number;items:SavedNote[]}>(key);const rows=collection(stored.value),entry={id:state.document.id,name:name.trim(),updated:new Date().toISOString(),state:structuredClone(state)},items=[entry,...rows.filter(item=>item.id!==entry.id)];if(items.length>200)throw Error('notes_limit');collection({version:1,items});try{await writeVaultDraftVersioned(key,{version:1,items},stored.revision);return items;}catch(error){if(!(error instanceof Error)||error.message!=='draft_changed_in_another_tab'||n===2)throw error;}}throw Error('notes_conflict');}
+/** A content-free marker prevents another tab from re-creating a deleted note. */
+export const deletedNoteKey=(id:string)=>'protocol-notes:deleted:v1:'+id;
+export async function assertNoteNotDeleted(id:string){if((await readVaultDraftVersioned(deletedNoteKey(id))).value)throw Error('note_deleted');}
+export async function saveNoteDocument(state:ExtensionState,name:string){
+ if(!name.trim()||name.length>160||!state.document.sections.some(section=>section.text.trim()))throw Error('empty_note');let result:SavedNote[]=[];
+ await rewriteVaultDrafts([key,deletedNoteKey(state.document.id)],drafts=>{
+  if(drafts.has(deletedNoteKey(state.document.id)))throw Error('note_deleted');
+  const rows=collection(drafts.get(key)),entry={id:state.document.id,name:name.trim(),updated:new Date().toISOString(),state:structuredClone(state)};
+  result=[entry,...rows.filter(item=>item.id!==entry.id)];if(result.length>200)throw Error('notes_limit');collection({version:1,items:result});
+  return {put:[{name:key,value:{version:1,items:result}}],remove:[]};
+ });return result;
+}
+/** Remove this standalone note, every cached draft alias and its local version history in one transaction. */
+export async function deleteNoteDocument(id:string){
+ if(!id)throw Error('note_id');let result:SavedNote[]=[];
+ await rewriteVaultDrafts([key,deletedNoteKey(id),'protocol-extension:v1:','protocol-extension:versions:v1:'],drafts=>{
+  result=collection(drafts.get(key)).filter(item=>item.id!==id);
+  const remove=[...drafts].filter(([name,value])=>name==='protocol-extension:versions:v1:'+id||name.startsWith('protocol-extension:v1:')&&(value as ExtensionState)?.document?.id===id).map(([name])=>name);
+  return {put:[{name:key,value:{version:1,items:result}},{name:deletedNoteKey(id),value:{version:1,deleted:true}}],remove};
+ });
+ if(typeof window!=='undefined'){window.dispatchEvent(new CustomEvent('protocol-note-deleted',{detail:id}));if(typeof BroadcastChannel!=='undefined'){const channel=new BroadcastChannel('protocol-notes-lifecycle');channel.postMessage({deleted:id});channel.close();}}
+ return result;
+}

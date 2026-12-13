@@ -45,7 +45,7 @@ async function readMeta():Promise<VaultMeta|undefined>{
  finally{db.close();}
 }
 
-async function readSnapshot(includeDrafts=false){
+async function readSnapshot(includeDrafts=false,prefixes?:readonly string[]){
  const db=await vaultDatabase();
  try{
   const tx=db.transaction(['cases','settings']);
@@ -53,8 +53,8 @@ async function readSnapshot(includeDrafts=false){
   const [meta,revision,records,settingsRecords]=await Promise.all([
    readRequest<VaultMeta|undefined>(settings.get('vault')),
    readRequest<Revision|undefined>(settings.get('revision')),
-   readRequest<StoredCase[]>(tx.objectStore('cases').getAll()),
-   includeDrafts?readRequest<StoredDraft[]>(settings.getAll()):Promise.resolve([] as StoredDraft[]),
+   prefixes?Promise.resolve([] as StoredCase[]):readRequest<StoredCase[]>(tx.objectStore('cases').getAll()),
+   includeDrafts?(prefixes?Promise.all(prefixes.map(prefix=>readRequest<StoredDraft[]>(settings.getAll(IDBKeyRange.bound('draft:'+prefix,'draft:'+prefix+'\uffff'))))).then(groups=>[...new Map(groups.flat().map(record=>[record.id,record])).values()]):readRequest<StoredDraft[]>(settings.getAll())):Promise.resolve([] as StoredDraft[]),
   ]);
   return {meta,revision:revision?.value,records,drafts:settingsRecords.filter(x=>x.id.startsWith('draft:'))};
  }finally{db.close();}
@@ -287,13 +287,29 @@ export async function readVaultDraftVersioned<T>(name:string):Promise<{value:T|u
   if(meta)throw Error('Draft is not encrypted');return {value:record.value as T,revision:record.revision};
  }finally{db.close();}
 }
-export async function writeVaultDraftVersioned(name:string,value:unknown,expected:string|undefined):Promise<string>{
+export async function writeVaultDraftVersioned(name:string,value:unknown,expected:string|undefined,absentDraft?:string):Promise<string>{
  const id='draft:'+name,revision=crypto.randomUUID(),meta=await readMeta(),key=meta?unlockedKey(meta):undefined;
- const record:StoredDraft=key?{id,revision,sealed:await seal(key,value,id)}:{id,revision,value};let conflict=false;
+ const record:StoredDraft=key?{id,revision,sealed:await seal(key,value,id)}:{id,revision,value};let conflict=false,deleted=false;
  await updateStorage((tx,latestMeta)=>{
   if(latestMeta?.check.data!==meta?.check.data||latestMeta&&unlockedKey(latestMeta)!==key)throw Error('Vault changed');
   const store=tx.objectStore('settings'),request=store.get(id) as IDBRequest<StoredDraft|undefined>;
-  request.onsuccess=()=>{if(request.result?.revision!==expected){conflict=true;tx.abort();return;}store.put(record);};
- }).catch(error=>{if(conflict)throw Error('draft_changed_in_another_tab');throw error;});
+  const guard=absentDraft?store.get('draft:'+absentDraft):undefined;let completed=0;const ready=()=>{if(++completed!==(guard?2:1))return;if(guard?.result){deleted=true;tx.abort();return;}if(request.result?.revision!==expected){conflict=true;tx.abort();return;}store.put(record);};request.onsuccess=ready;if(guard)guard.onsuccess=ready;
+ }).catch(error=>{if(deleted)throw Error('note_deleted');if(conflict)throw Error('draft_changed_in_another_tab');throw error;});
  return revision;
+}
+
+/** Atomically change a bounded group of drafts, retaining the vault's encryption and revision guards. */
+export async function rewriteVaultDrafts(prefixes:readonly string[],change:(drafts:ReadonlyMap<string,unknown>)=>{put:readonly {name:string;value:unknown}[];remove:readonly string[]}){
+ const allowed=(name:string)=>prefixes.some(prefix=>name.startsWith(prefix));
+ // Several open editors can commit between snapshot and write; always re-read, never overwrite a newer revision.
+ const maxAttempts=8;
+ for(let attempt=0;attempt<maxAttempts;attempt++){
+  const snapshot=await readSnapshot(true,prefixes),active=snapshot.meta?unlockedKey(snapshot.meta):undefined;
+  const records=snapshot.drafts.filter(record=>allowed(record.id.slice(6)));
+  const drafts=new Map(await Promise.all(records.map(async record=>[record.id.slice(6),record.sealed?await unseal(active!,record.sealed,record.id):record.value] as const)));
+  const plan=change(drafts);if([...plan.remove,...plan.put.map(item=>item.name)].some(name=>!allowed(name)))throw Error('draft_scope');
+  const puts=await Promise.all(plan.put.map(async item=>{const id='draft:'+item.name,revision=crypto.randomUUID();return active?{id,revision,sealed:await seal(active,item.value,id)}:{id,revision,value:item.value};}));
+  try{await updateStorage((tx,meta,revision)=>{if(revision!==snapshot.revision||meta?.check.data!==snapshot.meta?.check.data)throw Error('draft_batch_conflict');if(meta&&unlockedKey(meta)!==active)throw Error('Vault changed');const settings=tx.objectStore('settings');for(const name of plan.remove)settings.delete('draft:'+name);for(const record of puts)settings.put(record);});return;}
+  catch(error){if(!(error instanceof Error)||error.message!=='draft_batch_conflict'||attempt+1===maxAttempts)throw error;}
+ }
 }
