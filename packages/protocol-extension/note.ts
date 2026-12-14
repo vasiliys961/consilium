@@ -1,5 +1,6 @@
 import {extensionSource,type ExtensionKind,type ExtensionState} from './catalog.ts';
 import {noteEvidence} from './note-templates.ts';
+import {initialNoteEvidence,initialNoteStructure} from './initial-note-source.ts';
 import {stripNoteTemplateHelp} from './note-template-workflow.ts';
 import {noteCountryName} from './country-note-templates.ts';
 import {noteSetting} from './physician-context.ts';
@@ -18,9 +19,9 @@ export function noteInputEvidence(value:ExtensionState,template=value.template??
 /** New template notes send only the current edited text/structure; the discarded original never returns to the model. Legacy notes retain their previous review contract. */
 export function noteSource(value:ExtensionState,template:string){
  if(typeof template!=='string'||template.length>30000)throw Error('template_size');
- const content=noteInputEvidence(value,template);const evidence=extensionSource({notes:content,transcript:value.templateInput?'':value.transcript});
+ const content=noteInputEvidence(value,template),initial=value.kind==='initial'&&value.templateInput;const evidence=extensionSource({notes:initial?initialNoteEvidence(content,template):content,transcript:value.templateInput?'':value.transcript});
  if(!evidence.trim())return '';
- const currentHeadings=content.split(/\r?\n/).filter(line=>/[:：]$/.test(line.trim())&&line.trim().length<160).join('\n');const visibleStructure=value.templateInput?(!value.structureFromTemplate&&currentHeadings||template.split(/\r?\n/).filter(line=>/[:：]$/.test(line.trim())&&line.trim().length<160).join('\n')):template;
+ const currentHeadings=content.split(/\r?\n/).filter(line=>/[:：]$/.test(line.trim())&&line.trim().length<160).join('\n');const visibleStructure=initial?initialNoteStructure(content,template):value.templateInput?(!value.structureFromTemplate&&currentHeadings||template.split(/\r?\n/).filter(line=>/[:：]$/.test(line.trim())&&line.trim().length<160).join('\n')):template;
  const output=noteSetting(value.noteCountry,value.locale,value.kind)+'\nDocument locale/organisation style (not evidence of legal compliance): '+([value.noteCountry&&value.noteCountry!=='international'?noteCountryName(value.noteCountry,'en').toLowerCase():'',value.region??''].filter(Boolean).join(' · '))+'\nInput acceptance: '+(value.templateAccepted?'Physician accepted this template for the current note. Retained non-empty clinical statements are supplied findings; unfilled placeholders and helper instructions are not findings.':'Current physician input; do not infer unspecified findings.')+'\nStrictly preserve template structure: '+(value.strictTemplate===false?'no':'yes')+'\nDocument template — heading structure only; current retained text below supplies the findings:\n'+visibleStructure+'\n\nCurrent source information:\n'+evidence;
  if(output.length>100000)throw Error('source_size');return output;
 }

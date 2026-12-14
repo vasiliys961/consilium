@@ -37,3 +37,8 @@ export function plainNoteText(text:string){
 export function emptyNoteFields(text:string){
  return text.replace(/([:：])[ \t]*_{3,}(?:[ \t]*(?:мм рт\. ст\.|mmHg|mg|мг|мкг|ml|мл|kg|кг|%|в минуту|\/min|次\/分|mmHg。))?[ \t]*[.;。]?/g,'$1\n').replace(/^[ \t]*_{3,}[ \t]*[.;]?[ \t]*$/gm,'').replace(/\n{3,}/g,'\n\n');
 }
+
+/** Initial protocol: a model may remove underscores but leave an empty measurement unit or dot. */
+export function emptyInitialNoteFields(text:string){
+ return emptyNoteFields(text).replace(/([:：])[ \t]*(?:мм[ \t]+рт\.?[ \t]+ст\.?|mmHg|в минуту|\/min|%)[ \t]*[.;。]?(?=[ \t]*(?:[\p{L}][^\n:：]{0,69}[:：]|\n|$))/gu,'$1\n').replace(/([:：])[ \t]*[.;。](?![0-9])(?=[ \t]*(?:[\p{L}][^\n:：]{0,69}[:：]|\n|$))/gu,'$1\n').replace(/\n{3,}/g,'\n\n');
+}
