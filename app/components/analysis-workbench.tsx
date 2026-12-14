@@ -1,4 +1,7 @@
 "use client";
+import {SpeechModelChoice} from './speech-model-choice';
+import {selectedStt,transcribeRecording as transcribeStt} from '@/lib/stt-client';
+import {sttCopy} from '@/lib/stt-copy';
 import {workbenchText} from '@/lib/workbench-text-intake';
 import {MaterialThumbnail} from './material-thumbnail';
 import {cameraFileMetadata} from '@/lib/live-camera/file-metadata';
@@ -980,8 +983,8 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUl
     if (!clip || transcribing || analyzing) return;
     setTranscribing(true);setHearError(false);
     try {
-      const reviewed = await reviewBeforeSending({ speech: { audio: clip }, locale, externalSearch: false }, 'chat-audio');
-      const reply = await requestStreamedJson<{text:string}>('/api/specialist-chat', { intent: 'transcribe', reviewed });
+      const bytes=Uint8Array.from(atob(clip.replace(/^data:audio\/wav;base64,/,'')),char=>char.charCodeAt(0));
+      const reply=await transcribeStt(new File([bytes],'dictation.wav',{type:'audio/wav'}),locale,selectedStt(),new AbortController().signal);
       setSpeech(reply.text);
     } catch { setHearError(true); }
     finally { setTranscribing(false); }
@@ -1480,11 +1483,11 @@ export default function AnalysisWorkbench({fixedProfile,imageModule=false,liveUl
           {copy.interpreterInput}
           <textarea disabled={analyzing} value={speech} onChange={(event) => setSpeech(event.target.value)} rows={4} />
         </label>
-        <button className="open" type="button" onClick={toggleListen}>
+        <SpeechModelChoice locale={locale} disabled={analyzing||transcribing||listening}/><button className="open" type="button" onClick={toggleListen}>
           {listening ? copy.listening : copy.listen}
         </button>
         {clip && <div className="recorded-audio"><p role="status">{t('Запись готова. Прослушайте или расшифруйте её.')}</p><audio controls src={`data:audio/wav;base64,${clip}`}/>
-          <button type="button" disabled={analyzing||transcribing} onClick={()=>void transcribeRecording()}>{t(transcribing?'Расшифровываем запись…':'Расшифровать запись')}</button></div>}
+          <button type="button" disabled={analyzing||transcribing} onClick={()=>void transcribeRecording()}>{transcribing?sttCopy(locale,'working'):sttCopy(locale,'send')}</button><button type="button" disabled={transcribing} onClick={()=>setClip(null)}>{sttCopy(locale,'discard')}</button></div>}
         {hearError ? <p>{copy.hearFailed}</p> : null}
         <label className="check">
           <input

@@ -1,9 +1,5 @@
-import { MODELS } from "../../lib/cost.ts";
-import { complete } from "../../lib/gateway.ts";
+import {transcribeAmbientOpenRouter} from '../../integrations/protocol/en/lib/concilium-openrouter-stt.ts';
 import { hearWindow, wavDurationSeconds } from "./wav.ts";
-
-const HEAR_PROMPT =
-  "Transcribe the spoken words in their own language. Keep every number, unit, and drug name. Do not translate. Do not add a diagnosis. Output only the transcript.";
 
 export interface HeardPhrase {
   text: string;
@@ -11,6 +7,7 @@ export interface HeardPhrase {
   inputTokens: number;
   outputTokens: number;
   durationMs: number;
+  costUsd?:number;
 }
 
 export function speechSource(typed: string, heard: string | null): string {
@@ -27,25 +24,9 @@ export async function hearClip(
 ): Promise<HeardPhrase | null> {
   if (hearWindow(wavDurationSeconds(audio)) !== "short") return null;
   const data = audio.replace(/^data:audio\/wav;base64,/, "").replace(/\s/g, "");
-  const turn = await complete(
-    env,
-    {
-      model: MODELS.pro,
-      maxTokens: 800,
-      messages: [
-        { role: "system", content: HEAR_PROMPT },
-        {
-          role: "user",
-          content: [
-            { type: "text", text: "Transcript:" },
-            { type: "input_audio", input_audio: { data, format: "wav" } },
-          ],
-        },
-      ],
-    },
-    fetchImpl,
-  ).catch(() => null);
+  const started=performance.now();
+  const turn=await transcribeAmbientOpenRouter(Uint8Array.from(Buffer.from(data,'base64')).buffer,'audio/wav',undefined,undefined,undefined,{env,fetch:fetchImpl,diarize:false}).catch(()=>null);
   const text = turn?.text.replace(/\s+/g, " ").trim().slice(0, 4000) ?? "";
   if (!turn || !text) return null;
-  return { text, model: turn.model, inputTokens: turn.inputTokens, outputTokens: turn.outputTokens, durationMs: turn.durationMs };
+  return { text, model: turn.model, inputTokens: 0, outputTokens: 0, durationMs:performance.now()-started,...(turn.costUsd!==undefined?{costUsd:turn.costUsd}:{}) };
 }

@@ -1,3 +1,4 @@
+import {sttModel} from '@/lib/concilium-stt-catalog';
 import {withProtocolBilling} from '@/lib/concilium-billing';
 import {nativeAudioGuard} from '@/lib/concilium-privacy';
 import {NextRequest,NextResponse} from 'next/server';
@@ -25,10 +26,10 @@ async function executeProtocolPost(request:NextRequest){
   if(!(file instanceof File)||!file.size||file.size>(useOpenRouter?24:100)*1024*1024)
    return NextResponse.json({success:false,error:`Audio file required; maximum ${useOpenRouter?24:100} MB`},{status:400});
   const language=resolveAssemblyAiLanguage(String(form.get('language')||''),await getRequestLocale());
-  const model=useOpenRouter?ambientModelSelection()[0]:'assemblyai/speech';
+  const model=useOpenRouter?sttModel(form.get('model')):'assemblyai/speech';
   console.info('CONCILIUM_MODEL '+JSON.stringify({event:'model.started',runId,model,provider:useOpenRouter?'openrouter':'assemblyai'}));
   if(useOpenRouter){
-   const result=await transcribeAmbientOpenRouter(await file.arrayBuffer(),file.type||'audio/webm',language);
+   const result=await transcribeAmbientOpenRouter(await file.arrayBuffer(),file.type||'audio/webm',language,request.signal,form.get('model')??undefined);
    const costUnits=result.costUsd===undefined?null:result.costUsd*100;
    console.info('CONCILIUM_MODEL '+JSON.stringify({event:'model.responded',runId,model:result.model,provider:'openrouter',durationMs:Date.now()-started,usageAvailable:costUnits!==null,costUsd:result.costUsd??null}));
    return NextResponse.json({success:true,transcript:result.text,duration:result.duration,cost:costUnits,costKnown:costUnits!==null,provider:'openrouter',model:result.model,speakerAssignment:'unverified',acousticSpeakerLabels:result.speakerLabels});

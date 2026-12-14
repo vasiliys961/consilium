@@ -81,8 +81,8 @@ test('C13: microphone is opt-in dictation and cannot send text or trigger a clin
  assert.match(source,/<CaseVoiceInput/);
  assert.match(source,/onText=\{phrase=>setText\(previous=>/);
  const voice=file('app/components/case-voice-input.tsx');
- assert.match(voice,/active\.current\|\|disabled\|\|!consent/);
- assert.match(voice,/recipient\.current\(result\.text\.trim\(\)\)/);
+ assert.match(voice,/SpeechDictationInput/);
+ const input=file('app/components/speech-dictation-input.tsx');assert.match(input,/onClick=\{\(\)=>void transcribe\(\)\}/);assert.match(input,/recipient.current\(redactText\(result.text\).text\)/);assert.doesNotMatch(input,/requestAnalysis|analyzeCase/);
  assert.doesNotMatch(voice,/requestAnalysis|analyzeCase/);
  assert.doesNotMatch(source,/MediaRecorder|\/api\/transcribe/);
 });

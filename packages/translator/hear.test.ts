@@ -30,14 +30,14 @@ test("a short wav is transcribed and the key stays out of the result", async () 
     assert.equal(body.includes("input_audio"), true);
     assert.equal(body.includes("secret-polza-key"), false);
     return new Response(JSON.stringify({
-      choices: [{ message: { content: "Метопролол 50 мг." } }],
+      text: "Метопролол 50 мг.",
       usage: { prompt_tokens: 12, completion_tokens: 4 },
     }));
   });
   assert.equal(result?.text, "Метопролол 50 мг.");
   assert.equal(JSON.stringify(result).includes("secret-polza-key"), false);
   const empty = await hearClip({ OPENROUTER_API_KEY: "secret-polza-key"  }, clip, async () => new Response(JSON.stringify({
-    choices: [{ message: { content: "" } }],
+    text: "",
   })));
   assert.equal(empty, null);
 });

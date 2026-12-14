@@ -16,9 +16,9 @@ function withMock<T>(request:(url:string,init:RequestInit)=>Promise<Response>,ac
 }
 
 test('C14: only two approved STT models, same priority for RU and Global',()=>{
- assert.deepEqual(ambientModelSelection({} as NodeJS.ProcessEnv),[AMBIENT_PRIMARY_STT,AMBIENT_FALLBACK_STT]);
- assert.deepEqual(ruModels({} as NodeJS.ProcessEnv),[AMBIENT_PRIMARY_STT,AMBIENT_FALLBACK_STT]);
- assert.deepEqual(ambientModelSelection({...process.env,CONCILIUM_AMBIENT_STT_MODEL:AMBIENT_FALLBACK_STT}),[AMBIENT_FALLBACK_STT,AMBIENT_PRIMARY_STT]);
+ assert.deepEqual(ambientModelSelection({} as NodeJS.ProcessEnv),[AMBIENT_PRIMARY_STT]);
+ assert.deepEqual(ruModels({} as NodeJS.ProcessEnv),[AMBIENT_PRIMARY_STT]);
+ assert.deepEqual(ambientModelSelection({...process.env,CONCILIUM_AMBIENT_STT_MODEL:AMBIENT_FALLBACK_STT}),[AMBIENT_FALLBACK_STT]);
  assert.throws(()=>ambientModelSelection({...process.env,CONCILIUM_AMBIENT_STT_MODEL:'unapproved/custom'}),/Unsupported/);
 });
 
@@ -59,22 +59,8 @@ test('C14: acoustic speaker IDs are preserved without asserting doctor/patient r
  });
 });
 
-test('C14: predictable fallback on unsupported primary model, no silent retry after server failure',async()=>{
- const attempted:string[]=[];
- await withMock(async(_url,init)=>{
-  const request=JSON.parse(String(init.body));attempted.push(request.model);
-  return attempted.length===1?Response.json({error:'unsupported'},{status:400}):Response.json({text:'No dyspnea.',usage:{seconds:3,cost:0.00001}});
- },async()=>{
-  const output=await transcribeAmbientOpenRouter(new Uint8Array([1]).buffer,'audio/ogg','en');
-  assert.equal(output.model,AMBIENT_FALLBACK_STT);
-  assert.equal(output.text,'No dyspnea.');
- });
- assert.deepEqual(attempted,[AMBIENT_PRIMARY_STT,AMBIENT_FALLBACK_STT]);
- let count=0;
- await withMock(async()=>{count++;return Response.json({error:'provider failure'},{status:502})},async()=>{
-  await assert.rejects(()=>transcribeAmbientOpenRouter(new Uint8Array([1]).buffer,'audio/wav','en'),/HTTP 502/);
- });
- assert.equal(count,1);
+test('C14: an unsupported selected model or server failure never retries or silently selects Medical',async()=>{
+ for(const status of [400,404,422,429,502]){const attempted:string[]=[];await withMock(async(_url,init)=>{attempted.push(JSON.parse(String(init.body)).model);return Response.json({error:'SYNTHETIC failure'},{status});},async()=>{await assert.rejects(()=>transcribeAmbientOpenRouter(new Uint8Array([1]).buffer,'audio/ogg','en'),new RegExp('HTTP '+status));});assert.deepEqual(attempted,[AMBIENT_PRIMARY_STT]);}
 });
 
 test('C14: missing key and unsafe audio arguments fail before network calls',async()=>{
